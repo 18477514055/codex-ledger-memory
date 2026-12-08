@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * codex-ledger-memory v3.0.0 — Codex CLI 独立零依赖安装器
+ * codex-ledger-memory 独立零依赖安装器（随 npm 包与独立仓库发布）
  *
  * 自动备份原 ~/.codex/config.toml 与 hooks.json 后幂等写入 MCP 与生命周期 Hooks，
  * 并部署 ledger-memory SKILL.md，支持随时回滚。
@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pkgRoot = path.resolve(__dirname, "..");
+const pkgMeta = JSON.parse(fs.readFileSync(path.join(pkgRoot, "package.json"), "utf8"));
 const codexDir = process.env.CODEX_HOME?.trim() || path.join(os.homedir(), ".codex");
 const cfgPath = path.join(codexDir, "config.toml");
 const hooksPath = path.join(codexDir, "hooks.json");
@@ -44,7 +45,10 @@ for (const fp of [cfgPath, hooksPath]) {
   }
 }
 if (backedFiles.length > 0) {
-  writeAtomic(path.join(backupDir, "manifest.json"), JSON.stringify({ platform: "codex", backupId, files: backedFiles }, null, 2));
+  writeAtomic(
+    path.join(backupDir, "manifest.json"),
+    JSON.stringify({ platform: "codex", backupId, files: backedFiles }, null, 2)
+  );
 }
 
 // 2. 幂等更新 config.toml
@@ -82,5 +86,11 @@ writeAtomic(hooksPath, JSON.stringify(hooksDoc, null, 2) + "\n");
 fs.mkdirSync(path.dirname(skillDst), { recursive: true });
 fs.copyFileSync(path.join(pkgRoot, "SKILL.md"), skillDst);
 
-console.log(JSON.stringify({ ok: true, platform: "codex", version: "3.0.0", backupId, configPath: cfgPath, hooksPath, skillPath: skillDst }, null, 2));
+console.log(
+  JSON.stringify(
+    { ok: true, platform: "codex", version: pkgMeta.version, backupId, configPath: cfgPath, hooksPath, skillPath: skillDst },
+    null,
+    2
+  )
+);
 console.log("💡 桌面可视化控制台「记忆枢纽」请从 GitHub Releases 获取: https://github.com/18477514055/ledger-memory/releases");
