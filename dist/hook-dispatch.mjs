@@ -1246,9 +1246,9 @@ var require_util = __commonJS({
       }
     }
     exports.eachItem = eachItem;
-    function makeMergeEvaluated({ mergeNames, mergeToName, mergeValues: mergeValues2, resultToName }) {
+    function makeMergeEvaluated({ mergeNames, mergeToName, mergeValues: mergeValues3, resultToName }) {
       return (gen, from, to, toName) => {
-        const res = to === void 0 ? from : to instanceof codegen_1.Name ? (from instanceof codegen_1.Name ? mergeNames(gen, from, to) : mergeToName(gen, from, to), to) : from instanceof codegen_1.Name ? (mergeToName(gen, to, from), from) : mergeValues2(from, to);
+        const res = to === void 0 ? from : to instanceof codegen_1.Name ? (from instanceof codegen_1.Name ? mergeNames(gen, from, to) : mergeToName(gen, from, to), to) : from instanceof codegen_1.Name ? (mergeToName(gen, to, from), from) : mergeValues3(from, to);
         return toName === codegen_1.Name && !(res instanceof codegen_1.Name) ? resultToName(gen, res) : res;
       };
     }
@@ -3364,8 +3364,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path22) {
-      let input = path22;
+    function removeDotSegments(path29) {
+      let input = path29;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -3439,11 +3439,11 @@ var require_utils = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path22) {
-      if (path22 === "" || path22[0] === "/") {
-        return removeDotSegments(path22);
+    function removeDotSegmentsRelative(path29) {
+      if (path29 === "" || path29[0] === "/") {
+        return removeDotSegments(path29);
       }
-      const segments = path22.split("/");
+      const segments = path29.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -3806,8 +3806,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path22 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path22 && path22 !== "/" ? path22 : void 0;
+        const path29 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path29 && path29 !== "/" ? path29 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -7344,12 +7344,12 @@ var require_dist = __commonJS({
         throw new Error(`Unknown format "${name}"`);
       return f;
     };
-    function addFormats(ajv, list, fs17, exportName) {
+    function addFormats(ajv, list, fs22, exportName) {
       var _a;
       var _b;
       (_a = (_b = ajv.opts.code).formats) !== null && _a !== void 0 ? _a : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f of list)
-        ajv.addFormat(f, fs17[f]);
+        ajv.addFormat(f, fs22[f]);
     }
     module.exports = exports = formatsPlugin;
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -7358,10 +7358,6762 @@ var require_dist = __commonJS({
 });
 
 // adapters/codex/hook-dispatch.mjs
+import fs21 from "node:fs";
+import path28 from "node:path";
+import { fileURLToPath as fileURLToPath4 } from "node:url";
+
+// packages/core/src/protocol.js
+import fs from "node:fs";
+import path from "node:path";
+var MANIFEST_FILE_V4 = ".ledger-memory.json";
+var MANIFEST_FILE_LEGACY = ".dsh-ledger.json";
+var MANIFEST_CANDIDATES = [MANIFEST_FILE_V4, MANIFEST_FILE_LEGACY];
+var PROTOCOL_V5 = 5;
+var PROTOCOL_V4 = 4;
+var PROTOCOL_V3 = 3;
+var PROTOCOL_V2 = 2;
+var CORE_VERSION = "3.0.0";
+function findManifestFile(projectRoot) {
+  if (!projectRoot || typeof projectRoot !== "string") return null;
+  for (const fileName of MANIFEST_CANDIDATES) {
+    const absPath = path.join(projectRoot, fileName);
+    if (fs.existsSync(absPath)) {
+      return { fileName, absPath, isV4File: fileName === MANIFEST_FILE_V4 };
+    }
+  }
+  return null;
+}
+function hasAnyManifest(projectRoot) {
+  return Boolean(findManifestFile(projectRoot));
+}
+function protocolVersionOf(manifest, manifestFileName = null) {
+  if (!manifest || typeof manifest !== "object") return 0;
+  if (Number(manifest.protocolVersion) >= PROTOCOL_V4) return Number(manifest.protocolVersion);
+  if (manifestFileName === MANIFEST_FILE_V4 || manifest._manifestFile === MANIFEST_FILE_V4) {
+    return PROTOCOL_V4;
+  }
+  if (Number(manifest.protocolVersion) === PROTOCOL_V3 || manifest.memoryRoot) {
+    return PROTOCOL_V3;
+  }
+  return PROTOCOL_V2;
+}
+function manifestFileNameOf(manifest, projectRoot = null) {
+  if (MANIFEST_CANDIDATES.includes(manifest?._manifestFile)) return manifest._manifestFile;
+  if (projectRoot) {
+    const found = findManifestFile(projectRoot);
+    if (found) return found.fileName;
+  }
+  return MANIFEST_FILE_V4;
+}
+function fingerprintBrandOf(manifest, projectRoot = null) {
+  const fn = manifest?._manifestFile || (projectRoot ? findManifestFile(projectRoot)?.fileName : null);
+  if (fn === MANIFEST_FILE_LEGACY) return "v3";
+  return protocolVersionOf(manifest, fn) >= PROTOCOL_V4 ? "v4" : "v3";
+}
+
+// packages/core/src/utils.js
+import fs2 from "node:fs";
+import path2 from "node:path";
+import os from "node:os";
+import crypto2 from "node:crypto";
+function formatLocalTime(date3 = /* @__PURE__ */ new Date(), withSeconds = false) {
+  const d = date3 instanceof Date ? date3 : new Date(date3);
+  const pad = (n) => String(n).padStart(2, "0");
+  const base = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return withSeconds ? `${base}:${pad(d.getSeconds())}` : base;
+}
+function formatTimeAgo(tsMs, nowMs = Date.now()) {
+  const diff = Math.max(0, Math.floor((nowMs - tsMs) / 1e3));
+  if (diff < 60) return `${diff} \u79D2\u524D`;
+  const mins = Math.floor(diff / 60);
+  if (mins < 60) return `${mins} \u5206\u949F\u524D`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} \u5C0F\u65F6\u524D`;
+  const days = Math.floor(hours / 24);
+  return `${days} \u5929\u524D`;
+}
+function shaHex(text, len = 16) {
+  return crypto2.createHash("sha256").update(String(text ?? ""), "utf8").digest("hex").slice(0, len);
+}
+function computeEtag(text) {
+  return `W/"${shaHex(text, 16)}"`;
+}
+function fnv1a(str) {
+  let h = 2166136261;
+  const s = String(str ?? "");
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+function isAbsoluteAnywhere(p) {
+  if (typeof p !== "string" || !p) return false;
+  return path2.isAbsolute(p) || /^[A-Za-z]:[\\/]/.test(p) || p.startsWith("\\\\") || p.startsWith("/");
+}
+function resolveRealSafe(targetPath) {
+  const abs = path2.resolve(targetPath);
+  try {
+    return fs2.realpathSync(abs);
+  } catch {
+    const parts = [];
+    let cur = abs;
+    while (true) {
+      const parent = path2.dirname(cur);
+      if (parent === cur) return abs;
+      parts.unshift(path2.basename(cur));
+      cur = parent;
+      try {
+        const realBase = fs2.realpathSync(cur);
+        return path2.join(realBase, ...parts);
+      } catch {
+      }
+    }
+  }
+}
+function isUnderReal(baseDir, targetPath) {
+  const realBase = resolveRealSafe(baseDir);
+  const realTarget = resolveRealSafe(targetPath);
+  const rel = path2.relative(realBase, realTarget);
+  if (rel === "") return true;
+  return !rel.startsWith("..") && !path2.isAbsolute(rel);
+}
+function ensureDir(dirPath, { mode } = {}) {
+  fs2.mkdirSync(dirPath, mode !== void 0 ? { recursive: true, mode } : { recursive: true });
+}
+function writeFileAtomic(filePath, content, { mode } = {}) {
+  ensureDir(path2.dirname(filePath));
+  const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+  try {
+    fs2.writeFileSync(tmpPath, content, mode !== void 0 ? { encoding: "utf8", mode } : "utf8");
+    try {
+      fs2.renameSync(tmpPath, filePath);
+    } catch {
+      fs2.writeFileSync(filePath, content, mode !== void 0 ? { encoding: "utf8", mode } : "utf8");
+      try {
+        fs2.unlinkSync(tmpPath);
+      } catch {
+      }
+    }
+    if (mode !== void 0 && process.platform !== "win32") {
+      try {
+        fs2.chmodSync(filePath, mode);
+      } catch {
+      }
+    }
+  } catch (err) {
+    try {
+      if (fs2.existsSync(tmpPath)) fs2.unlinkSync(tmpPath);
+    } catch {
+    }
+    throw err;
+  }
+}
+function readJsonSafe(filePath, fallback = null) {
+  try {
+    const raw = fs2.readFileSync(filePath, "utf8");
+    return JSON.parse(raw.replace(/^\uFEFF/, ""));
+  } catch {
+    return fallback;
+  }
+}
+function writeJsonAtomic(filePath, data, opts = {}) {
+  writeFileAtomic(filePath, JSON.stringify(data, null, 2) + "\n", opts);
+}
+function readTextSafe(filePath) {
+  try {
+    return fs2.readFileSync(filePath, "utf8");
+  } catch {
+    return null;
+  }
+}
+function getLedgerMemoryHome() {
+  const fromEnv = process.env.LEDGER_MEMORY_HOME || process.env.AGY_LEDGER_DATA_DIR || process.env.PLUGIN_DATA;
+  const dir = fromEnv && fromEnv.trim() ? path2.resolve(fromEnv.trim()) : path2.join(os.homedir(), ".ledger-memory");
+  ensureDir(dir);
+  return dir;
+}
+function getPluginDataDir() {
+  return getLedgerMemoryHome();
+}
+function normalizeSessionKey(conversationId, platform = null) {
+  const cid = String(conversationId || "default").trim() || "default";
+  if (!platform) return cid;
+  const p = String(platform).trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+  return p && !cid.startsWith(`${p}:`) ? `${p}:${cid}` : cid;
+}
+var SLEEP_BUF = typeof SharedArrayBuffer === "function" ? new Int32Array(new SharedArrayBuffer(4)) : null;
+function sleepSyncSafe(ms) {
+  const clamped = Math.max(1, Math.min(200, Math.floor(ms)));
+  if (SLEEP_BUF && typeof Atomics?.wait === "function") {
+    Atomics.wait(SLEEP_BUF, 0, 0, clamped);
+    return;
+  }
+  const waitUntil = Date.now() + clamped;
+  while (Date.now() < waitUntil) {
+  }
+}
+function tryAcquireLockFile(lockPath, staleMs) {
+  try {
+    const fd = fs2.openSync(lockPath, "wx");
+    try {
+      fs2.writeSync(fd, JSON.stringify({ pid: process.pid, ts: Date.now() }));
+    } finally {
+      fs2.closeSync(fd);
+    }
+    return { acquired: true, fatal: null };
+  } catch (err) {
+    if (err?.code !== "EEXIST") {
+      return { acquired: false, fatal: err };
+    }
+    try {
+      const stat = fs2.statSync(lockPath);
+      if (Date.now() - stat.mtimeMs > staleMs) {
+        fs2.unlinkSync(lockPath);
+      }
+    } catch {
+    }
+    return { acquired: false, fatal: null };
+  }
+}
+function releaseLockFile(lockPath) {
+  try {
+    fs2.unlinkSync(lockPath);
+  } catch {
+  }
+}
+function withFileLock(lockName, fn, { timeoutMs = 1500, staleMs = 15e3, failOpen = false } = {}) {
+  const safeName = String(lockName || "global").replace(/[^a-zA-Z0-9_.-]/g, "_");
+  const lockDir = path2.join(getLedgerMemoryHome(), ".locks");
+  ensureDir(lockDir);
+  const lockPath = path2.join(lockDir, `${safeName}.lock`);
+  const deadline = Date.now() + timeoutMs;
+  let acquired = false;
+  let fatalErr = null;
+  while (Date.now() <= deadline) {
+    const attempt = tryAcquireLockFile(lockPath, staleMs);
+    if (attempt.acquired) {
+      acquired = true;
+      break;
+    }
+    if (attempt.fatal) {
+      fatalErr = attempt.fatal;
+      break;
+    }
+    const jitter = 8 + Math.floor(Math.random() * 14);
+    sleepSyncSafe(jitter);
+  }
+  if (!acquired && !failOpen) {
+    const err = new Error(
+      fatalErr ? `\u6587\u4EF6\u9501 [${safeName}] \u83B7\u53D6\u5F02\u5E38\uFF1A${fatalErr.message}` : `\u6587\u4EF6\u9501 [${safeName}] \u83B7\u53D6\u8D85\u65F6\uFF08>${timeoutMs}ms\uFF09\uFF0C\u4E3A\u9632\u591A\u7AEF\u7ADE\u6001\u8986\u76D6\u5DF2\u4E2D\u6B62\u5199\u5165\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002`
+    );
+    err.code = "LOCK_TIMEOUT";
+    throw err;
+  }
+  try {
+    return fn();
+  } finally {
+    if (acquired) releaseLockFile(lockPath);
+  }
+}
+function normalizePathKey(p) {
+  const resolved = resolveRealSafe(p).replace(/\\/g, "/").replace(/\/+$/, "");
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+}
+function countLines(text) {
+  if (!text) return 0;
+  return text.split(/\r?\n/).length;
+}
+function getArchiveSubdir(date3 = /* @__PURE__ */ new Date(), mode = "month") {
+  const y = date3.getFullYear();
+  const m = String(date3.getMonth() + 1).padStart(2, "0");
+  if (mode === "iso") {
+    const tmp = new Date(Date.UTC(date3.getFullYear(), date3.getMonth(), date3.getDate()));
+    const dayNum = tmp.getUTCDay() || 7;
+    tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil(((tmp - yearStart) / 864e5 + 1) / 7);
+    return `${y}-${m}/week${weekNo}`;
+  }
+  const weekOfMonth = Math.ceil(date3.getDate() / 7);
+  return `${y}-${m}/week${weekOfMonth}`;
+}
+
+// packages/core/src/fingerprint.js
+import fs4 from "node:fs";
+import path4 from "node:path";
+import crypto4 from "node:crypto";
+
+// packages/core/src/v5-io.js
+import fs3 from "node:fs";
+import path3 from "node:path";
+
+// packages/core/src/v5-codec.js
+import crypto3 from "node:crypto";
+var FP_VERSION = 1;
+var FP_MARK = "<!-- dsh-ledger-fp:";
+var FP_RE = /<!--\s*(?:dsh-ledger-fp|ledger-memory-fp):\s*v=(\d+)\s+kind=([a-z][a-z0-9_-]*)\s+project=([0-9a-f]{16})\s+key=(\S+?)\s+check=([0-9a-f]{8})\s+seal=([0-9a-f]{8})\s*-->/;
+var FP_RE_LEGACY = /<!--\s*(?:dsh-ledger-fp|ledger-memory-fp):\s*v=(\d+)\s+kind=([a-z][a-z0-9_-]*)\s+project=([0-9a-f]{16})\s+key=(\S+?)\s+sha8=([0-9a-f]{8})\s*-->/;
+function sha8Of(text) {
+  return crypto3.createHash("sha256").update(text, "utf8").digest("hex").slice(0, 8);
+}
+function identityCheck(v, kind, project, key) {
+  return sha8Of(`${v}|${kind}|${project}|${key}`);
+}
+var KIND_RE = /^[a-z][a-z0-9_-]*$/;
+var PROJ_RE = /^[0-9a-f]{16}$/;
+var SHA8_RE = /^[0-9a-f]{8}$/;
+function decodeKey(enc) {
+  return String(enc ?? "").replace(/%([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+}
+function keyIsSafe(key) {
+  return typeof key === "string" && key !== "" && !/[\s<>]|-->|[\u0000-\u001f\u007f]/.test(key);
+}
+function renderFingerprintLine(f) {
+  const v = Number.isFinite(f?.v) ? f.v : FP_VERSION;
+  const kind = String(f?.kind ?? "");
+  const project = String(f?.project ?? "");
+  const key = String(f?.key ?? "-") || "-";
+  if (!KIND_RE.test(kind)) throw new Error(`\u6307\u7EB9 kind \u975E\u6CD5: ${kind}`);
+  if (!PROJ_RE.test(project)) throw new Error(`\u6307\u7EB9 project \u975E\u6CD5: ${project}`);
+  if (!keyIsSafe(key)) throw new Error(`\u6307\u7EB9 key \u975E\u6CD5\uFF08\u542B\u7A7A\u767D/\u5C16\u62EC\u53F7/\u63A7\u5236\u5B57\u7B26\uFF09: ${key}`);
+  const check2 = identityCheck(v, kind, project, key);
+  const seal = SHA8_RE.test(String(f?.seal ?? "")) ? String(f.seal) : sha8Of("");
+  const tag = f?.brand === "v4" ? "ledger-memory-fp" : "dsh-ledger-fp";
+  return `<!-- ${tag}: v=${v} kind=${kind} project=${project} key=${key} check=${check2} seal=${seal} -->`;
+}
+function isFingerprintLine(line) {
+  return typeof line === "string" && (line.includes(FP_MARK) || line.includes("<!-- ledger-memory-fp:"));
+}
+var INLINE_KEY = "([^\\s<>]+?)";
+var INLINE_RE = new RegExp(`<!--(?:dsh-id|ledger-id):([0-9a-f]{16}):${INLINE_KEY}-->`);
+var INLINE_MARK = "<!--dsh-id:";
+function parseFingerprint(text, headLines = 8) {
+  if (typeof text !== "string" || text === "") return { ok: false, reason: "\u7A7A\u6587\u672C" };
+  const lines = text.split("\n", headLines);
+  for (let i = 0; i < lines.length; i += 1) {
+    const m = lines[i].match(FP_RE);
+    if (m !== null) {
+      const fp = {
+        v: Number(m[1]),
+        kind: m[2],
+        project: m[3],
+        key: m[4],
+        check: m[5],
+        seal: m[6],
+        legacy: false
+      };
+      const want = identityCheck(fp.v, fp.kind, fp.project, fp.key);
+      const checkOk = want === fp.check;
+      return {
+        ok: true,
+        fp,
+        checkOk,
+        line: i,
+        raw: m[0],
+        ...checkOk ? {} : { warning: `\u8EAB\u4EFD\u81EA\u8BC1\u4F4D\u4E0D\u7B26\uFF08\u5B58 ${fp.check}\uFF0C\u5B9E\u7B97 ${want}\uFF09\u21D2 \u6307\u7EB9\u88AB\u6539\u574F\u8FC7` }
+      };
+    }
+    const lm = lines[i].match(FP_RE_LEGACY);
+    if (lm !== null) {
+      const fp = {
+        v: Number(lm[1]),
+        kind: lm[2],
+        project: lm[3],
+        key: lm[4],
+        check: null,
+        seal: lm[5],
+        legacy: true
+      };
+      return {
+        ok: true,
+        fp,
+        checkOk: true,
+        line: i,
+        raw: lm[0],
+        warning: "\u65E7\u683C\u5F0F\u6307\u7EB9\uFF08\u65E0 check \u4F4D\uFF09\uFF0C\u5EFA\u8BAE\u91CD\u5199\u5347\u7EA7"
+      };
+    }
+  }
+  return { ok: false, reason: "\u5934\u90E8\u65E0\u6307\u7EB9" };
+}
+function applyFingerprint(text, id, opts = {}) {
+  const src = typeof text === "string" ? text : "";
+  const strip = opts.strip === true;
+  const hasBom = src.startsWith("\uFEFF");
+  const bodyIn = hasBom ? src.slice(1) : src;
+  const lines = bodyIn.split("\n");
+  const kept = [];
+  let removed = 0;
+  for (const line2 of lines) {
+    if (isFingerprintLine(line2)) {
+      removed += 1;
+      continue;
+    }
+    kept.push(line2);
+  }
+  const body = kept.join("\n");
+  if (strip) return { text: hasBom ? `\uFEFF${body}` : body, removed, added: false };
+  const seal = sha8Of(body);
+  const line = renderFingerprintLine({
+    kind: id?.kind,
+    project: id?.project,
+    key: id?.key,
+    seal
+  });
+  const out = `${line}
+${body}`;
+  return { text: hasBom ? `\uFEFF${out}` : out, removed, added: true };
+}
+function verifySeal(text, parsed) {
+  const p = parsed !== void 0 ? parsed : (() => {
+    const r3 = readFingerprint3(text);
+    return r3.ok === true ? r3 : parseFingerprint(text);
+  })();
+  if (p?.ok !== true) return { ok: false, reason: "\u65E0\u6307\u7EB9\u53EF\u6821\u9A8C" };
+  const wantSeal = p?.fp?.seal ?? p?.seal;
+  if (typeof wantSeal !== "string" || wantSeal === "") {
+    return { ok: false, reason: "\u65E0\u5185\u5BB9\u6821\u9A8C\u4F4D\uFF08\u53EF\u80FD\u662F\u65E7\u683C\u5F0F\u6216\u4EC5\u5269\u884C\u5185\u4FE1\u6807\uFF09" };
+  }
+  const isLegacySingle = p?.fp !== void 0 && !Array.isArray(p?.sources) || Array.isArray(p?.sources) && p.sources.length === 1 && p.sources[0] === "legacy";
+  if (Array.isArray(p?.seals) && p.seals.length >= 2) {
+    for (const sItem of p.seals) {
+      if (sItem.seal !== wantSeal) {
+        return {
+          ok: false,
+          reason: `\u591A\u8F7D\u4F53\u5185\u5BB9\u6821\u9A8C\u4F4D\u4E0D\u4E00\u81F4\uFF08${p.seals.map((x) => `${x.src}:${x.seal}`).join(" vs ")}\uFF09\u21D2 \u6B63\u6587\u6216\u8F7D\u4F53\u88AB\u90E8\u5206\u6539\u8FC7`
+        };
+      }
+    }
+  }
+  let stripped;
+  if (isLegacySingle) {
+    stripped = applyFingerprint(text, void 0, { strip: true }).text;
+  } else {
+    stripped = applyFingerprint3(text, void 0, { strip: true, forSeal: true }).text;
+  }
+  const body = stripped.startsWith("\uFEFF") ? stripped.slice(1) : stripped;
+  const want = sha8Of(body);
+  if (want !== wantSeal) {
+    return { ok: false, reason: `\u5185\u5BB9\u6821\u9A8C\u4F4D\u4E0D\u7B26\uFF08\u5B58 ${wantSeal}\uFF0C\u5B9E ${want}\uFF09\u21D2 \u6B63\u6587\u88AB\u6539\u8FC7` };
+  }
+  return { ok: true };
+}
+function fpPayload(v, kind, project, key, check2, seal) {
+  return `v=${v} kind=${kind} project=${project} key=${key} check=${check2} seal=${seal}`;
+}
+var PAYLOAD_RE = /v=(\d+)\s+kind=([a-z][a-z0-9_-]*)\s+project=([0-9a-f]{16})\s+key=(\S+?)\s+check=([0-9a-f]{8})\s+seal=([0-9a-f]{8})/;
+function parsePayload(s) {
+  const m = PAYLOAD_RE.exec(s ?? "");
+  if (m === null) return null;
+  return { v: Number(m[1]), kind: m[2], project: m[3], key: m[4], check: m[5], seal: m[6] };
+}
+function applyFingerprint3(text, id, opts = {}) {
+  const src = typeof text === "string" ? text : "";
+  const strip = opts.strip === true;
+  const hasBom = src.startsWith("\uFEFF");
+  let s = (hasBom ? src.slice(1) : src).replace(/\r\n/g, "\n");
+  let removed = 0;
+  const fmM = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(s);
+  let fmInner = "";
+  if (fmM !== null && fmM[1].split("\n").some((l) => {
+    const t = l.trimStart();
+    return t.startsWith("dsh-fp-front:") || t.startsWith("ledger-fp-front:");
+  })) {
+    fmInner = fmM[1];
+    s = s.slice(fmM[0].length);
+    removed += 1;
+  }
+  {
+    const rawLines = s.split("\n");
+    const fencedSet = computeFencedLineSetForFp(rawLines);
+    const keptLines = [];
+    const inlineWithSp = new RegExp(`[ \\t]?${INLINE_RE.source}`, "g");
+    for (let idx = 0; idx < rawLines.length; idx += 1) {
+      const l = rawLines[idx];
+      if (fencedSet.has(idx)) {
+        if (/^\s*(`{3,}|~{3,})/.test(l)) {
+          keptLines.push(
+            l.replace(inlineWithSp, () => {
+              removed += 1;
+              return "";
+            })
+          );
+        } else {
+          keptLines.push(l);
+        }
+        continue;
+      }
+      if (/^\[(?:dsh-fp-link|ledger-fp-link)\]:.*$/.test(l)) {
+        removed += 1;
+        continue;
+      }
+      if (/^\s*<!--\s*(?:dsh-ledger-fp|ledger-memory-fp):[\s\S]*?-->\s*$/.test(l)) {
+        removed += 1;
+        continue;
+      }
+      let nextL = l.replace(inlineWithSp, () => {
+        removed += 1;
+        return "";
+      });
+      keptLines.push(nextL);
+    }
+    s = keptLines.join("\n");
+  }
+  s = s.replace(/^\n+/, "").replace(/\s+$/, "");
+  if (strip) {
+    if (opts.forSeal === true) return { text: s, removed, added: false };
+    const keep2 = fmInner.split("\n").filter((l) => {
+      const t = l.trimStart();
+      return l.trim() !== "" && !t.startsWith("dsh-fp-front:") && !t.startsWith("ledger-fp-front:");
+    });
+    const head = keep2.length > 0 ? `---
+${keep2.join("\n")}
+---
+` : "";
+    const out2 = `${head}${s}`;
+    return { text: hasBom ? `\uFEFF${out2}` : out2, removed, added: false };
+  }
+  const v = Number.isFinite(id?.v) ? id.v : FP_VERSION;
+  const kind = String(id?.kind ?? "");
+  const project = String(id?.project ?? "");
+  const key = String(id?.key ?? "-") || "-";
+  if (!KIND_RE.test(kind)) throw new Error(`\u6307\u7EB9 kind \u975E\u6CD5: ${kind}`);
+  if (!PROJ_RE.test(project)) throw new Error(`\u6307\u7EB9 project \u975E\u6CD5: ${project}`);
+  if (!keyIsSafe(key)) throw new Error(`\u6307\u7EB9 key \u975E\u6CD5\uFF08\u542B\u7A7A\u767D/\u5C16\u62EC\u53F7/\u63A7\u5236\u5B57\u7B26\uFF09: ${key}`);
+  const check2 = identityCheck(v, kind, project, key);
+  const seal = sha8Of(s);
+  const isV4Brand = opts.brand === "v4";
+  const inlineTag = isV4Brand ? "ledger-id" : "dsh-id";
+  const frontKey = isV4Brand ? "ledger-fp-front" : "dsh-fp-front";
+  const linkKey = isV4Brand ? "ledger-fp-link" : "dsh-fp-link";
+  const linkTag = isV4Brand ? "ledger-memory-fp" : "dsh-ledger-fp";
+  const payload = fpPayload(v, kind, project, key, check2, seal);
+  const lines = s.split("\n");
+  const bodyFencedSet = computeFencedLineSetForFp(lines);
+  let placed = false;
+  for (let i = 0; i < lines.length; i += 1) {
+    if (lines[i].trim() === "" || bodyFencedSet.has(i)) continue;
+    const mTrail = /[ \t]*$/.exec(lines[i]);
+    const trail = mTrail === null ? "" : mTrail[0];
+    const content = lines[i].slice(0, lines[i].length - trail.length);
+    lines[i] = `${content} <!--${inlineTag}:${project}:${key}-->${trail}`;
+    placed = true;
+    break;
+  }
+  if (!placed) {
+    for (let i = 0; i < lines.length; i += 1) {
+      if (lines[i].trim() === "") continue;
+      const mTrail = /[ \t]*$/.exec(lines[i]);
+      const trail = mTrail === null ? "" : mTrail[0];
+      const content = lines[i].slice(0, lines[i].length - trail.length);
+      lines[i] = `${content} <!--${inlineTag}:${project}:${key}-->${trail}`;
+      placed = true;
+      break;
+    }
+  }
+  let body = lines.join("\n");
+  if (!placed) body = `<!--${inlineTag}:${project}:${key}-->`;
+  const keep = fmInner.split("\n").filter((l) => {
+    const t = l.trimStart();
+    return l.trim() !== "" && !t.startsWith("dsh-fp-front:") && !t.startsWith("ledger-fp-front:");
+  });
+  const fmLines = [...keep, `${frontKey}: ${payload}`];
+  const out = `---
+${fmLines.join("\n")}
+---
+${body}
+
+[${linkKey}]: ${linkTag} ${payload}
+`;
+  return { text: hasBom ? `\uFEFF${out}` : out, removed, added: true };
+}
+function computeFencedLineSetForFp(lines) {
+  let bodyEnd = lines.length;
+  while (bodyEnd > 0) {
+    const tail = lines[bodyEnd - 1];
+    if (tail.trim() === "" || /^\[(?:dsh-fp-link|ledger-fp-link)\]:\s*(?:dsh-ledger-fp|ledger-memory-fp)\b/.test(tail)) {
+      bodyEnd -= 1;
+    } else {
+      break;
+    }
+  }
+  const fenced = /* @__PURE__ */ new Set();
+  let openFence = null;
+  for (let i = 0; i < bodyEnd; i += 1) {
+    const l = lines[i];
+    if (openFence === null) {
+      const m = /^\s*(`{3,}|~{3,})(.*)$/.exec(l);
+      if (m !== null && (m[1][0] !== "`" || !m[2].includes("`"))) {
+        openFence = { ch: m[1][0], len: m[1].length };
+        fenced.add(i);
+      }
+    } else {
+      fenced.add(i);
+      const closeRe = new RegExp(`^\\s*${openFence.ch}{${openFence.len},}\\s*$`);
+      if (closeRe.test(l)) {
+        openFence = null;
+      }
+    }
+  }
+  return fenced;
+}
+function stripFencedCodeForFp(s) {
+  const lines = s.split("\n");
+  const fencedSet = computeFencedLineSetForFp(lines);
+  const inlineOnlyRe = new RegExp(INLINE_RE.source);
+  const out = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const l = lines[i];
+    if (fencedSet.has(i)) {
+      const mInl = /^\s*(`{3,}|~{3,})/.test(l) ? inlineOnlyRe.exec(l) : null;
+      out.push(mInl !== null ? mInl[0] : "");
+      continue;
+    }
+    const stripped = l.replace(/`[^`\n]*`/g, (m) => " ".repeat(m.length));
+    out.push(stripped);
+  }
+  return out.join("\n");
+}
+function readFingerprint3(text, opts = {}) {
+  const t = (typeof text === "string" ? text : "").replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
+  const found = [];
+  const corrupt = [];
+  const fmM = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(t);
+  let afterFm = t;
+  if (fmM !== null) {
+    const line = fmM[1].split("\n").find((l) => {
+      const s = l.trimStart();
+      return s.startsWith("dsh-fp-front:") || s.startsWith("ledger-fp-front:");
+    });
+    if (line !== void 0) {
+      const p = parsePayload(line.slice(line.indexOf(":") + 1));
+      if (p !== null) found.push({ src: "frontmatter", id: p });
+      else corrupt.push("frontmatter");
+      afterFm = t.slice(fmM[0].length);
+    }
+  }
+  const unfenced = stripFencedCodeForFp(afterFm);
+  const lm = /^\[(?:dsh-fp-link|ledger-fp-link)\]:\s*(?:dsh-ledger-fp|ledger-memory-fp)(?:\s+(.*))?$/m.exec(unfenced);
+  if (lm !== null) {
+    const p = parsePayload(lm[1]);
+    if (p !== null) found.push({ src: "link", id: p });
+    else corrupt.push("link");
+  }
+  const im = INLINE_RE.exec(unfenced);
+  if (im !== null) found.push({ src: "inline", id: { project: im[1], key: im[2] } });
+  else if (unfenced.split("\n", 8).some((l) => (l.includes(INLINE_MARK) || l.includes("<!--ledger-id:")) && l.includes("-->"))) corrupt.push("inline");
+  const om = FP_RE.exec(unfenced);
+  if (om !== null) {
+    found.push({ src: "legacy", id: { v: Number(om[1]), kind: om[2], project: om[3], key: om[4], check: om[5], seal: om[6] } });
+  } else {
+    const oml = FP_RE_LEGACY.exec(unfenced);
+    if (oml !== null) {
+      found.push({ src: "legacy", id: { v: Number(oml[1]), kind: oml[2], project: oml[3], key: oml[4], check: void 0, seal: oml[5] } });
+    } else if (/<!--\s*(?:dsh-ledger-fp|ledger-memory-fp):[\s\S]*?-->/.test(unfenced)) {
+      corrupt.push("legacy");
+    }
+  }
+  if (corrupt.length > 0) {
+    return {
+      ok: false,
+      reason: `\u8F7D\u4F53\u683C\u5F0F\u635F\u574F\u6216\u8EAB\u4EFD\u81EA\u8BC1\u4F4D\u4E0D\u7B26\uFF08${corrupt.join(" / ")}\uFF09\u21D2 \u6307\u7EB9\u88AB\u5916\u90E8\u6539\u574F\uFF0C\u62D2\u7EDD\u636E\u6B64\u8BA4\u8EAB\u4EFD`,
+      corrupt,
+      all: found
+    };
+  }
+  if (found.length === 0) return { ok: false, reason: "\u4E09\u5904\u8F7D\u4F53\u90FD\u6CA1\u6709" };
+  const full = found.filter((x) => x.id.kind !== void 0);
+  if (full.length >= 2) {
+    const ref2 = full[0].id;
+    for (const x of full.slice(1)) {
+      if (x.id.kind !== ref2.kind || x.id.project !== ref2.project || x.id.key !== ref2.key) {
+        return {
+          ok: false,
+          reason: `\u591A\u8F7D\u4F53\u8EAB\u4EFD\u4E0D\u4E00\u81F4\uFF08${full.map((y) => `${y.src}:${y.id.kind}/${y.id.key}`).join(" vs ")}\uFF09`,
+          all: found
+        };
+      }
+    }
+  }
+  const inl = found.find((x) => x.src === "inline");
+  const ref = full[0]?.id;
+  if (inl !== void 0 && ref !== void 0 && (inl.id.project !== ref.project || inl.id.key !== ref.key)) {
+    return {
+      ok: false,
+      reason: `\u884C\u5185\u4FE1\u6807\u4E0E\u5176\u5B83\u8F7D\u4F53\u4E0D\u4E00\u81F4\uFF08inline:${inl.id.key} vs ${ref.kind}/${ref.key}\uFF09`,
+      all: found
+    };
+  }
+  if (opts?.verifyCheck !== false) for (const x of found) {
+    if (typeof x.id.check !== "string") continue;
+    const want = identityCheck(x.id.v, x.id.kind, x.id.project, x.id.key);
+    if (want !== x.id.check) {
+      return {
+        ok: false,
+        reason: `\u8EAB\u4EFD\u81EA\u8BC1\u4F4D\u4E0D\u7B26\uFF08${x.src} \u5B58 ${x.id.check}\uFF0C\u5B9E\u7B97 ${want}\uFF09\u21D2 \u6307\u7EB9\u88AB\u5916\u90E8\u6539\u8FC7\uFF0C\u62D2\u7EDD\u636E\u6B64\u8BA4\u8EAB\u4EFD`,
+        all: found
+      };
+    }
+  }
+  return {
+    ok: true,
+    id: ref ?? inl.id,
+    sources: found.map((x) => x.src),
+    seal: ref?.seal,
+    seals: full.map((x) => ({ src: x.src, seal: x.id.seal })).filter((x) => typeof x.seal === "string")
+  };
+}
+
+// packages/core/src/v5-io.js
+var toGitRel = (root, file) => path3.relative(root, file).split(path3.sep).join("/");
+var isUnderReal2 = (base, file) => ({ ok: isUnderReal(base, file) });
+var readTextSafe2 = (file) => readTextSafe(file) ?? void 0;
+function readLocalCard(file, info, kind) {
+  try {
+    if (!fs3.lstatSync(file).isFile()) return;
+    const text = readTextSafe2(file);
+    if (!text) return;
+    const fp = readFingerprint3(text);
+    if (!fp.ok) return fp.corrupt || fp.all ? void 0 : text;
+    if (info?.manifest?.projectId && fp.id.project !== info.manifest.projectId) return;
+    if (fp.id.kind && fp.id.kind !== kind) return;
+    if (decodeKey(fp.id.key) !== path3.basename(file, ".md")) return;
+    if (fp.seal && !verifySeal2(text, fp).ok) return;
+    return text;
+  } catch {
+    return void 0;
+  }
+}
+function verifySeal2(text, parsed = readFingerprint3(text)) {
+  const result = verifySeal(text, parsed);
+  if (result.ok || !parsed.ok || !parsed.seal || parsed.seals?.some((s) => s.seal !== parsed.seal)) return result;
+  const body = applyFingerprint3(text, void 0, { strip: true }).text;
+  return sha8Of(body + "\n") === parsed.seal ? { ok: true, legacyNewline: true } : result;
+}
+function writeFileAtomic2(file, text) {
+  try {
+    try {
+      if (!fs3.lstatSync(file).isFile()) throw Error("Not a regular memory file");
+    } catch (e) {
+      if (e.code !== "ENOENT") throw e;
+    }
+    writeFileAtomic(file, text);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, reason: e.message };
+  }
+}
+
+// packages/core/src/fingerprint.js
+var FP_VERSION2 = 1;
+var FP_MARK_V4 = "<!-- ledger-memory-fp:";
+var FP_MARK_V3 = "<!-- dsh-ledger-fp:";
+var KIND_RE2 = /^[a-z][a-z0-9_-]*$/;
+var PROJ_RE2 = /^[0-9a-f]{16}$/;
+var FP_FIELDS_PATTERN = "v=(\\d+)\\s+kind=([a-z][a-z0-9_-]*)\\s+project=([0-9a-f]{16})\\s+key=(\\S+?)\\s+check=([0-9a-f]{8})\\s+seal=([0-9a-f]{8})";
+var FP_COMMENT_RE = new RegExp(`<!--\\s*(ledger-memory-fp|dsh-ledger-fp):\\s*${FP_FIELDS_PATTERN}\\s*-->`);
+var FP_FRONT_RE = new RegExp(`^(ledger-fp-front|dsh-fp-front):\\s*${FP_FIELDS_PATTERN}\\s*$`, "m");
+var FP_LINK_RE = new RegExp(
+  `^\\s*\\[(ledger-fp-link|dsh-fp-link)\\]:\\s*(ledger-memory-fp|dsh-ledger-fp)\\s+${FP_FIELDS_PATTERN}\\s*$`,
+  "m"
+);
+var FP_LEGACY_RE = /<!--\s*(?:ledger-memory-fp|dsh-ledger-fp):\s*v=(\d+)\s+kind=([a-z][a-z0-9_-]*)\s+project=([0-9a-f]{16})\s+key=(\S+?)\s+sha8=([0-9a-f]{8})\s*-->/;
+var INLINE_RE2 = /<!--(ledger-id|dsh-id):([0-9a-f]{16}):([^\s<>]+?)-->/;
+function sha8Of2(text) {
+  return crypto4.createHash("sha256").update(String(text ?? ""), "utf8").digest("hex").slice(0, 8);
+}
+function identityCheck2(v, kind, project, key) {
+  return sha8Of2(`${v}|${kind}|${project}|${key}`);
+}
+function encodeKey(raw) {
+  let s = String(raw ?? "");
+  s = s.replace(/%/g, "%25");
+  s = s.replace(/ /g, "%20").replace(/</g, "%3C").replace(/>/g, "%3E");
+  s = s.replace(/[\u0000-\u001f\u007f]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0"));
+  return s;
+}
+function decodeKey2(enc) {
+  return String(enc ?? "").replace(/%([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+}
+function keyIsSafe2(key) {
+  return typeof key === "string" && key !== "" && !/[\s<>]|-->|[\u0000-\u001f\u007f]/.test(key);
+}
+function resolveBrand(brand) {
+  return brand === "v3" || brand === "dsh" ? "v3" : "v4";
+}
+function isFingerprintLine2(line) {
+  if (typeof line !== "string") return false;
+  return line.includes(FP_MARK_V4) || line.includes(FP_MARK_V3) || /^\s*(?:ledger-fp-front|dsh-fp-front):\s*v=\d+/.test(line) || /^\s*\[(?:ledger-fp-link|dsh-fp-link)\]:\s*(?:ledger-memory-fp|dsh-ledger-fp)\s/.test(line);
+}
+function stripFingerprints(rawText) {
+  const src = String(rawText ?? "").replace(/^\uFEFF/, "");
+  const body = applyFingerprint3(src, void 0, { strip: true }).text;
+  return body && src.endsWith("\n") ? body + "\n" : body;
+}
+function stampFingerprint(rawText, meta) {
+  const v = Number.isFinite(meta?.v) ? meta.v : FP_VERSION2;
+  const kind = String(meta?.kind ?? "");
+  const project = String(meta?.project ?? "");
+  const encodedKey = encodeKey(meta?.key ?? "-");
+  const brand = resolveBrand(meta?.brand);
+  if (!KIND_RE2.test(kind)) throw new Error(`\u6307\u7EB9 kind \u975E\u6CD5: ${kind}`);
+  if (!PROJ_RE2.test(project)) throw new Error(`\u6307\u7EB9 project \u975E\u6CD5: ${project}`);
+  if (!keyIsSafe2(encodedKey)) throw new Error(`\u6307\u7EB9 key \u975E\u6CD5: ${encodedKey}`);
+  const clean = stripFingerprints(rawText);
+  const yaml = clean.match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
+  const body = yaml ? clean.slice(yaml[0].length) : clean;
+  const sealed = applyFingerprint3(body, { v, kind, project, key: encodedKey }, { brand }).text;
+  return yaml ? `---
+${yaml[1]}
+${sealed.slice(4)}` : sealed;
+}
+function parseMatchedFields(m, offset, source, brandToken) {
+  const v = Number(m[offset]);
+  const kind = m[offset + 1];
+  const project = m[offset + 2];
+  const encodedKey = m[offset + 3];
+  const check2 = m[offset + 4];
+  const seal = m[offset + 5];
+  const expectedCheck = identityCheck2(v, kind, project, encodedKey);
+  const brand = String(brandToken || "").startsWith("dsh") ? "v3" : "v4";
+  return {
+    v,
+    kind,
+    project,
+    key: decodeKey2(encodedKey),
+    encodedKey,
+    check: check2,
+    seal,
+    brand,
+    valid: check2 === expectedCheck,
+    source
+  };
+}
+function extractFingerprint(rawText) {
+  const text = String(rawText ?? "");
+  const body = stripFingerprints(text);
+  const actualSeal = sha8Of2(body);
+  const candidates = [];
+  const fmMatch = text.match(FP_FRONT_RE);
+  if (fmMatch) candidates.push(parseMatchedFields(fmMatch, 2, "frontmatter", fmMatch[1]));
+  const linkMatch = text.match(FP_LINK_RE);
+  if (linkMatch) candidates.push(parseMatchedFields(linkMatch, 3, "link", linkMatch[1]));
+  const commentMatch = text.match(FP_COMMENT_RE);
+  if (commentMatch) candidates.push(parseMatchedFields(commentMatch, 2, "comment", commentMatch[1]));
+  const validFull = candidates.find((c) => c.valid);
+  if (validFull) {
+    const parsed = readFingerprint3(text);
+    if (!parsed.ok) return { ...validFull, valid: false, tampered: true, sealMatches: false, carriersFound: candidates.length };
+    return {
+      ...validFull,
+      sealMatches: verifySeal2(text, parsed).ok,
+      carriersFound: candidates.length + (INLINE_RE2.test(text) ? 1 : 0)
+    };
+  }
+  if (candidates.length > 0) {
+    return {
+      ...candidates[0],
+      valid: false,
+      tampered: true,
+      sealMatches: false,
+      carriersFound: candidates.length
+    };
+  }
+  const legacyMatch = text.match(FP_LEGACY_RE);
+  if (legacyMatch) {
+    return {
+      v: Number(legacyMatch[1]),
+      kind: legacyMatch[2],
+      project: legacyMatch[3],
+      key: decodeKey2(legacyMatch[4]),
+      encodedKey: legacyMatch[4],
+      check: null,
+      seal: legacyMatch[5],
+      brand: text.includes("ledger-memory-fp") ? "v4" : "v3",
+      valid: true,
+      legacy: true,
+      sealMatches: legacyMatch[5] === actualSeal,
+      source: "legacy-comment",
+      carriersFound: 1
+    };
+  }
+  const inlineMatch = text.match(INLINE_RE2);
+  if (inlineMatch) {
+    return {
+      v: FP_VERSION2,
+      kind: "unknown",
+      project: inlineMatch[2],
+      key: decodeKey2(inlineMatch[3]),
+      encodedKey: inlineMatch[3],
+      check: null,
+      seal: null,
+      brand: inlineMatch[1] === "dsh-id" ? "v3" : "v4",
+      valid: true,
+      partial: true,
+      sealMatches: null,
+      source: "inline-beacon",
+      carriersFound: 1
+    };
+  }
+  return null;
+}
+function scanFingerprints(scanRoot, expectedProjectId = null) {
+  const results = [];
+  const rejected = [];
+  function walk(dir) {
+    let entries;
+    try {
+      entries = fs4.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const ent of entries) {
+      if (ent.name === ".git" || ent.name === "node_modules") continue;
+      const full = path4.join(dir, ent.name);
+      if (!isUnderReal(scanRoot, full)) continue;
+      if (ent.isDirectory()) {
+        walk(full);
+      } else if (ent.isFile()) {
+        try {
+          const stat = fs4.statSync(full);
+          if (stat.size > 2 * 1024 * 1024) continue;
+          const text = fs4.readFileSync(full, "utf8");
+          const fp = extractFingerprint(text);
+          if (!fp) continue;
+          const rel = path4.relative(scanRoot, full).replace(/\\/g, "/");
+          if (!fp.valid) {
+            rejected.push({ path: rel, reason: "check_mismatch", fp });
+            continue;
+          }
+          if (expectedProjectId && fp.project !== expectedProjectId) {
+            rejected.push({ path: rel, reason: "project_mismatch", fp });
+            continue;
+          }
+          results.push({ path: rel, absPath: full, fp });
+        } catch {
+        }
+      }
+    }
+  }
+  walk(scanRoot);
+  return { found: results, rejected };
+}
+
+// packages/core/src/memory-role-guard.js
+import fs5 from "node:fs";
+import path5 from "node:path";
+var CORE_ROLES = ["active", "decisions", "journal", "goals", "lessons", "principles"];
+function roleTargetsOf(memoryRoot, manifest) {
+  return {
+    active: { file: manifest?.active || "LEDGER.md", dir: null },
+    journal: { file: manifest?.journal || "JOURNAL.md", dir: null },
+    principles: { file: manifest?.principles || "PRINCIPLES.md", dir: null },
+    decisions: { file: manifest?.decisions || null, dir: manifest?.decisionsDir || "decisions" },
+    goals: { file: manifest?.goals || null, dir: manifest?.goalsDir || "goals" },
+    lessons: { file: manifest?.lessons || null, dir: manifest?.lessonsDir || "lessons" }
+  };
+}
+function refuseMemoryRoleCollision(memoryRoot, manifest, targetKind, targetAbs, { writing = false } = {}) {
+  if (!isUnderReal(memoryRoot, targetAbs)) {
+    return { ok: false, status: 403, reason: "\u5B89\u5168\u62D2\u7EDD\uFF1A\u76EE\u6807\u8D85\u51FA\u8BB0\u5FC6\u76EE\u5F55\u8FB9\u754C\u3002" };
+  }
+  try {
+    if (fs5.lstatSync(targetAbs).isSymbolicLink()) {
+      return { ok: false, status: 403, reason: "\u5B89\u5168\u62D2\u7EDD\uFF1A\u4E0D\u5141\u8BB8\u901A\u8FC7\u7B26\u53F7\u94FE\u63A5\u8BFB\u5199\u8BB0\u5FC6\u6587\u4EF6\u3002" };
+    }
+  } catch (err) {
+    if (err?.code !== "ENOENT") {
+      return { ok: false, status: 403, reason: `\u5B89\u5168\u62D2\u7EDD\uFF1A\u65E0\u6CD5\u6821\u9A8C\u76EE\u6807\u8DEF\u5F84\u7C7B\u578B\uFF08${err?.code || "ERR"}\uFF09\u3002` };
+    }
+  }
+  const targetKey = normalizePathKey(targetAbs);
+  const targets = roleTargetsOf(memoryRoot, manifest);
+  for (const role of CORE_ROLES) {
+    if (role === targetKind) continue;
+    const spec = targets[role];
+    if (spec.dir) {
+      const otherDirAbs = resolveRealSafe(path5.join(memoryRoot, spec.dir));
+      if (isUnderReal(otherDirAbs, targetAbs) && normalizePathKey(otherDirAbs) !== normalizePathKey(memoryRoot)) {
+        return {
+          ok: false,
+          status: 409,
+          reason: `\u89D2\u8272\u9632\u6DF7\u7528\u62D2\u7EDD\uFF1A\u76EE\u6807\u843D\u5165\u53E6\u4E00\u8BB0\u5FC6\u7C7B\u522B ${role} \u7684\u5361\u7247\u76EE\u5F55 (${spec.dir})\u3002`
+        };
+      }
+    }
+    if (spec.file) {
+      const otherFileAbs = resolveRealSafe(path5.join(memoryRoot, spec.file));
+      if (normalizePathKey(otherFileAbs) === targetKey) {
+        return {
+          ok: false,
+          status: 409,
+          reason: `\u89D2\u8272\u9632\u6DF7\u7528\u62D2\u7EDD\uFF1A\u76EE\u6807\u6587\u4EF6\u540C\u65F6\u767B\u8BB0\u4E3A ${targetKind} \u4E0E ${role}\u3002`
+        };
+      }
+    }
+  }
+  const conventionalPrinciples = path5.join(memoryRoot, "PRINCIPLES.md");
+  let principlesPresent = false;
+  try {
+    fs5.lstatSync(conventionalPrinciples);
+    principlesPresent = true;
+  } catch {
+    principlesPresent = false;
+  }
+  if (targetKind !== "principles" && (principlesPresent || writing) && normalizePathKey(conventionalPrinciples) === targetKey) {
+    return { ok: false, status: 403, reason: "\u5B89\u5168\u62D2\u7EDD\uFF1A\u6839\u672C\u539F\u5219\u6587\u4EF6 PRINCIPLES.md \u4E0D\u80FD\u4F5C\u4E3A\u666E\u901A\u8BB0\u5FC6\u7F16\u8F91\u3002" };
+  }
+  if (writing && targetKind === "principles") {
+    return { ok: false, status: 403, reason: "\u4FDD\u62A4\u8FB9\u754C\uFF1A\u6839\u672C\u539F\u5219\u5728\u901A\u7528\u7F16\u8F91\u8DEF\u5F84\u4E2D\u53EA\u8BFB\uFF0C\u8BF7\u8D70\u63D0\u6848\u5BA1\u6279\u6216\u9650\u65F6\u6388\u6743\u6D41\u7A0B\u3002" };
+  }
+  return { ok: true };
+}
+
+// packages/core/src/principle-guard.js
+import path9 from "node:path";
+
+// packages/core/src/project.js
+import fs7 from "node:fs";
+import path8 from "node:path";
+import os3 from "node:os";
+
+// packages/core/src/settings.js
+import path6 from "node:path";
+var PRECEDENCE_PANEL = "panel";
+var PRECEDENCE_PROJECT = "project";
+var MODE_SURGICAL = "surgical";
+var LEGACY_KEY_ALIASES = {
+  compactThresholdRatio: "highFidelityCompactRatio",
+  capsuleMaxUserQuotes: "capsuleUserMsgMax",
+  capsuleMaxErrors: "capsuleErrorMax",
+  triageKeepCumulativeMax: "triageKeepTotalMax",
+  enableDeltaCompact: "incrementalCompact"
+};
+var PROJECT_SCOPED_KEYS = /* @__PURE__ */ new Set([
+  "mode",
+  "blockInjection",
+  "fileAnchor",
+  "maxActiveLines",
+  "changeRegisterMax",
+  "logLevels"
+]);
+var ALL_AGENT_PLATFORMS = ["dsh", "antigravity", "codex", "pi", "opencode"];
+var PLATFORM_DEFAULT_OVERRIDES = {
+  antigravity: {
+    highFidelityCompactRatio: 0.9,
+    pressureTiers: [0.3, 0.5, 0.9]
+  }
+};
+var SETTING_SPECS = [
+  // ══════════════════════════════════════════════════════════════════════
+  // 一、跨平台通用核心项（默认值 100% 对齐 DSH settingDefaults()）
+  // ══════════════════════════════════════════════════════════════════════
+  {
+    key: "settingPrecedence",
+    page: "general",
+    group: "priority",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "choice",
+    label: "\u914D\u7F6E\u6765\u6E90\u7684\u4F18\u5148\u7EA7",
+    default: PRECEDENCE_PANEL,
+    options: [
+      { value: PRECEDENCE_PANEL, label: "\u4EE5\u8BBE\u7F6E\u9762\u677F\u4E3A\u51C6\uFF08\u9ED8\u8BA4\uFF09" },
+      { value: PRECEDENCE_PROJECT, label: "\u4EE5\u9879\u76EE\u6E05\u5355\u4E3A\u51C6" }
+    ],
+    hint: "\u4EC5\u5F71\u54CD 6 \u9879\uFF08\u538B\u7F29\u65B9\u5F0F\u3001\u533A\u5757\u7EA7\u6CE8\u5165\u3001\u6587\u4EF6\u951A\u5B9A\u3001\u6D3B\u8DC3\u53F0\u8D26\u884C\u6570\u4E0A\u9650\u3001\u53D8\u66F4\u767B\u8BB0\u6761\u6570\u3001\u65E5\u5FD7\u5404\u6863\uFF09\uFF1B\u5176\u4F59\u9879\u6052\u4EE5\u9762\u677F\u4E3A\u51C6\u3002"
+  },
+  {
+    key: "mode",
+    page: "general",
+    group: "compact",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "choice",
+    label: "\u538B\u7F29\u65B9\u5F0F",
+    default: MODE_SURGICAL,
+    options: [
+      { value: MODE_SURGICAL, label: "\u5206\u6D41\u540E\u538B\u7F29\uFF08\u552F\u4E00\u65B9\u5F0F\uFF09" },
+      { value: "steady", label: "\u7A33\u6001\u517C\u5BB9\u503C (steady)" }
+    ],
+    hint: "\u5206\u6D41\u4E3A\u6BCF\u6B21\u538B\u7F29\u7684\u6807\u51C6\u6B65\u9AA4\uFF1B\u4FDD\u7559 steady \u517C\u5BB9\u65E2\u6709 DSH \u9879\u76EE\u6E05\u5355\u3002"
+  },
+  {
+    key: "highFidelityCompact",
+    page: "general",
+    group: "compact",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "boolean",
+    label: "\u9AD8\u4FDD\u771F\u538B\u7F29\u4E0E\u9010\u5B57\u80F6\u56CA",
+    default: true,
+    hint: "DSH \u9ED8\u8BA4\u5F00\u542F\uFF1A\u5728\u538B\u7F29\u524D\u56FA\u5316\u9010\u5B57\u80F6\u56CA\u6210\u54C1\uFF08\u7528\u6237\u539F\u8BDD/\u62A5\u9519/\u53D8\u66F4\u6587\u4EF6\uFF09\uFF0C\u538B\u7F29\u6216\u65B0\u4F1A\u8BDD\u65F6\u6CE8\u56DE\u3002"
+  },
+  {
+    key: "requireFlushBeforeCompact",
+    page: "general",
+    group: "compact",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "boolean",
+    label: "\u538B\u7F29\u524D\u5FC5\u987B\u5148\u8BB0\u53F0\u8D26",
+    default: true,
+    hint: "DSH \u9ED8\u8BA4\u5F00\u542F\uFF1A\u94C1\u5F8B\u300C\u5148\u8BB0\u53F0\u8D26\u518D\u538B\u7F29\u300D\uFF0C\u9632\u6B62\u672A\u843D\u76D8\u8FDB\u5C55\u4E22\u5931\u3002"
+  },
+  {
+    key: "hardMaintenanceGate",
+    page: "general",
+    group: "compact",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "boolean",
+    label: "\u6536\u5C3E\u7EF4\u62A4\u786C\u95E8\uFF08\u4E0D\u843D\u76D8\u5219\u4E0D\u538B\u7F29\uFF09",
+    default: true,
+    hint: "DSH \u9ED8\u8BA4\u5F00\u542F\uFF1A\u672A\u5B8C\u6210\u53F0\u8D26\u843D\u76D8\u4E0E\u5206\u6D41\u65F6\u62D2\u7EDD\u6267\u884C\u9AD8\u4FDD\u771F\u538B\u7F29\u3002"
+  },
+  {
+    key: "autoCompact",
+    page: "general",
+    group: "compact",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "boolean",
+    label: "\u5141\u8BB8\u63D2\u4EF6\u81EA\u52A8\u538B\u7F29 / \u6C34\u4F4D\u8FBE\u6807\u9884\u56FA\u5316",
+    default: true,
+    hint: "DSH \u9ED8\u8BA4\u5F00\u542F\uFF1ADSH \u4E0B\u81EA\u52A8\u6392\u961F\u9AD8\u4FDD\u771F\u538B\u7F29\uFF1BHook \u5E73\u53F0\u4E0B\u5728\u8FBE\u8B66\u6212\u6C34\u4F4D\u65F6\u63D0\u9192\u843D\u76D8\u5E76\u9884\u56FA\u5316\u4FDD\u9669\u80F6\u56CA\u3002"
+  },
+  {
+    key: "highFidelityCompactRatio",
+    page: "general",
+    group: "compact",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u5168\u91CF\u538B\u7F29\u89E6\u53D1 / \u8B66\u6212\u6C34\u4F4D",
+    default: 0.7,
+    min: 0.2,
+    max: 0.98,
+    step: 0.05,
+    hint: "DSH \u9ED8\u8BA4 0.70\uFF0870%\uFF09\u3002\u5404\u5E73\u53F0\u53EF\u6309\u81EA\u8EAB\u6A21\u578B\u7A97\u53E3\u72EC\u7ACB\u8C03\u6574\uFF08\u5982 Antigravity \u53EF\u6309\u9700\u8C03\u9AD8\u5230 0.90\uFF09\u3002"
+  },
+  {
+    key: "nudgeMinRatio",
+    page: "general",
+    group: "compact",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u6C34\u4F4D\u8F7B\u63A8\u63D0\u9192\u6700\u4F4E\u95E8\u69DB",
+    default: 0.7,
+    min: 0.05,
+    max: 0.9,
+    step: 0.05,
+    hint: "\u5F53\u524D\u73B0\u884C\u9ED8\u8BA4 0.70\uFF0870%\uFF09\uFF1A\u4E0A\u4E0B\u6587\u6C34\u4F4D\u4F4E\u4E8E\u8BE5\u6BD4\u4F8B\u65F6\u4E0D\u89E6\u53D1\u4EFB\u4F55\u6C34\u4F4D\u8F7B\u63A8\u63D0\u9192\u3002"
+  },
+  {
+    key: "pressureTiers",
+    page: "general",
+    group: "compact",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "tiers",
+    label: "\u6C34\u4F4D\u63D0\u9192\u6863\u4F4D",
+    default: [0.3, 0.5, 0.7],
+    hint: "DSH \u9ED8\u8BA4 0.3, 0.5, 0.7\uFF0830% / 50% / 70%\uFF09\u3002\u9017\u53F7\u5206\u9694\u5C0F\u6570\u6216\u767E\u5206\u6570\u3002"
+  },
+  {
+    key: "triageKeepMax",
+    page: "general",
+    group: "triage",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u5355\u6B21\u5206\u6D41\u4FDD\u7559\u4E0A\u9650",
+    default: 12,
+    min: 1,
+    max: 100,
+    step: 1,
+    unit: "\u6761",
+    hint: "DSH \u9ED8\u8BA4 12 \u6761\uFF1A\u5355\u6B21 ledger_triage \u7684 keep \u6E05\u5355\u6761\u76EE\u4E0A\u9650\uFF0C\u8D85\u51FA\u5F3A\u5236\u622A\u65AD\u3002"
+  },
+  {
+    key: "triageKeepTotalMax",
+    page: "general",
+    group: "triage",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u5206\u6D41\u4FDD\u7559\u7D2F\u79EF\u4E0A\u9650",
+    default: 40,
+    min: 5,
+    max: 200,
+    step: 5,
+    unit: "\u6761",
+    hint: "DSH \u9ED8\u8BA4 40 \u6761\uFF1A\u8DE8\u591A\u8F6E\u7D2F\u79EF\u4FDD\u7559\u5728\u5185\u5B58\u91CC\u7684\u5206\u6D41\u6761\u76EE\u603B\u4E0A\u9650\u3002"
+  },
+  {
+    key: "triageOwedMaxAgeMs",
+    page: "general",
+    group: "triage",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u5206\u6D41\u4E49\u52A1\u6709\u6548\u671F",
+    default: 12e5,
+    min: 6e4,
+    max: 864e5,
+    step: 6e4,
+    unit: "\u6BEB\u79D2",
+    hint: "DSH \u9ED8\u8BA4 1200000ms\uFF0820 \u5206\u949F\uFF09\uFF1A\u8D85\u51FA\u6709\u6548\u671F\u540E\u9648\u65E7\u6536\u5C3E\u63D0\u9192\u81EA\u52A8\u8FC7\u671F\u3002"
+  },
+  {
+    key: "maxActiveLines",
+    page: "general",
+    group: "ledger",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u6D3B\u8DC3\u53F0\u8D26\u884C\u6570\u4E0A\u9650",
+    default: 400,
+    min: 80,
+    max: 1500,
+    step: 10,
+    unit: "\u884C",
+    hint: "\u5F53\u524D\u73B0\u884C\u9ED8\u8BA4 400 \u884C\uFF1A\u8D85\u8FC7\u8BE5\u884C\u6570\u65F6\u63D0\u9192\u5F52\u6863\u65E7\u6761\u76EE\u4EE5\u4FDD\u6301\u6D3B\u8DC3\u53F0\u8D26\u7CBE\u70BC\u3002"
+  },
+  {
+    key: "changeRegisterMax",
+    page: "general",
+    group: "ledger",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u53D8\u66F4\u767B\u8BB0\u4FDD\u7559\u6761\u6570",
+    default: 12,
+    min: 3,
+    max: 100,
+    step: 1,
+    unit: "\u6761",
+    hint: "DSH \u9ED8\u8BA4 12 \u6761\uFF1A\u6D3B\u8DC3\u53F0\u8D26\u5C3E\u90E8\u53D8\u66F4\u767B\u8BB0\u533A\u4FDD\u7559\u7684\u6700\u8FD1\u6761\u76EE\u6570\u3002"
+  },
+  {
+    key: "maxArchiveList",
+    page: "general",
+    group: "ledger",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u5F52\u6863\u5217\u8868\u6761\u76EE\u4E0A\u9650",
+    default: 200,
+    min: 10,
+    max: 2e3,
+    step: 10,
+    unit: "\u6761",
+    hint: "DSH \u9ED8\u8BA4 200 \u6761\uFF1A\u5F52\u6863\u6D4F\u89C8\u5217\u8868\u8FD4\u56DE\u7684\u6700\u5927\u6761\u76EE\u6570\u3002"
+  },
+  {
+    key: "autoGitAdd",
+    page: "general",
+    group: "ledger",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "boolean",
+    label: "\u81EA\u52A8 git add \u8BB0\u5FC6\u53D8\u66F4",
+    default: false,
+    hint: "\u9ED8\u8BA4\u5173\u95ED\uFF08V3/V4 \u8BB0\u5FC6\u76EE\u5F55\u9694\u79BB\u4E0D\u5165\u516C\u5F00\u4EE3\u7801\u5E93\uFF09\u3002"
+  },
+  {
+    key: "autoStampFingerprint",
+    page: "general",
+    group: "ledger",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "boolean",
+    label: "\u81EA\u52A8\u5199\u5165\u4E09\u5904\u6587\u4EF6\u6307\u7EB9",
+    default: true,
+    hint: "\u5F00\u542F\u540E\u5199\u5165\u8BB0\u5FC6\u76EE\u5F55\u6587\u4EF6\u65F6\u81EA\u52A8\u7B7E\u540D\u4E09\u5904\u9632\u4E22\u5931\u6307\u7EB9\uFF08V4 ledger-fp-* / V3 dsh-fp-*\uFF09\u3002"
+  },
+  {
+    key: "principleAuthWindowMinutes",
+    page: "general",
+    group: "security",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u539F\u5219\u4FEE\u6539\u9650\u65F6\u6388\u6743\u7A97\u53E3",
+    default: 10,
+    min: 1,
+    max: 60,
+    step: 1,
+    unit: "\u5206\u949F",
+    hint: "\u4F7F\u7528\u8005\u4EB2\u81EA\u5F00\u542F\u539F\u5219\u6388\u6743\u7A97\u53E3\u540E\u7684\u9ED8\u8BA4\u6709\u6548\u65F6\u957F\u3002"
+  },
+  // ── 注入与权重（默认值 100% 对齐 DSH） ─────────────────────────────
+  {
+    key: "blockInjection",
+    page: "injection",
+    group: "inject",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "boolean",
+    label: "\u533A\u5757\u7EA7\u6CE8\u5165\uFF08\u5FC5\u6CE8\u6B63\u6587 + \u76EE\u5F55\uFF09",
+    default: true,
+    hint: "\u5F53\u524D\u73B0\u884C\u9ED8\u8BA4\u5F00\u542F\uFF1A\u6309 0\u2013100 \u533A\u5757\u7EDD\u5BF9\u5206\u6570\u6A21\u578B\u8F93\u51FA\u9AD8\u5206\u6B63\u6587\u4E0E\u6298\u53E0 TOC\u3002"
+  },
+  {
+    key: "fileAnchor",
+    page: "injection",
+    group: "inject",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "boolean",
+    label: "\u6587\u4EF6\u951A\u5B9A\uFF08\u8BB0\u5FC6\u9762\u6750\u6599\u5730\u56FE\u4E0E\u9605\u8BFB\u987A\u5E8F\uFF09",
+    default: true,
+    hint: "\u5F53\u524D\u73B0\u884C\u9ED8\u8BA4\u5F00\u542F\uFF1A\u4EE5\u516D\u7EF4\u76F8\u5BF9\u79E9\u8F93\u51FA\u8BB0\u5FC6\u9762\u6750\u6599\u5730\u56FE\u4E0E\u63A8\u8350\u9605\u8BFB\u987A\u5E8F\u3002"
+  },
+  {
+    key: "epilogueHook",
+    page: "injection",
+    group: "inject",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "boolean",
+    label: "\u5C3E\u7F6E\u81EA\u68C0\u94A9\u5B50\uFF08\u4EC5\u547D\u4E2D\u9AD8\u5371\u56DE\u5408\u51FA\u73B0\uFF09",
+    default: true,
+    hint: "DSH \u9ED8\u8BA4\u5F00\u542F\uFF1A\u76D1\u542C\u8D28\u7591/\u67E5\u5386\u53F2/\u6539\u67B6\u6784/\u6536\u5C3E\u4FE1\u53F7\uFF0C\u672C\u56DE\u5408\u672A\u67E5\u8FC7\u8BB0\u5FC6\u624D\u5C3E\u7F6E <=420 \u5B57\u63D0\u9192\u3002"
+  },
+  {
+    key: "weightMustInject",
+    page: "injection",
+    group: "weight",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u5FC5\u6CE8\u5206\u9608\u503C",
+    default: 50,
+    min: 0,
+    max: 100,
+    step: 5,
+    unit: "\u5206",
+    hint: "DSH \u9ED8\u8BA4 50 \u5206\uFF1A\u533A\u5757\u5F97\u5206\u8FBE\u5230\u8BE5\u9608\u503C\u65F6\u76F4\u63A5\u6CE8\u5165\u6B63\u6587\uFF0C\u4F4E\u4E8E\u5219\u6298\u53E0\u8FDB\u76EE\u5F55\u3002"
+  },
+  {
+    key: "weightPrincipleScore",
+    page: "injection",
+    group: "weight",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u539F\u5219\u4E0E\u5E95\u7EBF\u7684\u4FDD\u5E95\u5206",
+    default: 95,
+    min: 50,
+    max: 100,
+    step: 5,
+    unit: "\u5206",
+    hint: "DSH \u9ED8\u8BA4 95 \u5206\uFF1A\u603B\u7EB2/\u7EA2\u7EBF/\u539F\u5219\u533A\u5757\u7684\u6700\u4F4E\u4FDD\u5E95\u6743\u91CD\u3002"
+  },
+  {
+    key: "weightDoneCap",
+    page: "injection",
+    group: "weight",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u5DF2\u5B8C\u6210\u6761\u76EE\u7684\u5C01\u9876\u5206",
+    default: 20,
+    min: 0,
+    max: 80,
+    step: 5,
+    unit: "\u5206",
+    hint: "DSH \u9ED8\u8BA4 20 \u5206\uFF1A\u5DF2\u52FE\u9009\u5B8C\u6210\u533A\u5757\u7684\u5F97\u5206\u4E0A\u9650\uFF0C\u9632\u6B62\u6324\u5360\u5F53\u524D\u8FDB\u884C\u4E2D\u5DE5\u4F5C\u3002"
+  },
+  {
+    key: "shadowedIndexMax",
+    page: "injection",
+    group: "inject",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u88AB\u538B\u7F29\u6BB5\u7D22\u5F15\u6761\u76EE\u4E0A\u9650",
+    default: 60,
+    min: 3,
+    max: 200,
+    step: 5,
+    unit: "\u6761",
+    hint: "DSH \u9ED8\u8BA4 60 \u6761\uFF1A\u5B58\u50A8\u4FA7\u6C38\u4E45\u53EA\u8FFD\u52A0\uFF0C\u6CE8\u5165\u4FA7\u6709\u754C\u6E32\u67D3\u5E76\u5982\u5B9E\u62A5\u544A\u6298\u53E0\u6BB5\u6570\u3002"
+  },
+  {
+    key: "maxReadChars",
+    page: "injection",
+    group: "inject",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u5355\u6B21\u6CE8\u5165\u53F0\u8D26\u5B57\u7B26\u4E0A\u9650",
+    default: 6e4,
+    min: 4e3,
+    max: 2e5,
+    step: 2e3,
+    unit: "\u5B57\u7B26",
+    hint: "DSH \u9ED8\u8BA4 60000 \u5B57\u7B26\uFF1A\u9632\u6B62\u6781\u7AEF\u8D85\u5927\u53F0\u8D26\u6491\u7206\u5355\u6B21\u4E0A\u4E0B\u6587\u6CE8\u5165\u3002"
+  },
+  {
+    key: "blockHistoryMax",
+    page: "injection",
+    group: "weight",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u533A\u5757\u53D8\u66F4\u53F2\u6761\u76EE\u4E0A\u9650",
+    default: 2e3,
+    min: 50,
+    max: 1e4,
+    step: 50,
+    unit: "\u6761",
+    hint: "DSH \u9ED8\u8BA4 2000 \u6761\uFF1A\u7528\u4E8E\u533A\u5757\u6D3B\u8DC3\u5EA6\u4E0E\u9891\u6B21\u6253\u5206\u7684\u5386\u53F2\u53D8\u66F4\u7A97\u53E3\u3002"
+  },
+  {
+    key: "injectRecentWorkOnCompact",
+    page: "injection",
+    group: "inject",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "boolean",
+    label: "\u538B\u7F29/\u5F00\u5C40\u81EA\u52A8\u6CE8\u5165\u300C\u6700\u8FD1\u7684\u5DE5\u4F5C\u300D",
+    default: true,
+    hint: "\u4ECE L1 \u56DE\u5408\u5C0F\u7ED3\u62BD\u53D6\u6700\u8FD1\u5DE5\u4F5C\u8FDB\u5C55\u968F\u5F00\u5C40\u4E0E\u538B\u540E\u91CD\u6CE8\u63A8\u884C\u7ED9\u6A21\u578B\u3002"
+  },
+  {
+    key: "recentWorkMaxItems",
+    page: "injection",
+    group: "inject",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u300C\u6700\u8FD1\u7684\u5DE5\u4F5C\u300D\u6CE8\u5165\u6761\u6570",
+    default: 6,
+    min: 1,
+    max: 30,
+    step: 1,
+    unit: "\u6761",
+    hint: "\u5F00\u5C40\u6216\u538B\u540E\u91CD\u6CE8\u65F6\u62BD\u53D6\u7684\u6700\u8FD1 L1 \u6761\u6570\u3002"
+  },
+  {
+    key: "injectSettingsSnapshot",
+    page: "injection",
+    group: "inject",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "boolean",
+    label: "\u6CE8\u5165\u5F53\u524D\u751F\u6548\u8BBE\u7F6E\u5FEB\u7167\uFF08D208\uFF09",
+    default: true,
+    hint: "\u5728\u5F00\u5C40\u548C\u538B\u540E\u91CD\u6CE8\u5C3E\u90E8\u9644\u5E26\u4E00\u884C\u751F\u6548\u8BBE\u7F6E\u6458\u8981\uFF0C\u907F\u514D\u6A21\u578B\u6309\u8FC7\u65F6\u9ED8\u8BA4\u503C\u8BEF\u5224\u3002"
+  },
+  // ── 日志与胶囊（默认值 100% 对齐 DSH） ─────────────────────────────
+  {
+    key: "enableExtensions",
+    page: "extensions",
+    group: "extensions",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "boolean",
+    label: "\u542F\u7528\u81EA\u5B9A\u4E49\u6269\u5C55\u8BB0\u5FC6\uFF086 \u79CD\u6A21\u5F0F\uFF09",
+    default: true,
+    hint: "\u5F00\u542F\u540E\u652F\u6301 ledger_extension \u6302\u8F7D\u81EA\u5B9A\u4E49\u9879\u76EE\u8BB0\u5FC6\u5E76\u7EB3\u5165\u5168\u8BB0\u5FC6\u9762\u68C0\u7D22\u3002"
+  },
+  {
+    key: "logLevels",
+    page: "extensions",
+    group: "logs",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "logLevels",
+    label: "\u6D3B\u52A8\u65E5\u5FD7\u5404\u6863\u5F00\u5173\uFF08L0\u2013L4\uFF09",
+    default: { L0: true, L1: true, L2: true, L3: false, L4: true },
+    hint: "DSH \u9ED8\u8BA4 L0/L1/L2/L4 \u5F00\u3001L3 \u5173\u3002\u65E5\u5FD7\u53EA\u8FFD\u52A0\u6C38\u4E0D\u81EA\u52A8\u6CE8\u5165\u4E0A\u4E0B\u6587\u3002"
+  },
+  {
+    key: "logDefaultLimit",
+    page: "extensions",
+    group: "logs",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u65E5\u5FD7\u67E5\u8BE2\u9ED8\u8BA4\u6761\u6570",
+    default: 200,
+    min: 10,
+    max: 500,
+    step: 10,
+    unit: "\u6761",
+    hint: "DSH \u9ED8\u8BA4 200 \u6761\uFF1Aledger_log \u672A\u663E\u5F0F\u4F20 limit \u65F6\u7684\u9ED8\u8BA4\u8FD4\u56DE\u6761\u6570\u3002"
+  },
+  {
+    key: "logBriefChars",
+    page: "extensions",
+    group: "logs",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u65E5\u5FD7\u6458\u8981\u5355\u884C\u622A\u65AD\u957F\u5EA6",
+    default: 50,
+    min: 30,
+    max: 500,
+    step: 10,
+    unit: "\u5B57\u7B26",
+    hint: "DSH \u9ED8\u8BA4 50 \u5B57\u7B26\uFF1A\u65E5\u5FD7\u5355\u884C\u6458\u8981\u7684\u622A\u65AD\u9608\u503C\u3002"
+  },
+  {
+    key: "userMsgMaxChars",
+    page: "extensions",
+    group: "logs",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "L4 \u5355\u6761\u7528\u6237\u539F\u8BDD\u4E0A\u9650",
+    default: 2e4,
+    min: 200,
+    max: 5e4,
+    step: 500,
+    unit: "\u5B57\u7B26",
+    hint: "DSH \u9ED8\u8BA4 20000 \u5B57\u7B26\uFF1AL4 \u9010\u5B57\u539F\u8BDD\u5B58\u6863\u7684\u5355\u6761\u6700\u5927\u957F\u5EA6\u3002"
+  },
+  {
+    key: "capsuleMaxChars",
+    page: "extensions",
+    group: "capsule",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u9010\u5B57\u80F6\u56CA\u957F\u5EA6\u4E0A\u9650",
+    default: 16e3,
+    min: 2e3,
+    max: 6e4,
+    step: 1e3,
+    unit: "\u5B57\u7B26",
+    hint: "DSH \u9ED8\u8BA4 16000 \u5B57\u7B26\uFF1A\u538B\u540E\u6CE8\u56DE\u7684\u9AD8\u4FDD\u771F\u80F6\u56CA\u6E32\u67D3\u5B57\u7B26\u4E0A\u9650\u3002"
+  },
+  {
+    key: "recallMaxChars",
+    page: "extensions",
+    group: "capsule",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u56DE\u8BFB\u539F\u6587\u5355\u6B21\u4E0A\u9650",
+    default: 24e3,
+    min: 2e3,
+    max: 8e4,
+    step: 1e3,
+    unit: "\u5B57\u7B26",
+    hint: "DSH \u9ED8\u8BA4 24000 \u5B57\u7B26\uFF1Aledger_recall \u4E24\u6BB5\u5F0F\u56DE\u8BFB\u539F\u6587\u7684\u6700\u5927\u8FD4\u56DE\u5B57\u7B26\u6570\u3002"
+  },
+  {
+    key: "capsuleUserMsgMax",
+    page: "extensions",
+    group: "capsule",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u80F6\u56CA\uFF1A\u7528\u6237\u539F\u8BDD\u6761\u6570",
+    default: 40,
+    min: 5,
+    max: 120,
+    step: 5,
+    unit: "\u6761",
+    hint: "DSH \u9ED8\u8BA4 40 \u6761\u3002"
+  },
+  {
+    key: "capsuleUserMsgChars",
+    page: "extensions",
+    group: "capsule",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u80F6\u56CA\uFF1A\u5355\u6761\u539F\u8BDD\u622A\u65AD\u957F\u5EA6",
+    default: 1200,
+    min: 120,
+    max: 4e3,
+    step: 100,
+    unit: "\u5B57\u7B26",
+    hint: "DSH \u9ED8\u8BA4 1200 \u5B57\u7B26\u3002"
+  },
+  {
+    key: "capsuleErrorMax",
+    page: "extensions",
+    group: "capsule",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u80F6\u56CA\uFF1A\u62A5\u9519\u6761\u6570",
+    default: 20,
+    min: 3,
+    max: 80,
+    step: 2,
+    unit: "\u6761",
+    hint: "DSH \u9ED8\u8BA4 20 \u6761\u3002"
+  },
+  {
+    key: "capsuleErrorChars",
+    page: "extensions",
+    group: "capsule",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u80F6\u56CA\uFF1A\u5355\u6761\u62A5\u9519\u622A\u65AD\u957F\u5EA6",
+    default: 300,
+    min: 100,
+    max: 2e3,
+    step: 50,
+    unit: "\u5B57\u7B26",
+    hint: "DSH \u9ED8\u8BA4 300 \u5B57\u7B26\u3002"
+  },
+  {
+    key: "capsuleArtifactMax",
+    page: "extensions",
+    group: "capsule",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u80F6\u56CA\uFF1A\u5668\u7269/\u53D8\u66F4\u6587\u4EF6\u6761\u6570",
+    default: 60,
+    min: 5,
+    max: 200,
+    step: 5,
+    unit: "\u6761",
+    hint: "DSH \u9ED8\u8BA4 60 \u6761\u3002"
+  },
+  {
+    key: "capsuleStoreSessions",
+    page: "extensions",
+    group: "capsule",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "number",
+    label: "\u80F6\u56CA\u843D\u76D8\u4FDD\u7559\u4F1A\u8BDD\u6570",
+    default: 60,
+    min: 5,
+    max: 200,
+    step: 5,
+    unit: "\u4E2A",
+    hint: "DSH \u9ED8\u8BA4 60 \u4E2A\u4F1A\u8BDD\u3002"
+  },
+  {
+    key: "diagFile",
+    page: "advanced",
+    group: "diag",
+    platforms: ALL_AGENT_PLATFORMS,
+    kind: "boolean",
+    label: "\u8F93\u51FA\u8BCA\u65AD\u65E5\u5FD7\uFF08\u6392\u67E5\u7528\uFF09",
+    default: true,
+    hint: "\u5F53\u524D\u73B0\u884C\u9ED8\u8BA4\u5F00\u542F\uFF1A\u8BB0\u5F55\u538B\u7F29/\u94A9\u5B50\u5224\u5B9A\u8FC7\u7A0B\u4F9B\u6392\u67E5\u3002"
+  },
+  // ══════════════════════════════════════════════════════════════════════
+  // 二、DSH 深度 Cordis 改造专属项（仅 DSH 平台可见并生效）
+  // ══════════════════════════════════════════════════════════════════════
+  {
+    key: "incrementalCompact",
+    page: "exclusive",
+    group: "dsh-compact",
+    platforms: ["dsh"],
+    exclusive: true,
+    kind: "boolean",
+    label: "\u589E\u91CF\uFF08\u5206\u6BB5\uFF09\u538B\u7F29",
+    default: false,
+    hint: "\u3010DSH \u4E13\u5C5E\u3011Cordis \u8FDB\u7A0B\u5185\u5206\u6BB5\u589E\u91CF\u538B\u7F29\uFF0C\u6BCF\u4E0A\u6DA8\u82E5\u5E72\u70B9\u5206\u5C42\u7B5B\u9664\u65E7\u6D88\u606F\uFF081M \u7528\u51FA 2M\uFF09\u3002"
+  },
+  {
+    key: "deltaTriggerPoints",
+    page: "exclusive",
+    group: "dsh-compact",
+    platforms: ["dsh"],
+    exclusive: true,
+    kind: "number",
+    label: "\u8F7B\u63A8\uFF1A\u4E0A\u6DA8\u591A\u5C11\u70B9\u63D0\u9192\u4E00\u6B21",
+    default: 20,
+    min: 5,
+    max: 50,
+    step: 1,
+    unit: "\u70B9",
+    hint: "\u3010DSH \u4E13\u5C5E\u3011DSH \u9ED8\u8BA4 20 \u70B9\u3002"
+  },
+  {
+    key: "deltaRemovePoints",
+    page: "exclusive",
+    group: "dsh-compact",
+    platforms: ["dsh"],
+    exclusive: true,
+    kind: "number",
+    label: "\u5355\u6B21\u53EF\u538B\u7F29\u7684\u70B9\u6570\u4E0A\u9650",
+    default: 30,
+    min: 5,
+    max: 60,
+    step: 1,
+    unit: "\u70B9",
+    hint: "\u3010DSH \u4E13\u5C5E\u3011DSH \u9ED8\u8BA4 30 \u70B9\u3002"
+  },
+  {
+    key: "minCompressPoints",
+    page: "exclusive",
+    group: "dsh-compact",
+    platforms: ["dsh"],
+    exclusive: true,
+    kind: "number",
+    label: "\u538B\u7F29\u7684\u6700\u5C0F\u4F53\u91CF\u95E8\u69DB",
+    default: 1,
+    min: 1,
+    max: 30,
+    step: 1,
+    unit: "\u70B9",
+    hint: "\u3010DSH \u4E13\u5C5E\u3011DSH \u9ED8\u8BA4 1 \u70B9\u3002"
+  },
+  {
+    key: "midTurnCompact",
+    page: "exclusive",
+    group: "dsh-compact",
+    platforms: ["dsh"],
+    exclusive: true,
+    kind: "boolean",
+    label: "\u957F\u56DE\u5408\u4E2D\u9014\u81EA\u52A8\u538B\u7F29\uFF08\u56DE\u5408\u5185\uFF09",
+    default: true,
+    hint: "\u3010DSH \u4E13\u5C5E\u3011\u5F53\u524D\u73B0\u884C\u9ED8\u8BA4\u5F00\u542F\uFF1A\u957F\u56DE\u5408\u4E2D\u9014\u65E0\u9700\u7B49\u5F85\u56DE\u5408\u7ED3\u675F\u5373\u53EF\u539F\u5730\u89E6\u53D1 Cordis \u538B\u7F29\u3002"
+  },
+  {
+    key: "turnEndOffer",
+    page: "exclusive",
+    group: "dsh-ui",
+    platforms: ["dsh"],
+    exclusive: true,
+    kind: "boolean",
+    label: "\u56DE\u5408\u672B\u5F39\u51FA\u56DB\u9009\u4E00\u4EA4\u4E92\u5361\u7247",
+    default: false,
+    hint: "\u3010DSH \u4E13\u5C5E\u3011DSH \u9ED8\u8BA4\u5173\u95ED\uFF1A\u901A\u8FC7 Cordis \u4EA4\u4E92\u5361\u7247\u5728\u56DE\u5408\u672B\u5F39\u51FA\u8BB0\u53F0\u8D26/\u538B\u7F29/\u4EA4\u63A5\u9009\u9879\u3002"
+  },
+  {
+    key: "turnEndPull",
+    page: "exclusive",
+    group: "dsh-ui",
+    platforms: ["dsh"],
+    exclusive: true,
+    kind: "number",
+    label: "\u56DE\u5408\u672B\u4E49\u52A1\u68C0\u67E5\u5524\u9192\u6B21\u6570 (steer)",
+    default: 1,
+    min: 0,
+    max: 5,
+    step: 1,
+    unit: "\u6B21",
+    hint: "\u3010DSH \u4E13\u5C5E\u3011DSH \u9ED8\u8BA4 1 \u6B21\uFF080 = \u4E0D\u5524\u9192\uFF09\uFF1A\u901A\u8FC7 Cordis steer \u5728\u56DE\u5408\u672B\u8FFD\u56DE\u6F0F\u843D\u76D8\u53F0\u8D26\u3002"
+  },
+  {
+    key: "dshDaemonBridgeSync",
+    page: "exclusive",
+    group: "dsh-daemon",
+    platforms: ["dsh"],
+    exclusive: true,
+    kind: "boolean",
+    label: "\u5F02\u6B65\u540C\u6B65\u6D3B\u8DC3\u9879\u76EE\u81F3\u672C\u5730 Daemon",
+    default: true,
+    hint: "\u3010DSH \u4E13\u5C5E\u3011\u8282\u6D41\uFF08>=3s\uFF09\u5F02\u6B65\u540C\u6B65\u9879\u76EE\u6CE8\u518C\u8868\u7ED9\u8BB0\u5FC6\u67A2\u7EBD\uFF0C\u79BB\u7EBF\u9759\u9ED8\u964D\u7EA7\u3001\u96F6\u963B\u585E\u3002"
+  },
+  // ══════════════════════════════════════════════════════════════════════
+  // 三、Antigravity（Hook 注入 + 外部压缩器）专属项
+  // ══════════════════════════════════════════════════════════════════════
+  {
+    key: "compactionLimitTokens",
+    page: "exclusive",
+    group: "agy-hook",
+    platforms: ["antigravity"],
+    exclusive: true,
+    kind: "number",
+    label: "\u5BA2\u6237\u7AEF\u5B98\u65B9\u538B\u7F29\u7EBF Token \u4E0A\u9650\uFF080 = \u81EA\u52A8\u63A2\u6D4B\uFF09",
+    default: 0,
+    min: 0,
+    max: 2e6,
+    step: 1e4,
+    unit: "tok",
+    hint: "\u3010Antigravity \u4E13\u5C5E\u30110 \u8868\u793A\u81EA\u52A8\u4ECE transcript \u5B9E\u6D4B\u538B\u7F29\u7EBF\u4E0E\u8865\u4E01\u6E05\u5355\u52A8\u6001\u63A2\u6D4B\uFF1B\u4E5F\u53EF\u624B\u52A8\u586B\u56FA\u5B9A\u503C\u3002"
+  },
+  {
+    key: "estimatedContextChars",
+    page: "exclusive",
+    group: "agy-hook",
+    platforms: ["antigravity"],
+    exclusive: true,
+    kind: "number",
+    label: "\u515C\u5E95\u4E0A\u4E0B\u6587\u4F30\u7B97\u5B57\u7B26\u57FA\u7EBF",
+    default: 4e5,
+    min: 5e4,
+    max: 4e6,
+    step: 5e4,
+    unit: "\u5B57\u7B26",
+    hint: "\u3010Antigravity \u4E13\u5C5E\u3011\u5F53\u4F1A\u8BDD\u65E5\u5FD7\u5C1A\u65E0\u7CBE\u786E Token \u7528\u91CF\u65F6\uFF0C\u7528\u4E8E\u4F30\u7B97\u6C34\u4F4D\u7684\u5B57\u7B26\u57FA\u7EBF\u3002"
+  },
+  {
+    key: "reinjectMaxChars",
+    page: "exclusive",
+    group: "agy-hook",
+    platforms: ["antigravity"],
+    exclusive: true,
+    kind: "number",
+    label: "\u538B\u7F29\u540E\u91CD\u6CE8\u603B\u5B57\u7B26\u4E0A\u9650\uFF080 = \u6309\u7A97\u53E3\u81EA\u9002\u5E94\uFF09",
+    default: 0,
+    min: 0,
+    max: 6e4,
+    step: 1e3,
+    unit: "\u5B57\u7B26",
+    hint: "\u3010Antigravity \u4E13\u5C5E\u30110 \u65F6\u6309\u538B\u7F29\u7EBF\u81EA\u9002\u5E94\uFF08256k \u9650 6k\u3001512k \u9650 10k\u3001734k \u9650 14k\uFF09\u3002"
+  },
+  {
+    key: "stopRecoveryGate",
+    page: "exclusive",
+    group: "agy-hook",
+    platforms: ["antigravity", "codex", "pi"],
+    exclusive: true,
+    kind: "boolean",
+    label: "\u56DE\u5408\u6536\u5C3E\u9632\u6F0F\u8FFD\u56DE",
+    default: true,
+    hint: "\u672C\u56DE\u5408\u6539\u8FC7\u4EE3\u7801\u6587\u4EF6\u5374\u672A\u843D\u76D8\u53F0\u8D26\u65F6\uFF0C\u4F7F\u7528\u5BBF\u4E3B\u7684 Stop \u6216 Pi \u6536\u5C3E\u4E8B\u4EF6\u63D0\u9192\u8865\u8BB0\u3002"
+  },
+  {
+    key: "enableTailFocus",
+    page: "exclusive",
+    group: "tail-focus",
+    platforms: ["antigravity", "codex", "pi", "opencode"],
+    exclusive: true,
+    kind: "choice",
+    label: "\u538B\u540E\u672B\u5C3E\u7126\u70B9\u9632\u5931\u5FC6\u5DE5\u5177\u7BB1\uFF08tail-focus\uFF09",
+    default: "on",
+    options: [
+      { value: "on", label: "\u5F00\u542F\uFF08\u672B\u5C3E 16% / 48% \u9EC4\u91D1\u9884\u7559 + \u56DB\u95EE\u4E0D\u6253\u65AD\uFF09" },
+      { value: "auto", label: "\u6309\u5E73\u53F0\u81EA\u52A8" },
+      { value: "off", label: "\u5173\u95ED" }
+    ],
+    hint: "\u3010\u9ED1\u76D2\u538B\u7F29\u5BBF\u4E3B\u4E13\u5C5E\u3011\u4E13\u6CBB\u5BBF\u4E3B\u9ED1\u76D2\u6458\u8981\u5BFC\u81F4\u7684\u538B\u540E\u7126\u70B9\u504F\u79FB\u4E0E\u5931\u5FC6\uFF1BDSH \u539F\u751F\u4E0D\u9700\u8981\u6B64\u9879\u3002"
+  },
+  {
+    key: "agyExternalCompactor",
+    page: "exclusive",
+    group: "agy-hook",
+    platforms: ["antigravity"],
+    exclusive: true,
+    kind: "boolean",
+    label: "\u542F\u7528\u5916\u90E8\u9AD8\u4FDD\u771F\u63A5\u529B\u538B\u7F29\u5668",
+    default: true,
+    hint: "\u3010Antigravity \u4E13\u5C5E\u3011\u652F\u6301\u901A\u8FC7\u5B98\u65B9 ConversationService \u8DE8\u4F1A\u8BDD\u65E0\u635F\u63A5\u529B\u6216 /compact \u4F34\u751F\u805A\u7126\u3002"
+  },
+  // ══════════════════════════════════════════════════════════════════════
+  // 四、Codex CLI 专属项
+  // ══════════════════════════════════════════════════════════════════════
+  {
+    key: "codexBlockPrinciplesExit2",
+    page: "exclusive",
+    group: "codex-hook",
+    platforms: ["codex"],
+    exclusive: true,
+    kind: "boolean",
+    label: "PreToolUse \u7269\u7406\u963B\u65AD\u5199 PRINCIPLES.md (exit code 2)",
+    default: true,
+    hint: "\u3010Codex \u4E13\u5C5E\u3011\u68C0\u6D4B\u5230\u6539\u5199 PRINCIPLES.md \u65F6\u8F93\u51FA stderr \u5E76\u4EE5\u9000\u51FA\u7801 2 \u5F3A\u5236\u963B\u65AD\u3002"
+  },
+  {
+    key: "codexPreCompactSolidify",
+    page: "exclusive",
+    group: "codex-hook",
+    platforms: ["codex"],
+    exclusive: true,
+    kind: "boolean",
+    label: "PreCompact \u538B\u7F29\u524D\u81EA\u52A8\u56FA\u5316\u9010\u5B57\u80F6\u56CA",
+    default: true,
+    hint: "\u3010Codex \u4E13\u5C5E\u3011\u5728 Codex \u89E6\u53D1\u538B\u7F29\u524D\u9884\u5B58\u9010\u5B57\u80F6\u56CA\uFF1B\u53EA\u6709\u786E\u8BA4\u538B\u7F29\u5B8C\u6210\u540E\u624D\u63A8\u8FDB\u5468\u671F\u3002"
+  },
+  {
+    key: "codexPostCompactReinject",
+    page: "exclusive",
+    group: "codex-hook",
+    platforms: ["codex"],
+    exclusive: true,
+    kind: "boolean",
+    label: "PostCompact \u538B\u7F29\u540E\u81EA\u52A8\u9AD8\u4FDD\u771F\u91CD\u6CE8",
+    default: true,
+    hint: "\u3010Codex \u4E13\u5C5E\u3011PostCompact \u53EA\u767B\u8BB0\u5F85\u6062\u590D\uFF1B\u5728 SessionStart(compact) \u6216\u540E\u7EED\u53EF\u6CE8\u5165\u4E8B\u4EF6\u91CD\u6CE8\u53F0\u8D26\u4E0E\u53EF\u7528\u80F6\u56CA\u3002"
+  },
+  // ══════════════════════════════════════════════════════════════════════
+  // 五、Pi Coding Agent 专属项
+  // ══════════════════════════════════════════════════════════════════════
+  {
+    key: "piBlockPrinciplesToolCall",
+    page: "exclusive",
+    group: "pi-ext",
+    platforms: ["pi"],
+    exclusive: true,
+    kind: "boolean",
+    label: "tool_call \u7269\u7406\u963B\u65AD\u5199 PRINCIPLES.md",
+    default: true,
+    hint: "\u3010Pi \u4E13\u5C5E\u3011\u5728 Pi \u8FDB\u7A0B\u5185\u6269\u5C55\u62E6\u622A write/edit/ledger_write \u7BE1\u6539\u6839\u672C\u539F\u5219\u3002"
+  },
+  {
+    key: "piSyncSessionOnStart",
+    page: "exclusive",
+    group: "pi-ext",
+    platforms: ["pi"],
+    exclusive: true,
+    kind: "boolean",
+    label: "session_start \u81EA\u52A8\u540C\u6B65\u9879\u76EE\u5230\u8BB0\u5FC6\u67A2\u7EBD",
+    default: true,
+    hint: "\u3010Pi \u4E13\u5C5E\u3011\u5F00\u5C40\u81EA\u52A8\u540C\u6B65\u5F53\u524D\u9879\u76EE\u76EE\u5F55\u5230 ~/.ledger-memory/ \u5E76\u901A\u77E5\u672C\u5730 Daemon\u3002"
+  },
+  {
+    key: "piRegisterSlashLedger",
+    page: "exclusive",
+    group: "pi-ext",
+    platforms: ["pi"],
+    exclusive: true,
+    kind: "boolean",
+    label: "\u6CE8\u518C\u539F\u751F /ledger \u659C\u6760\u547D\u4EE4",
+    default: true,
+    hint: "\u3010Pi \u4E13\u5C5E\u3011\u5728 Pi TUI \u4E2D\u63D0\u4F9B /ledger \u72B6\u6001\u901F\u89C8\u4E0E\u8BB0\u5FC6\u67A2\u7EBD\u5F15\u5BFC\u547D\u4EE4\u3002"
+  },
+  // ══════════════════════════════════════════════════════════════════════
+  // 六、OpenCode 专属项（Phase 2 预留）
+  // ══════════════════════════════════════════════════════════════════════
+  {
+    key: "opencodeToolExecuteGuard",
+    page: "exclusive",
+    group: "opencode-ext",
+    platforms: ["opencode"],
+    exclusive: true,
+    kind: "boolean",
+    label: "tool.execute.before \u539F\u5219\u7269\u7406\u9632\u7EBF",
+    default: true,
+    hint: "\u3010OpenCode \u4E13\u5C5E\u3011\u5728 JS \u63D2\u4EF6\u94A9\u5B50\u4E2D\u62E6\u622A\u5199 PRINCIPLES.md\u3002"
+  },
+  // ══════════════════════════════════════════════════════════════════════
+  // 七、记忆枢纽 · 本地 Daemon 公共基础设施项
+  // ══════════════════════════════════════════════════════════════════════
+  {
+    key: "daemonPort",
+    page: "exclusive",
+    group: "daemon",
+    platforms: ["daemon"],
+    exclusive: true,
+    kind: "number",
+    label: "\u672C\u5730 Daemon \u4F18\u5148\u76D1\u542C\u7AEF\u53E3",
+    default: 39471,
+    min: 1024,
+    max: 65500,
+    step: 1,
+    hint: "\u4EC5\u7ED1\u5B9A 127.0.0.1\uFF0C\u51B2\u7A81\u81EA\u52A8\u987A\u5EF6\u5E76\u5199\u5165 ~/.ledger-memory/daemon.json\u3002"
+  },
+  {
+    key: "daemonIdleExitMinutes",
+    page: "exclusive",
+    group: "daemon",
+    platforms: ["daemon"],
+    exclusive: true,
+    kind: "number",
+    label: "Daemon \u7A7A\u95F2\u81EA\u52A8\u9000\u51FA\u65F6\u957F",
+    default: 0,
+    min: 0,
+    max: 1440,
+    step: 5,
+    unit: "\u5206\u949F",
+    hint: "0 \u8868\u793A\u540E\u53F0\u5E38\u9A7B\u4E0D\u81EA\u52A8\u9000\u51FA\uFF1B\u5927\u4E8E 0 \u65F6\u65E0\u8BF7\u6C42\u6EE1\u6307\u5B9A\u5206\u949F\u81EA\u52A8\u9000\u51FA\u3002"
+  }
+];
+function settingsDirPath() {
+  const dir = path6.join(getPluginDataDir(), "settings");
+  ensureDir(dir);
+  return dir;
+}
+function legacyGlobalSettingsPath() {
+  return path6.join(getPluginDataDir(), "panel-settings.json");
+}
+function platformSettingsFilePath(platform = "antigravity") {
+  const safe = String(platform || "antigravity").toLowerCase().replace(/[^a-z0-9_-]/g, "");
+  return path6.join(settingsDirPath(), `${safe || "antigravity"}.json`);
+}
+function getBroadcastPath(platform = null) {
+  if (!platform) return path6.join(getPluginDataDir(), "settings-broadcast.json");
+  const safe = String(platform).toLowerCase().replace(/[^a-z0-9_-]/g, "");
+  return path6.join(settingsDirPath(), `broadcast-${safe}.json`);
+}
+function getSettingSpecsForPlatform(platform = "dsh") {
+  const p = String(platform || "dsh").toLowerCase();
+  return SETTING_SPECS.filter((s) => Array.isArray(s.platforms) && s.platforms.includes(p));
+}
+function normalizePressureTiers(rawVal, fallback = [0.3, 0.5, 0.7]) {
+  let list = [];
+  if (Array.isArray(rawVal)) {
+    list = rawVal.map((x) => Number(x));
+  } else if (typeof rawVal === "string") {
+    list = rawVal.split(/[,，\s/]+/).map((s) => s.trim()).filter(Boolean).map((s) => s.endsWith("%") ? Number(s.slice(0, -1)) / 100 : Number(s));
+  } else {
+    return [...fallback];
+  }
+  const clean = Array.from(
+    new Set(
+      list.filter((n) => Number.isFinite(n) && n > 0 && n <= 0.98).map((n) => n > 1 && n <= 98 ? Number((n / 100).toFixed(2)) : Number(n.toFixed(2)))
+    )
+  ).sort((a, b) => a - b);
+  return clean.length > 0 ? clean.slice(0, 6) : [...fallback];
+}
+function defaultValueOf(spec, platform = null) {
+  const p = platform ? String(platform).toLowerCase() : null;
+  const ov = p && PLATFORM_DEFAULT_OVERRIDES[p] && spec.key in PLATFORM_DEFAULT_OVERRIDES[p] ? PLATFORM_DEFAULT_OVERRIDES[p][spec.key] : spec.default;
+  if (Array.isArray(ov)) return [...ov];
+  if (typeof ov === "object" && ov !== null) return { ...ov };
+  return ov;
+}
+function migrateLegacySettingsInput(raw = {}) {
+  const src = raw && typeof raw === "object" ? { ...raw } : {};
+  for (const [oldKey, newKey] of Object.entries(LEGACY_KEY_ALIASES)) {
+    if (oldKey in src && !(newKey in src)) {
+      src[newKey] = src[oldKey];
+    }
+  }
+  if (!("pressureTiers" in src) && ("pressureTier1" in src || "pressureTier2" in src || "pressureTier3" in src)) {
+    const arr = [src.pressureTier1, src.pressureTier2, src.pressureTier3].filter((v) => v !== void 0 && v !== null);
+    if (arr.length > 0) src.pressureTiers = arr;
+  }
+  if (typeof src.turnEndPull === "boolean") {
+    src.turnEndPull = src.turnEndPull ? 1 : 0;
+  }
+  return src;
+}
+function normalizeSettings(raw = {}, platform = null) {
+  const specs = platform ? getSettingSpecsForPlatform(platform) : SETTING_SPECS;
+  const src = migrateLegacySettingsInput(raw);
+  const out = {};
+  for (const spec of specs) {
+    const val = src[spec.key];
+    const defVal = defaultValueOf(spec, platform);
+    if (val === void 0 || val === null) {
+      out[spec.key] = defVal;
+      continue;
+    }
+    if (spec.kind === "boolean") {
+      out[spec.key] = Boolean(val);
+    } else if (spec.kind === "number") {
+      const n = Number(val);
+      if (!Number.isFinite(n)) {
+        out[spec.key] = defVal;
+      } else {
+        const min = Number.isFinite(spec.min) ? spec.min : -Infinity;
+        const max = Number.isFinite(spec.max) ? spec.max : Infinity;
+        out[spec.key] = Math.min(max, Math.max(min, n));
+      }
+    } else if (spec.kind === "choice") {
+      const allowed = (spec.options || []).map((o) => o.value);
+      out[spec.key] = allowed.includes(val) ? val : defVal;
+    } else if (spec.kind === "tiers") {
+      out[spec.key] = normalizePressureTiers(val, defVal);
+    } else if (spec.kind === "logLevels") {
+      const base = { ...defVal };
+      if (val && typeof val === "object") {
+        for (const lv of ["L0", "L1", "L2", "L3", "L4"]) {
+          if (lv in val) base[lv] = Boolean(val[lv]);
+        }
+      }
+      out[spec.key] = base;
+    } else {
+      out[spec.key] = val;
+    }
+  }
+  return out;
+}
+function getSettingsBroadcast(platform = null) {
+  return readJsonSafe(getBroadcastPath(platform), {
+    seq: 0,
+    platform: platform || "global",
+    updatedAt: null,
+    changes: [],
+    forced: false
+  });
+}
+function loadPlatformSettings(platform = "antigravity") {
+  const p = String(platform || "antigravity").toLowerCase();
+  const perFile = platformSettingsFilePath(p);
+  const saved = readJsonSafe(perFile, null);
+  if (saved) return normalizeSettings(saved, p);
+  const legacy = readJsonSafe(legacyGlobalSettingsPath(), {});
+  return normalizeSettings(legacy, p);
+}
+function loadPanelSettings(platform = null) {
+  if (platform) return loadPlatformSettings(platform);
+  const daemonSaved = readJsonSafe(platformSettingsFilePath("daemon"), {});
+  const agySaved = readJsonSafe(platformSettingsFilePath("antigravity"), null);
+  const legacy = readJsonSafe(legacyGlobalSettingsPath(), {});
+  return normalizeSettings({ ...legacy, ...agySaved || {}, ...daemonSaved });
+}
+function resolveEffectiveSettings(manifest = null, panelSettings = null, platform = null) {
+  const panel = panelSettings ? normalizeSettings(panelSettings, platform) : platform ? loadPlatformSettings(platform) : loadPanelSettings();
+  if (!manifest || panel.settingPrecedence === PRECEDENCE_PANEL) {
+    return panel;
+  }
+  const effective = { ...panel };
+  for (const key of PROJECT_SCOPED_KEYS) {
+    if (key in manifest && manifest[key] !== void 0) {
+      effective[key] = manifest[key];
+    }
+  }
+  return normalizeSettings(effective, platform);
+}
+
+// packages/core/src/logs-capsule.js
+import fs6 from "node:fs";
+import os2 from "node:os";
+import path7 from "node:path";
+var LOG_LEVELS = ["L0", "L1", "L2", "L3", "L4"];
+var LOG_LEVEL_FILES = {
+  L0: "L0-milestones.md",
+  L0_AUDIT: "L0-ledger-changes.md",
+  L1: "L1-turns.md",
+  L2: "L2-files.md",
+  L3: "L3-tools.md",
+  L4: "L4-user-messages.md"
+};
+var LOG_VIEWS = {
+  audit: { level: "L0", filePrefix: "L0-ledger-changes" },
+  milestones: { level: "L0", filePrefix: "L0-milestones" },
+  turns: { level: "L1", filePrefix: "L1-turns" },
+  files: { level: "L2", filePrefix: "L2-files" },
+  tools: { level: "L3", filePrefix: "L3-tools" },
+  users: { level: "L4", filePrefix: "L4-user-messages" }
+};
+var LOG_HEADERS = {
+  L0: "# L0 \u91CC\u7A0B\u7891\u4E0E\u80F6\u56CA\u4E8B\u4EF6 \xB7 _ledger-log\n",
+  L0_AUDIT: "# L0 \u53F0\u8D26\u53D8\u66F4\u5BA1\u8BA1 \xB7 _ledger-log\n",
+  L1: "# L1 \u56DE\u5408\u6458\u8981 \xB7 _ledger-log\n",
+  L2: "# L2 \u6587\u4EF6\u6D41\u5411 \xB7 _ledger-log\n",
+  L3: "# L3 \u5DE5\u5177\u8C03\u7528\u6D41\u6C34 \xB7 _ledger-log\n",
+  L4: "# L4 \u4F7F\u7528\u8005\u539F\u8BDD \xB7 _ledger-log\n"
+};
+var LOG_SHARD_MAX_BYTES = 128 * 1024;
+var LOG_SHARD_MAX_COUNT = 99;
+var LOG_ENTRY_RE = /^-\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+(?:\(([^)]*)\)\s*)?(.*)$/;
+function shardFileName(base, n) {
+  if (n <= 1) return base;
+  const idx = base.lastIndexOf(".");
+  const pad = String(n).padStart(3, "0");
+  return idx === -1 ? `${base}-${pad}` : `${base.slice(0, idx)}-${pad}${base.slice(idx)}`;
+}
+function flattenOneLine(text, maxChars = 0) {
+  const flat = String(text ?? "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/\n/g, "\\n").trim();
+  if (maxChars > 0 && flat.length > maxChars) {
+    return flat.slice(0, maxChars - 1) + "\u2026";
+  }
+  return flat;
+}
+function resolveLogTargetFile(logDir, fileKey, now, weekMode = "month") {
+  const period = getArchiveSubdir(now, weekMode);
+  const periodDir = path7.join(logDir, period);
+  ensureDir(periodDir);
+  const base = LOG_LEVEL_FILES[fileKey] || LOG_LEVEL_FILES.L0;
+  for (let n = 1; n <= LOG_SHARD_MAX_COUNT; n++) {
+    const abs = path7.join(periodDir, shardFileName(base, n));
+    let size = 0;
+    try {
+      size = fs6.statSync(abs).size;
+    } catch {
+      size = 0;
+    }
+    if (size < LOG_SHARD_MAX_BYTES) return abs;
+  }
+  return path7.join(periodDir, shardFileName(base, LOG_SHARD_MAX_COUNT));
+}
+function formatDshLogLine(level, timeStr, record2 = {}, settings = {}) {
+  const shortSid = String(record2.conversationId || "").replace(/^(antigravity|codex|pi|opencode|dsh):/, "").slice(0, 8);
+  const platform = String(record2.platform || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
+  const eventTag = (kind) => [kind, platform, shortSid].filter(Boolean).join(":");
+  const briefMax = Number(settings?.logBriefChars) || 160;
+  const userMax = Number(settings?.userMsgMaxChars) || 2e3;
+  if (level === "L1") {
+    const parts = [flattenOneLine(record2.summary || "")];
+    if (Array.isArray(record2.files) && record2.files.length > 0) {
+      parts.push(`\u6539\u4E86\uFF1A${record2.files.map((f) => flattenOneLine(f)).join(" \xB7 ")}`);
+    }
+    if (record2.nextStep) parts.push(`\u4E0B\u4E00\u6B65\uFF1A${flattenOneLine(record2.nextStep)}`);
+    const kindTag = shortSid ? `L1:${shortSid}` : "L1";
+    return `- ${timeStr} (${kindTag}) ${parts.filter(Boolean).join(" \uFF5C ")}`;
+  }
+  if (level === "L4") {
+    const tag2 = eventTag("user");
+    return `- ${timeStr} (${tag2}) ${flattenOneLine(record2.userInput || record2.text || "", userMax)}`;
+  }
+  if (level === "L2") {
+    const op = record2.op || "access";
+    const tag2 = eventTag(op);
+    return `- ${timeStr} (${tag2}) ${flattenOneLine(`${record2.file || ""} [${record2.tool || ""}]`, briefMax)}`;
+  }
+  if (level === "L3") {
+    const tag2 = eventTag("tool");
+    const errPart = record2.error ? ` [ERR: ${record2.error}]` : "";
+    return `- ${timeStr} (${tag2}) ${flattenOneLine(`${record2.tool || ""}${errPart}`, briefMax)}`;
+  }
+  const act = record2.action || "L0";
+  const tag = shortSid ? `${act}:${shortSid}` : act;
+  const body = record2.summary ? `${flattenOneLine(record2.summary)}${record2.revision ? ` (rev ${record2.revision})` : ""}` : flattenOneLine(JSON.stringify(record2));
+  return `- ${timeStr} (${tag}) ${body}`;
+}
+function parseDshLogLine(level, rawLine, sourceFile = "") {
+  const m = LOG_ENTRY_RE.exec(rawLine);
+  if (!m) return null;
+  const time3 = m[1];
+  const kind = (m[2] || "").trim();
+  const text = (m[3] || "").trim();
+  const ts = Date.parse(time3.replace(" ", "T")) || 0;
+  const sidMatch = kind.match(/:([A-Za-z0-9_-]+)$/);
+  const conversationId = sidMatch ? sidMatch[1] : void 0;
+  const platform = kind.match(/:(antigravity|codex|pi|opencode|dsh):[^:]+$/)?.[1];
+  let summary = text;
+  let nextStep = "";
+  if (level === "L1") {
+    const nextMatch = text.match(/[｜|]\s*下一步[：:]\s*([^｜|]+)$/);
+    if (nextMatch) {
+      nextStep = nextMatch[1].trim();
+      summary = text.slice(0, nextMatch.index).trim();
+    }
+  }
+  const subKind = sourceFile.toLowerCase().includes("ledger-changes") ? "audit" : level === "L0" ? "milestone" : void 0;
+  return { ts, time: time3, level, subKind, kind, conversationId, platform, text, summary, nextStep, raw: rawLine };
+}
+function isAuditL0Action(record2 = {}) {
+  if (record2.audit === true) return true;
+  const act = String(record2.action || "").toLowerCase();
+  return act.startsWith("ledger_write") || act.startsWith("ledger_archive") || act.startsWith("ledger_handoff") || act.startsWith("ledger_triage") || act.startsWith("principles_") || act.startsWith("card_");
+}
+function appendActivityLog(projectRoot, level, record2 = {}) {
+  try {
+    if (!LOG_LEVELS.includes(level)) return { ok: false, skipped: "invalid_level" };
+    const manifest = readManifest(projectRoot);
+    if (!manifest) return { ok: false, skipped: "no_manifest" };
+    const settings = resolveEffectiveSettings(manifest, null, record2.platform);
+    if (!settings.logLevels?.[level]) return { ok: true, skipped: "level_disabled" };
+    const paths = resolveProjectPaths(projectRoot, manifest);
+    ensureDir(paths.logDir);
+    const now = /* @__PURE__ */ new Date();
+    const timeStr = formatLocalTime(now, true);
+    const fileKey = level === "L0" && isAuditL0Action(record2) ? "L0_AUDIT" : level;
+    const filePath = resolveLogTargetFile(paths.logDir, fileKey, now, manifest.archiveWeekMode || "month");
+    const line = formatDshLogLine(level, timeStr, record2, settings);
+    const needsHeader = !fs6.existsSync(filePath) || fs6.statSync(filePath).size === 0;
+    const prefix = needsHeader ? LOG_HEADERS[fileKey] || "" : "";
+    fs6.appendFileSync(filePath, `${prefix}${line}
+`, "utf8");
+    const entry = {
+      ts: now.getTime(),
+      time: timeStr,
+      level,
+      subKind: fileKey === "L0_AUDIT" ? "audit" : void 0,
+      ...record2,
+      line
+    };
+    return { ok: true, filePath, entry };
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err) };
+  }
+}
+function collectLogFilesRecursive(dir, targetLevels, filePrefixFilter = null) {
+  const out = [];
+  function walk(d) {
+    let entries;
+    try {
+      entries = fs6.readdirSync(d, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const ent of entries) {
+      const full = path7.join(d, ent.name);
+      if (ent.isDirectory()) {
+        if (ent.name === "capsules") continue;
+        walk(full);
+      } else if (ent.isFile()) {
+        const m = /^(L[0-4])-.*\.(md|jsonl)$/i.exec(ent.name);
+        if (m && targetLevels.includes(m[1].toUpperCase())) {
+          if (filePrefixFilter && !ent.name.toLowerCase().startsWith(filePrefixFilter.toLowerCase())) {
+            continue;
+          }
+          out.push({ abs: full, name: ent.name, level: m[1].toUpperCase(), ext: m[2].toLowerCase() });
+        }
+      }
+    }
+  }
+  walk(dir);
+  out.sort((a, b) => b.abs.localeCompare(a.abs));
+  return out;
+}
+function queryActivityLogs(projectRoot, { level = "all", view = null, limit = null, cursor = 0, query = "", conversationId = null } = {}) {
+  const manifest = readManifest(projectRoot);
+  if (!manifest) return { ok: false, items: [], error: "\u9879\u76EE\u5C1A\u672A\u521D\u59CB\u5316\u53F0\u8D26\u3002" };
+  const paths = resolveProjectPaths(projectRoot, manifest);
+  const settings = resolveEffectiveSettings(manifest);
+  if (!fs6.existsSync(paths.logDir)) {
+    return { ok: true, count: 0, totalMatched: 0, items: [], nextCursor: null, hasMore: false };
+  }
+  let targetLevels = level === "all" ? LOG_LEVELS : [String(level).toUpperCase()];
+  let filePrefixFilter = null;
+  if (view && LOG_VIEWS[view]) {
+    targetLevels = [LOG_VIEWS[view].level];
+    filePrefixFilter = LOG_VIEWS[view].filePrefix;
+  }
+  const files = collectLogFilesRecursive(paths.logDir, targetLevels, filePrefixFilter);
+  const items = [];
+  const q = String(query || "").trim().toLowerCase();
+  const platform = String(conversationId || "").match(/^(antigravity|codex|pi|opencode|dsh):/)?.[1];
+  const shortCid = conversationId ? String(conversationId).slice(platform ? platform.length + 1 : 0).slice(0, 8) : null;
+  const defaultLimit = Number(settings.logDefaultLimit) || 30;
+  const pageSize = Math.max(1, Math.min(200, Number(limit) || defaultLimit));
+  const offset = Math.max(0, Number(cursor) || 0);
+  const scanCap = Math.min(4e3, offset + pageSize * 3 + 200);
+  for (const file of files) {
+    const lines = fs6.readFileSync(file.abs, "utf8").split(/\r?\n/).filter(Boolean).reverse();
+    for (const line of lines) {
+      let obj = null;
+      if (file.ext === "jsonl") {
+        try {
+          obj = JSON.parse(line);
+        } catch {
+          continue;
+        }
+      } else {
+        if (!line.startsWith("- ")) continue;
+        obj = parseDshLogLine(file.level, line, file.name);
+      }
+      if (!obj) continue;
+      if (platform && obj.platform && platform !== obj.platform) continue;
+      if (conversationId && obj.conversationId) {
+        if (obj.conversationId !== conversationId && obj.conversationId !== shortCid) continue;
+      }
+      if (q && !JSON.stringify(obj).toLowerCase().includes(q)) continue;
+      items.push(obj);
+      if (items.length >= scanCap) break;
+    }
+    if (items.length >= scanCap) break;
+  }
+  items.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  const sliced = items.slice(offset, offset + pageSize);
+  const hasMore = offset + sliced.length < items.length;
+  const nextCursor = hasMore ? offset + sliced.length : null;
+  return {
+    ok: true,
+    view: view || null,
+    level: view ? LOG_VIEWS[view]?.level : level,
+    count: sliced.length,
+    totalMatched: items.length,
+    cursor: offset,
+    nextCursor,
+    hasMore,
+    items: sliced
+  };
+}
+function renderRecentWorkSection(projectRoot, maxItems = 6) {
+  const res = queryActivityLogs(projectRoot, { level: "L1", limit: maxItems });
+  if (!res.ok || res.items.length === 0) return "";
+  const now = Date.now();
+  const lines = [
+    "### \u6700\u8FD1\u7684\u5DE5\u4F5C\uFF08\u5DF2\u7ECF\u505A\u8FC7\u4E86\uFF0C\u4E0D\u8981\u91CD\u505A\uFF09",
+    '> \u53D6\u81EA L1 \u56DE\u5408\u5C0F\u7ED3\uFF08\u5012\u5E8F\uFF0C\u6700\u8FD1\u5728\u6700\u4E0A\uFF09\uFF1B\u5982\u9700\u66F4\u65E9\u8BB0\u5F55\u8BF7\u8C03\u7528 `ledger_log({view:"turns"})`\u3002'
+  ];
+  for (const item of res.items.slice(0, maxItems)) {
+    const ago = item.ts ? formatTimeAgo(item.ts, now) : "";
+    const nextPart = item.nextStep ? ` \u2192 \u4E0B\u4E00\u6B65\uFF1A${item.nextStep}` : "";
+    lines.push(`- **${item.time || ""}\uFF08${ago}\uFF09**\uFF1A${item.summary || ""}${nextPart}`);
+  }
+  return lines.join("\n");
+}
+function getLatestActivityTimestampMs(projectRoot) {
+  try {
+    const res = queryActivityLogs(projectRoot, { level: "L1", limit: 1 });
+    return res?.ok && res.items?.[0]?.ts ? Number(res.items[0].ts) || 0 : 0;
+  } catch {
+    return 0;
+  }
+}
+function capsuleDir() {
+  const dir = path7.join(getPluginDataDir(), "capsules");
+  ensureDir(dir);
+  return dir;
+}
+function capsuleFilePath(conversationId) {
+  const safeId = String(conversationId || "default").replace(/[^a-zA-Z0-9_-]/g, "_");
+  return path7.join(capsuleDir(), `${safeId}.json`);
+}
+function pruneCapsuleStoreSessions(maxSessions = 40) {
+  const limit = Math.max(1, Number(maxSessions) || 40);
+  try {
+    const dir = capsuleDir();
+    const files = fs6.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith(".json")).map((e) => {
+      const abs = path7.join(dir, e.name);
+      return { abs, mtimeMs: fs6.statSync(abs).mtimeMs };
+    }).sort((a, b) => b.mtimeMs - a.mtimeMs);
+    if (files.length > limit) {
+      for (const stale of files.slice(limit)) {
+        try {
+          fs6.unlinkSync(stale.abs);
+        } catch {
+        }
+      }
+    }
+  } catch {
+  }
+}
+function loadCapsule(conversationId) {
+  return readJsonSafe(capsuleFilePath(conversationId), {
+    conversationId,
+    userQuotes: [],
+    errors: [],
+    changedFiles: [],
+    transcriptPath: null,
+    lastSeq: 0,
+    updatedAt: null
+  });
+}
+function recordCapsuleMatter(conversationId, { userQuote, errorText, changedFile, transcriptPath, seq } = {}, settings = null) {
+  if (!conversationId) return null;
+  const cap = loadCapsule(conversationId);
+  const now = formatLocalTime(/* @__PURE__ */ new Date(), true);
+  const maxUserChars = Number(settings?.capsuleUserMsgChars) || 1200;
+  const maxErrChars = Number(settings?.capsuleErrorChars) || 1200;
+  const maxArtifacts = Math.max(20, Number(settings?.capsuleArtifactMax) || 100);
+  const maxQuotesStore = Math.max(60, (Number(settings?.capsuleUserMsgMax) || 12) * 3);
+  const maxErrorsStore = Math.max(40, (Number(settings?.capsuleErrorMax) || 8) * 3);
+  if (transcriptPath) cap.transcriptPath = transcriptPath;
+  if (Number.isFinite(seq) && seq > (cap.lastSeq || 0)) cap.lastSeq = seq;
+  if (userQuote && String(userQuote).trim()) {
+    const text = String(userQuote).trim();
+    const last = cap.userQuotes[cap.userQuotes.length - 1];
+    if (!last || last.text !== text.slice(0, maxUserChars)) {
+      cap.userQuotes.push({ time: now, seq: seq ?? cap.lastSeq, text: text.slice(0, maxUserChars) });
+      if (cap.userQuotes.length > maxQuotesStore) cap.userQuotes = cap.userQuotes.slice(-maxQuotesStore);
+    }
+  }
+  if (errorText && String(errorText).trim()) {
+    const text = String(errorText).trim();
+    cap.errors.push({ time: now, seq: seq ?? cap.lastSeq, text: text.slice(0, maxErrChars) });
+    if (cap.errors.length > maxErrorsStore) cap.errors = cap.errors.slice(-maxErrorsStore);
+  }
+  if (changedFile && String(changedFile).trim()) {
+    const fp = String(changedFile).trim();
+    if (!cap.changedFiles.includes(fp)) {
+      cap.changedFiles.push(fp);
+      if (cap.changedFiles.length > maxArtifacts) cap.changedFiles = cap.changedFiles.slice(-maxArtifacts);
+    }
+  }
+  cap.updatedAt = now;
+  writeJsonAtomic(capsuleFilePath(conversationId), cap);
+  if (settings?.capsuleStoreSessions) {
+    pruneCapsuleStoreSessions(settings.capsuleStoreSessions);
+  }
+  return cap;
+}
+function renderCapsuleText(conversationId, settings, { nowMs = Date.now(), cycleCutoffMs = 0 } = {}) {
+  const cap = loadCapsule(conversationId);
+  const maxQuotes = Number(settings?.capsuleUserMsgMax ?? settings?.capsuleMaxUserQuotes) || 12;
+  const maxUserChars = Number(settings?.capsuleUserMsgChars) || 600;
+  const maxErrors = Number(settings?.capsuleErrorMax ?? settings?.capsuleMaxErrors) || 8;
+  const maxErrChars = Number(settings?.capsuleErrorChars) || 600;
+  const maxArtifacts = Number(settings?.capsuleArtifactMax) || 20;
+  const maxChars = Number(settings?.capsuleMaxChars) || 12e3;
+  const parseTs = (t) => {
+    const ms = Date.parse(String(t || "").replace(" ", "T"));
+    return Number.isFinite(ms) ? ms : 0;
+  };
+  const lines = ["### \u9AD8\u4FDD\u771F\u9010\u5B57\u80F6\u56CA\uFF08\u538B\u7F29/\u63A5\u529B\u4FDD\u5E95\u6307\u9488 \xB7 \u5168\u5E26\u771F\u5B9E\u65F6\u95F4\u6233\uFF09"];
+  if (cap.transcriptPath) {
+    lines.push(`- \u539F\u59CB\u8F68\u8FF9\u91CD\u8BFB\u5165\u53E3\uFF1A\`ledger_recall\`\uFF08\u5DF2\u8BB0\u5F55\u81F3 seq ${cap.lastSeq || 0}\uFF1B\u5168\u91CF\u539F\u8BDD\u89C1 L4 \u4E0E\u672C\u4F1A\u8BDD\u78C1\u76D8\u80F6\u56CA\u539F\u4EF6\uFF09`);
+  }
+  if (cap.changedFiles.length > 0) {
+    lines.push(`- \u672C\u4F1A\u8BDD\u53D8\u66F4\u6587\u4EF6\uFF08${cap.changedFiles.length}\uFF09\uFF1A${cap.changedFiles.slice(-maxArtifacts).join(" \xB7 ")}`);
+  }
+  const quotes = cap.userQuotes.slice(-maxQuotes);
+  if (quotes.length > 0) {
+    lines.push("- **\u7528\u6237\u539F\u8BDD\u6458\u5F55**\uFF08\u4FDD\u7559\u8DE8\u5929\u4E0A\u4E0B\u6587\uFF1B\u65F6\u95F4\u8D8A\u8FD1\u6743\u91CD\u8D8A\u9AD8\uFF0C\u5386\u53F2\u8BDD\u8BED\u4E0D\u8986\u76D6\u5F53\u524D\u6307\u4EE4\uFF09\uFF1A");
+    for (const q of [...quotes].reverse()) {
+      const txt = String(q.text || "").replace(/\r?\n/g, " ");
+      const clipped = txt.length > maxUserChars ? txt.slice(0, maxUserChars - 1) + "\u2026" : txt;
+      const qTs = parseTs(q.time);
+      const age = qTs ? formatTimeAgo(qTs, nowMs) : "";
+      const isOlder = cycleCutoffMs > 0 && qTs > 0 && qTs < cycleCutoffMs;
+      const prefix = isOlder ? "\u{1F570}\uFE0F \u8F83\u65E9" : "\u{1F525} \u8FD1\u671F";
+      lines.push(`  - [${prefix} \xB7 ${q.time}${age ? `\uFF08${age}\uFF09` : ""} #${q.seq}] ${clipped}`);
+    }
+  }
+  const errs = cap.errors.slice(-maxErrors);
+  if (errs.length > 0) {
+    lines.push("- **\u62A5\u9519\u539F\u6587\u6458\u5F55**\uFF08\u5E26\u65F6\u95F4\u6233\uFF1B\u8F83\u65E9\u62A5\u9519\u8BF7\u5148\u6838\u5B9E\u662F\u5426\u5DF2\u4FEE\u901A\uFF0C\u52FF\u8BEF\u5F53\u73B0\u884C\u963B\u585E\uFF09\uFF1A");
+    for (const e of [...errs].reverse()) {
+      const txt = String(e.text || "").replace(/\r?\n/g, " ");
+      const clipped = txt.length > maxErrChars ? txt.slice(0, maxErrChars - 1) + "\u2026" : txt;
+      const eTs = parseTs(e.time);
+      const age = eTs ? formatTimeAgo(eTs, nowMs) : "";
+      const isOldErr = cycleCutoffMs > 0 && eTs > 0 && eTs < cycleCutoffMs;
+      const errTag = isOldErr ? "\u26A0\uFE0F \u4E0A\u5468\u671F\u8F83\u65E9\u62A5\u9519 \xB7 \u8BF7\u5148\u6838\u5B9E" : "\u672C\u5468\u671F\u62A5\u9519";
+      lines.push(`  - [${errTag} \xB7 ${e.time}${age ? `\uFF08${age}\uFF09` : ""} #${e.seq}] ${clipped}`);
+    }
+  }
+  let out = lines.join("\n");
+  if (out.length > maxChars) {
+    out = out.slice(0, maxChars - 36) + "\n\u2026\uFF08\u5DF2\u6309\u9884\u7B97\u622A\u65AD\uFF1B\u5B8C\u6574\u539F\u4EF6\u5728 L4/\u80F6\u56CA\u6587\u4EF6\uFF09";
+  }
+  return out;
+}
+function isPrecededByManualCompact(parsedEvents, idx) {
+  const start = Math.max(0, idx - 5);
+  for (let j = idx - 1; j >= start; j--) {
+    const ev = parsedEvents[j];
+    if (!ev) continue;
+    const src = String(ev.source || "").toUpperCase();
+    const t = String(ev.type || "").toUpperCase();
+    if (t === "CHECKPOINT" || t === "PLANNER_RESPONSE") return false;
+    if (src === "USER_EXPLICIT" || t === "USER_INPUT") {
+      const body = String(ev.content || "");
+      const m = body.match(/<USER_REQUEST>\s*([\s\S]*?)\s*<\/USER_REQUEST>/i);
+      const userLine = (m ? m[1] : body).trim();
+      return /^\/compact\b/i.test(userLine);
+    }
+  }
+  return false;
+}
+function resolveTranscriptPath(conversationId = null, explicitPath = null) {
+  if (explicitPath) return fs6.existsSync(explicitPath) ? explicitPath : null;
+  if (conversationId) {
+    const cap = loadCapsule(conversationId);
+    if (cap?.transcriptPath && fs6.existsSync(cap.transcriptPath)) {
+      return cap.transcriptPath;
+    }
+    const rawId = String(conversationId).replace(/^antigravity:/, "");
+    if (!/^[a-z0-9_-]+$/i.test(rawId) || process.env.LEDGER_MEMORY_ISOLATE_LEGACY === "1") return null;
+    const candidate = path7.join(
+      os2.homedir(),
+      ".gemini",
+      "antigravity",
+      "brain",
+      rawId,
+      ".system_generated",
+      "logs",
+      "transcript.jsonl"
+    );
+    if (fs6.existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+function detectActualCompactionLimit({ modelWindowTokens = 1e6 } = {}) {
+  if (process.env.LEDGER_MEMORY_ISOLATE_LEGACY === "1") {
+    return { limitTokens: modelWindowTokens, source: "model-window-default", maxObservedTokens: 0 };
+  }
+  const brainDir = path7.join(os2.homedir(), ".gemini", "antigravity", "brain");
+  let binaryMtime = 0;
+  let binarySize = 0;
+  try {
+    const lsPath = path7.join(
+      process.env.LOCALAPPDATA || path7.join(os2.homedir(), "AppData", "Local"),
+      "Programs",
+      "antigravity",
+      "resources",
+      "bin",
+      "language_server.exe"
+    );
+    if (fs6.existsSync(lsPath)) {
+      const st = fs6.statSync(lsPath);
+      binaryMtime = st.mtimeMs;
+      binarySize = st.size;
+    }
+  } catch {
+  }
+  let patchManifestLimit = 0;
+  try {
+    const patchesDir = path7.join(os2.homedir(), ".gemini", "agy-patches");
+    if (binarySize > 0 && fs6.existsSync(patchesDir)) {
+      const files = fs6.readdirSync(patchesDir, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith(".json") && e.name.toLowerCase().includes("language_server")).map((e) => {
+        const full = path7.join(patchesDir, e.name);
+        return { full, mtime: fs6.statSync(full).mtimeMs };
+      }).sort((a, b) => b.mtime - a.mtime);
+      for (const f of files) {
+        const m = readJsonSafe(f.full, null);
+        const lim = Number(m?.context_limit);
+        const pSize = Number(m?.patched_size);
+        if (Number.isFinite(lim) && lim > 0 && pSize === binarySize) {
+          patchManifestLimit = lim;
+          break;
+        }
+      }
+    }
+  } catch {
+  }
+  let observedAutoCheckpointLimit = 0;
+  let maxObservedTokens = 0;
+  if (fs6.existsSync(brainDir)) {
+    try {
+      for (const ent of fs6.readdirSync(brainDir, { withFileTypes: true })) {
+        if (!ent.isDirectory()) continue;
+        const p = path7.join(brainDir, ent.name, ".system_generated", "logs", "transcript.jsonl");
+        if (!fs6.existsSync(p)) continue;
+        const stat = fs6.statSync(p);
+        if (binaryMtime > 0 && stat.mtimeMs < binaryMtime) continue;
+        const parsed = [];
+        for (const line of fs6.readFileSync(p, "utf8").split(/\r?\n/)) {
+          if (!line) continue;
+          try {
+            parsed.push(JSON.parse(line));
+          } catch {
+          }
+        }
+        let lastCtx = 0;
+        for (let i = 0; i < parsed.length; i++) {
+          const obj = parsed[i];
+          const inTok = Number(obj.input_tokens) || 0;
+          const cacheTok = Number(obj.cache_read_tokens) || 0;
+          const typeStr = String(obj.type || "").toLowerCase();
+          const isCp = typeStr.includes("compact") || typeStr === "checkpoint" || obj.source === "SYSTEM" && String(obj.content || "").includes("Conversation compacted");
+          if (!isCp && (inTok > 0 || cacheTok > 0)) {
+            lastCtx = inTok + cacheTok;
+            if (lastCtx > maxObservedTokens) maxObservedTokens = lastCtx;
+          }
+          if (isCp) {
+            const isManual = isPrecededByManualCompact(parsed, i);
+            const isBrowserSubagentCp = String(obj.content || "").startsWith("# Browser Session Checkpoint");
+            const cpTok = inTok + cacheTok || lastCtx;
+            if (!isManual && !isBrowserSubagentCp && cpTok > 0) {
+              observedAutoCheckpointLimit = Math.max(observedAutoCheckpointLimit, cpTok);
+            }
+          }
+        }
+      }
+    } catch {
+    }
+  }
+  if (patchManifestLimit > 0) {
+    return {
+      limitTokens: patchManifestLimit,
+      source: "patch-manifest",
+      maxObservedTokens
+    };
+  }
+  if (observedAutoCheckpointLimit > 0) {
+    return {
+      limitTokens: observedAutoCheckpointLimit,
+      source: "measured-checkpoint",
+      maxObservedTokens
+    };
+  }
+  return {
+    limitTokens: Math.max(modelWindowTokens, maxObservedTokens),
+    source: maxObservedTokens > 0 ? "model-window-unclamped" : "model-window-default",
+    maxObservedTokens
+  };
+}
+function estimateTranscriptPressure(transcriptPath, estimatedContextChars = 4e5, { compactionLimitTokens = null, modelWindowTokens = 1e6 } = {}) {
+  if (!transcriptPath || !fs6.existsSync(transcriptPath)) {
+    return { available: false, totalChars: 0, stepCount: 0, ratio: 0 };
+  }
+  try {
+    const stat = fs6.statSync(transcriptPath);
+    const raw = fs6.readFileSync(transcriptPath, "utf8");
+    const lines = raw.split(/\r?\n/).filter(Boolean);
+    const parsed = [];
+    for (const line of lines) {
+      try {
+        parsed.push(JSON.parse(line));
+      } catch {
+      }
+    }
+    let compactDetected = false;
+    let compactCount = 0;
+    let manualCompactCount = 0;
+    let autoCompactCount = 0;
+    let lastCompactKind = null;
+    let lastCompactStepIndex = null;
+    let lastStepIdx = 0;
+    let lastModel = null;
+    let lastInputTokens = 0;
+    let lastCacheReadTokens = 0;
+    let lastOutputTokens = 0;
+    let lastTurnStepIndex = null;
+    let cumulativeInputTokens = 0;
+    let cumulativeOutputTokens = 0;
+    let hasOutputUsage = false;
+    let cumulativeCacheReadTokens = 0;
+    let hasTokenMetrics = false;
+    for (let i = 0; i < parsed.length; i++) {
+      const obj = parsed[i];
+      if (!obj || typeof obj !== "object") continue;
+      lastStepIdx = Math.max(lastStepIdx, Number.isFinite(obj.step_index) ? obj.step_index : i);
+      const typeStr = String(obj.type || "").toLowerCase();
+      const isCp = !String(obj.content || "").startsWith("# Browser Session Checkpoint") && (/^(?:compact|compacted|compaction|checkpoint|context_compacted)$/.test(typeStr) || obj.source === "SYSTEM" && String(obj.content || "").includes("Conversation compacted"));
+      if (isCp) {
+        compactDetected = true;
+        compactCount += 1;
+        const isManual = isPrecededByManualCompact(parsed, i);
+        if (isManual) {
+          manualCompactCount += 1;
+          lastCompactKind = "manual";
+        } else {
+          autoCompactCount += 1;
+          lastCompactKind = "auto";
+        }
+        lastCompactStepIndex = Number.isFinite(obj.step_index) ? obj.step_index : lastStepIdx;
+      }
+      const inTok = Number(obj.input_tokens);
+      const cacheTok = Number(obj.cache_read_tokens);
+      const outTok = Number.isSafeInteger(obj.output_tokens) && obj.output_tokens >= 0 ? obj.output_tokens : NaN;
+      if (Number.isFinite(outTok)) hasOutputUsage = true;
+      if (Number.isFinite(inTok) || Number.isFinite(cacheTok) || Number.isFinite(outTok)) {
+        hasTokenMetrics = true;
+        const validIn = Number.isFinite(inTok) ? inTok : 0;
+        const validCache = Number.isFinite(cacheTok) ? cacheTok : 0;
+        const validOut = Number.isFinite(outTok) ? outTok : 0;
+        cumulativeInputTokens += validIn;
+        cumulativeOutputTokens += validOut;
+        cumulativeCacheReadTokens += validCache;
+        if (!isCp && (validIn > 0 || validCache > 0)) {
+          lastInputTokens = validIn;
+          lastCacheReadTokens = validCache;
+          lastOutputTokens = validOut;
+          lastTurnStepIndex = Number.isFinite(obj.step_index) ? obj.step_index : lastStepIdx;
+          if (obj.model) lastModel = String(obj.model);
+        }
+      }
+    }
+    const totalChars = stat.size;
+    const activeContextTokens = lastCacheReadTokens + lastInputTokens;
+    const nextTurnEstimatedTokens = activeContextTokens + lastOutputTokens;
+    if (hasTokenMetrics && activeContextTokens > 0) {
+      const win = Math.max(5e4, Number(modelWindowTokens) || 1e6);
+      const detected = Number.isFinite(Number(compactionLimitTokens)) && Number(compactionLimitTokens) > 0 ? { limitTokens: Number(compactionLimitTokens), source: "configured", maxObservedTokens: activeContextTokens } : detectActualCompactionLimit({ modelWindowTokens: win });
+      const limit = Math.max(activeContextTokens, Math.max(5e4, detected.limitTokens));
+      const ratio2 = Math.min(1, activeContextTokens / limit);
+      const cacheHitRate = Number((lastCacheReadTokens / activeContextTokens).toFixed(4));
+      return {
+        available: true,
+        mode: "tokens",
+        transcriptPath,
+        model: lastModel,
+        totalChars,
+        stepCount: lines.length,
+        lastStepIdx,
+        lastTurnStepIndex,
+        activeContextTokens,
+        nextTurnEstimatedTokens,
+        inputTokens: lastInputTokens,
+        cacheReadTokens: lastCacheReadTokens,
+        outputTokens: lastOutputTokens,
+        cacheHitRate,
+        cacheHitPercent: Math.round(cacheHitRate * 100),
+        compactionLimitTokens: limit,
+        compactionLimitSource: detected.source,
+        maxObservedTokens: detected.maxObservedTokens || activeContextTokens,
+        remainingToCompactionTokens: Math.max(0, limit - activeContextTokens),
+        modelWindowTokens: win,
+        modelWindowPercent: Number((activeContextTokens / win * 100).toFixed(1)),
+        cumulativeInputTokens,
+        cumulativeOutputTokens: hasOutputUsage ? cumulativeOutputTokens : null,
+        cumulativeCacheReadTokens,
+        ratio: Number(ratio2.toFixed(4)),
+        percent: Math.round(ratio2 * 100),
+        compactDetected,
+        compactCount,
+        manualCompactCount,
+        autoCompactCount,
+        lastCompactKind,
+        lastCompactStepIndex
+      };
+    }
+    const ratio = Math.min(1, totalChars / Math.max(5e4, estimatedContextChars));
+    return {
+      available: true,
+      mode: "chars",
+      cumulativeOutputTokens: hasOutputUsage ? cumulativeOutputTokens : null,
+      transcriptPath,
+      model: lastModel,
+      totalChars,
+      stepCount: lines.length,
+      lastStepIdx,
+      ratio: Number(ratio.toFixed(4)),
+      percent: Math.round(ratio * 100),
+      compactDetected,
+      compactCount,
+      manualCompactCount,
+      autoCompactCount,
+      lastCompactKind,
+      lastCompactStepIndex
+    };
+  } catch {
+    return { available: false, totalChars: 0, stepCount: 0, ratio: 0 };
+  }
+}
+
+// packages/core/src/project.js
+function locksFilePath() {
+  return path8.join(getPluginDataDir(), "locks.json");
+}
+function registryFilePath() {
+  return path8.join(getPluginDataDir(), "projects.json");
+}
+function sessionContextFilePath() {
+  return path8.join(getPluginDataDir(), "session-context.json");
+}
+function isPluginInstallDir(dirPath) {
+  if (!dirPath) return false;
+  try {
+    const norm = normalizePathKey(dirPath);
+    const defaultInstall = normalizePathKey(
+      path8.join(os3.homedir(), ".gemini", "config", "plugins", "agy-ledger-memory")
+    );
+    if (norm === defaultInstall) return true;
+    const pj = path8.join(dirPath, "plugin.json");
+    if (fs7.existsSync(pj)) {
+      const m = readJsonSafe(pj, null);
+      if (m?.name === "agy-ledger-memory") return true;
+    }
+  } catch {
+  }
+  return false;
+}
+function recordSessionContext(conversationId, { cwd = null, workspacePaths = [], transcriptPath = null, platform = null } = {}) {
+  try {
+    return withFileLock("session-context", () => {
+      const store = readJsonSafe(sessionContextFilePath(), { sessions: {}, lastActive: null });
+      const cleanWs = (Array.isArray(workspacePaths) ? workspacePaths : []).filter((p) => typeof p === "string" && p.trim() && !isPluginInstallDir(p) && fs7.existsSync(p)).map((p) => resolveRealSafe(p));
+      const cleanCwd = cwd && !isPluginInstallDir(cwd) && fs7.existsSync(cwd) ? resolveRealSafe(cwd) : cleanWs[0] || null;
+      const now = Date.now();
+      const rawCid = conversationId || "default";
+      const key = normalizeSessionKey(rawCid, platform);
+      const prev = store.sessions?.[key] || {};
+      const entry = {
+        conversationId: rawCid,
+        sessionKey: key,
+        platform: platform || prev.platform || null,
+        cwd: cleanCwd || prev.cwd || null,
+        workspacePaths: cleanWs.length > 0 ? cleanWs : prev.workspacePaths || [],
+        transcriptPath: transcriptPath || prev.transcriptPath || null,
+        updatedAt: now
+      };
+      store.sessions = store.sessions || {};
+      store.sessions[key] = entry;
+      const entries = Object.entries(store.sessions).sort((a, b) => (b[1]?.updatedAt || 0) - (a[1]?.updatedAt || 0)).slice(0, 80);
+      store.sessions = Object.fromEntries(entries);
+      if (entry.cwd || entry.workspacePaths.length > 0) {
+        store.lastActive = entry;
+      }
+      writeJsonAtomic(sessionContextFilePath(), store);
+      return entry;
+    });
+  } catch {
+    return null;
+  }
+}
+function getSessionContext(conversationId = null, platform = null) {
+  const store = readJsonSafe(sessionContextFilePath(), { sessions: {}, lastActive: null });
+  if (conversationId) {
+    const key = normalizeSessionKey(conversationId, platform);
+    return store.sessions?.[key] || null;
+  }
+  return store.lastActive || null;
+}
+function loadLocks() {
+  return readJsonSafe(locksFilePath(), {});
+}
+function getSessionLock(conversationId) {
+  if (!conversationId) return null;
+  const locks = loadLocks();
+  const entry = locks[conversationId];
+  if (!entry || !entry.projectRoot) return null;
+  if (!fs7.existsSync(entry.projectRoot)) {
+    delete locks[conversationId];
+    writeJsonAtomic(locksFilePath(), locks);
+    return null;
+  }
+  return entry;
+}
+function registerKnownProject(projectRoot) {
+  if (!projectRoot || !fs7.existsSync(projectRoot)) return;
+  const realRoot = resolveRealSafe(projectRoot);
+  const found = findManifestFile(realRoot);
+  if (!found) return;
+  const manifest = readJsonSafe(found.absPath, null);
+  withFileLock("projects", () => {
+    const list = readJsonSafe(registryFilePath(), []);
+    const key = normalizePathKey(realRoot);
+    const now = formatLocalTime(/* @__PURE__ */ new Date(), true);
+    const item = {
+      projectRoot: realRoot,
+      name: path8.basename(realRoot),
+      projectId: manifest?.projectId || null,
+      protocolVersion: protocolVersionOf(manifest, found.fileName),
+      manifestFile: found.fileName,
+      lastSeenAt: now
+    };
+    const next = list.filter((p) => normalizePathKey(p.projectRoot) !== key);
+    next.unshift(item);
+    writeJsonAtomic(registryFilePath(), next.slice(0, 120));
+  });
+}
+function resolveProjectRoot({ projectRoot, cwd, conversationId, platform } = {}) {
+  const ctx = getSessionContext(conversationId, platform);
+  const rawCwd = cwd || process.cwd();
+  const effectiveCwd = isPluginInstallDir(rawCwd) ? ctx?.cwd || ctx?.workspacePaths?.[0] || rawCwd : rawCwd;
+  if (projectRoot) {
+    const abs = isAbsoluteAnywhere(projectRoot) ? resolveRealSafe(projectRoot) : resolveRealSafe(path8.join(effectiveCwd, projectRoot));
+    return { projectRoot: abs, source: "explicit" };
+  }
+  const baseCwd = resolveRealSafe(effectiveCwd);
+  if (!isPluginInstallDir(baseCwd) && hasAnyManifest(baseCwd)) {
+    return { projectRoot: baseCwd, source: "cwd" };
+  }
+  const targetCid = conversationId || ctx?.conversationId;
+  if (targetCid) {
+    const lock = getSessionLock(normalizeSessionKey(targetCid, platform));
+    if (lock?.projectRoot) {
+      return { projectRoot: resolveRealSafe(lock.projectRoot), source: "lock" };
+    }
+  }
+  if (ctx?.cwd && !isPluginInstallDir(ctx.cwd)) {
+    const ctxRoot = resolveRealSafe(ctx.cwd);
+    if (hasAnyManifest(ctxRoot)) {
+      return { projectRoot: ctxRoot, source: "hook-context" };
+    }
+    return { projectRoot: ctxRoot, source: "hook-context-uninitialized" };
+  }
+  return { projectRoot: baseCwd, source: "cwd-uninitialized" };
+}
+function readManifest(projectRoot) {
+  const found = findManifestFile(projectRoot);
+  if (!found) return null;
+  const manifest = readJsonSafe(found.absPath, null);
+  if (!manifest) return null;
+  Object.defineProperty(manifest, "_manifestFile", {
+    value: found.fileName,
+    enumerable: false,
+    configurable: true,
+    writable: true
+  });
+  registerKnownProject(projectRoot);
+  return manifest;
+}
+function resolveProjectPaths(projectRoot, manifest) {
+  const root = resolveRealSafe(projectRoot);
+  const isV3 = Boolean(manifest?.memoryRoot);
+  const memoryRoot = isV3 ? path8.join(root, manifest.memoryRoot) : root;
+  if (!isUnderReal(root, memoryRoot)) {
+    throw new Error(`\u5B89\u5168\u62D2\u7EDD\uFF1AmemoryRoot \u8D8A\u754C (${manifest.memoryRoot})`);
+  }
+  const safeJoin = (rel) => {
+    if (!rel) return null;
+    if (isAbsoluteAnywhere(rel)) {
+      throw new Error(`\u5B89\u5168\u62D2\u7EDD\uFF1A\u6E05\u5355\u4E2D\u4E0D\u5141\u8BB8\u7EDD\u5BF9\u8DEF\u5F84 (${rel})`);
+    }
+    const target = path8.join(memoryRoot, rel);
+    if (!isUnderReal(memoryRoot, target)) {
+      throw new Error(`\u5B89\u5168\u62D2\u7EDD\uFF1A\u8BB0\u5FC6\u8DEF\u5F84\u8D8A\u754C (${rel})`);
+    }
+    return target;
+  };
+  const manifestFile = manifestFileNameOf(manifest, root);
+  const protoVer = protocolVersionOf(manifest, manifestFile);
+  return {
+    projectRoot: root,
+    manifestFile,
+    manifestPath: path8.join(root, manifestFile),
+    memoryRoot,
+    isV3,
+    isV4: protoVer >= PROTOCOL_V4,
+    protocolVersion: protoVer,
+    activePath: safeJoin(manifest?.active || "LEDGER.md"),
+    journalPath: safeJoin(manifest?.journal || "JOURNAL.md"),
+    principlesPath: safeJoin(manifest?.principles || "PRINCIPLES.md"),
+    decisionsDir: manifest?.decisionsDir ? safeJoin(manifest.decisionsDir) : null,
+    decisionsFile: manifest?.decisions ? safeJoin(manifest.decisions) : null,
+    goalsDir: manifest?.goalsDir ? safeJoin(manifest.goalsDir) : null,
+    lessonsDir: manifest?.lessonsDir ? safeJoin(manifest.lessonsDir) : null,
+    archiveDir: safeJoin(manifest?.archiveDir || "_ledger-archive"),
+    logDir: manifest?.logDir ? safeJoin(manifest.logDir) : safeJoin("_ledger-log"),
+    stashDir: safeJoin(manifest?.stashDir || "_stash"),
+    handoffDir: safeJoin(manifest?.handoffDir || "_handoff"),
+    extensionsDir: safeJoin("extensions"),
+    backupDir: safeJoin("_backup"),
+    securityPath: safeJoin("SECURITY.md")
+  };
+}
+function discoverSubprojects(workspaceRoot) {
+  const found = [];
+  try {
+    for (const ent of fs7.readdirSync(workspaceRoot, { withFileTypes: true })) {
+      if (!ent.isDirectory() || ent.name.startsWith(".") || ent.name === "node_modules") continue;
+      const full = path8.join(workspaceRoot, ent.name);
+      if (hasAnyManifest(full)) {
+        found.push({ name: ent.name, path: full });
+      }
+    }
+  } catch {
+  }
+  return found;
+}
+function getProjectStatus(projectRoot, conversationId = null) {
+  const root = resolveRealSafe(projectRoot);
+  const manifest = readManifest(root);
+  const lock = conversationId ? getSessionLock(conversationId) : null;
+  if (!manifest) {
+    const subprojects = discoverSubprojects(root);
+    return {
+      initialized: false,
+      projectRoot: root,
+      lock,
+      subprojects,
+      message: subprojects.length > 0 ? `\u5F53\u524D\u76EE\u5F55\u672A\u5EFA\u7ACB\u53F0\u8D26\uFF0C\u4F46\u68C0\u6D4B\u5230 ${subprojects.length} \u4E2A\u5DF2\u5EFA\u53F0\u8D26\u7684\u5B50\u9879\u76EE\uFF0C\u53EF\u7528 ledger_lock \u9501\u5B9A\u3002` : "\u5F53\u524D\u76EE\u5F55\u5C1A\u672A\u521D\u59CB\u5316\u9879\u76EE\u53F0\u8D26\uFF0C\u8BF7\u5F81\u5F97\u4F7F\u7528\u8005\u540C\u610F\u540E\u8C03\u7528 ledger_init\u3002"
+    };
+  }
+  const paths = resolveProjectPaths(root, manifest);
+  const settings = resolveEffectiveSettings(manifest);
+  const activeText = readTextSafe(paths.activePath) || "";
+  const activeLines = countLines(activeText);
+  const countFiles = (dir) => {
+    if (!dir || !fs7.existsSync(dir)) return 0;
+    try {
+      return fs7.readdirSync(dir).filter((f) => f.endsWith(".md")).length;
+    } catch {
+      return 0;
+    }
+  };
+  const transcriptPath = resolveTranscriptPath(conversationId);
+  const contextPressure = estimateTranscriptPressure(transcriptPath, settings.estimatedContextChars, {
+    compactionLimitTokens: settings.compactionLimitTokens || null
+  });
+  return {
+    initialized: true,
+    projectRoot: root,
+    protocolVersion: protocolVersionOf(manifest, paths.manifestFile),
+    manifestFile: paths.manifestFile,
+    projectId: manifest.projectId || null,
+    memoryRoot: paths.memoryRoot,
+    revision: manifest.revision || 1,
+    activeFile: path8.relative(root, paths.activePath).replace(/\\/g, "/"),
+    activeLines,
+    maxActiveLines: settings.maxActiveLines,
+    overLineLimit: activeLines > settings.maxActiveLines,
+    counts: {
+      decisions: countFiles(paths.decisionsDir),
+      goals: countFiles(paths.goalsDir),
+      lessons: countFiles(paths.lessonsDir),
+      handoffs: countFiles(paths.handoffDir)
+    },
+    logLevels: settings.logLevels,
+    settingPrecedence: settings.settingPrecedence,
+    blockInjection: settings.blockInjection,
+    contextPressure,
+    lock,
+    manifest
+  };
+}
+function locateRelocatedMemoryFile(memoryRoot, projectId, kind, key) {
+  if (!memoryRoot || !fs7.existsSync(memoryRoot)) return null;
+  const scanned = scanFingerprints(memoryRoot, projectId || null);
+  const hit = scanned.found.find(
+    (item) => item.fp?.kind === kind && (item.fp?.key === key || !key && item.fp?.key)
+  );
+  if (!hit) return null;
+  return {
+    relocated: true,
+    absPath: hit.absPath,
+    relPath: hit.path,
+    fp: hit.fp,
+    warning: `\u6587\u4EF6\u5DF2\u88AB\u6539\u540D\u6216\u642C\u5BB6\uFF1A\u9884\u671F\u4F4D\u7F6E\u672A\u627E\u5230 ${kind}/${key}\uFF0C\u4F46\u901A\u8FC7\u6307\u7EB9\u673A\u68B0\u5BFB\u56DE\u4E8E \`${hit.path}\`\u3002`
+  };
+}
+
+// packages/core/src/principle-guard.js
+var FILE_MUTATION_TOOL_RE = /(write|edit|replace|create|modify|save|delete|remove|rename|move|append|prepend|insert|upsert|patch_file)/i;
+var PATCH_TOOL_RE = /(apply_patch|apply_diff|patch)/i;
+var SHELL_TOOL_RE = /(^|_)(bash|sh|zsh|shell|run_command|exec|execute_command|terminal|powershell|pwsh|cmd)($|_)/i;
+var SHELL_MUTATION_OP_RE = /(>>?|<<|\btee\b|\bsed\s+-i\b|\bawk\b.*-i|\brm\b|\bdel\b|\berase\b|\bRemove-Item\b|\bSet-Content\b|\bAdd-Content\b|\bOut-File\b|\bmv\b|\bMove-Item\b|\bcp\b|\bCopy-Item\b|\btruncate\b|\bpython3?\b|\bnode\b|\bperl\b|\bruby\b)/i;
+function resolveProtectedTargets(projectRoot, cwd = "") {
+  const baseNames = /* @__PURE__ */ new Set(["PRINCIPLES.MD"]);
+  const absKeys = /* @__PURE__ */ new Set();
+  const root = projectRoot || cwd || "";
+  if (root) {
+    try {
+      const manifest = readManifest(root);
+      if (manifest) {
+        const paths = resolveProjectPaths(root, manifest);
+        if (paths?.principlesPath) {
+          absKeys.add(normalizePathKey(paths.principlesPath));
+          const bn = path9.basename(paths.principlesPath).toUpperCase();
+          if (bn) baseNames.add(bn);
+        }
+        if (manifest.principles) {
+          const bn = path9.basename(String(manifest.principles)).toUpperCase();
+          if (bn) baseNames.add(bn);
+        }
+      }
+    } catch {
+    }
+  }
+  return { baseNames, absKeys, root };
+}
+function matchesTargetPath(rawPath, targets) {
+  if (!rawPath || typeof rawPath !== "string") return null;
+  const cleaned = rawPath.trim().replace(/^["']|["']$/g, "");
+  if (!cleaned) return null;
+  const bn = path9.basename(cleaned.replace(/\\/g, "/")).toUpperCase();
+  if (targets.baseNames.has(bn)) return bn;
+  if (targets.root && targets.absKeys.size > 0) {
+    const resolved = path9.isAbsolute(cleaned) ? cleaned : path9.resolve(targets.root, cleaned);
+    if (targets.absKeys.has(normalizePathKey(resolved))) return bn || "PRINCIPLES.MD";
+  }
+  return null;
+}
+function collectCandidatePaths(args = {}) {
+  const list = [];
+  if (!args || typeof args !== "object") return list;
+  const singleKeys = [
+    "path",
+    "Path",
+    "filePath",
+    "file_path",
+    "TargetFile",
+    "targetFile",
+    "target_file",
+    "file",
+    "filename",
+    "destination",
+    "dest",
+    "target",
+    "old_path",
+    "new_path",
+    "from",
+    "to"
+  ];
+  for (const k of singleKeys) {
+    if (typeof args[k] === "string" && args[k].trim()) list.push(args[k]);
+  }
+  if (Array.isArray(args.paths)) {
+    for (const p of args.paths) {
+      if (typeof p === "string" && p.trim()) list.push(p);
+    }
+  }
+  if (Array.isArray(args.files)) {
+    for (const f of args.files) {
+      if (typeof f === "string" && f.trim()) list.push(f);
+      else if (f && typeof f === "object" && typeof (f.path || f.filePath) === "string") {
+        list.push(f.path || f.filePath);
+      }
+    }
+  }
+  return list;
+}
+function extractPatchTargets(args = {}) {
+  const texts = [];
+  for (const k of ["patch", "input", "diff", "content", "Patch", "patchText"]) {
+    if (typeof args?.[k] === "string" && args[k].trim()) texts.push(args[k]);
+  }
+  const found = [];
+  const headerRe = /^(?:\*{3}\s+(?:Update|Add|Delete)\s+File:\s*|\*{3}\s+Move\s+to:\s*|\+\+\+\s+(?:b\/)?|---\s+(?:a\/)?)(.+)$/gm;
+  for (const text of texts) {
+    let m;
+    while ((m = headerRe.exec(text)) !== null) {
+      const candidate = String(m[1] || "").trim().split(/\t/)[0];
+      if (candidate && candidate !== "/dev/null") found.push(candidate);
+    }
+  }
+  return found;
+}
+function extractShellCommand(args = {}) {
+  if (typeof args === "string") return args;
+  if (!args || typeof args !== "object") return "";
+  for (const k of ["command", "CommandLine", "cmd", "script", "input"]) {
+    if (typeof args[k] === "string" && args[k].trim()) return args[k];
+  }
+  if (Array.isArray(args.argv)) return args.argv.join(" ");
+  if (Array.isArray(args.args)) return args.args.join(" ");
+  return "";
+}
+function detectPrincipleMutation(projectRoot, toolName, args = {}, { cwd = "" } = {}) {
+  const tName = String(toolName || "").trim();
+  if (!tName) return { matched: false };
+  if (/^ledger_(propose_principle|principles_access|status|read|search|index|recall|log)$/i.test(tName)) {
+    return { matched: false };
+  }
+  const targets = resolveProtectedTargets(projectRoot, cwd);
+  if (PATCH_TOOL_RE.test(tName)) {
+    const patchPaths = [...collectCandidatePaths(args), ...extractPatchTargets(args)];
+    for (const p of patchPaths) {
+      const hit = matchesTargetPath(p, targets);
+      if (hit) {
+        return {
+          matched: true,
+          channel: "patch",
+          targetName: hit,
+          reason: `\u68C0\u6D4B\u5230\u901A\u8FC7\u8865\u4E01\u5DE5\u5177\uFF08${tName}\uFF09\u5C1D\u8BD5\u4FEE\u6539\u6839\u672C\u539F\u5219\u6587\u4EF6\uFF08${hit}\uFF09\uFF0C\u8BF7\u6539\u7528 ledger_propose_principle \u63D0\u8BAE\u6216\u5148\u901A\u8FC7 ledger_principles_access \u7533\u8BF7\u6388\u6743\u3002`
+        };
+      }
+    }
+  }
+  if (SHELL_TOOL_RE.test(tName)) {
+    const cmdText = extractShellCommand(args);
+    if (cmdText && SHELL_MUTATION_OP_RE.test(cmdText)) {
+      const upperCmd = cmdText.toUpperCase();
+      for (const bn of targets.baseNames) {
+        if (upperCmd.includes(bn)) {
+          return {
+            matched: true,
+            channel: "shell",
+            targetName: bn,
+            reason: `\u68C0\u6D4B\u5230\u901A\u8FC7\u7EC8\u7AEF\u547D\u4EE4\uFF08${tName}\uFF09\u5C1D\u8BD5\u6539\u5199\u6839\u672C\u539F\u5219\u6587\u4EF6\uFF08${bn}\uFF09\uFF0C\u8BF7\u6539\u7528 ledger_propose_principle \u63D0\u8BAE\u6216\u5148\u901A\u8FC7 ledger_principles_access \u7533\u8BF7\u6388\u6743\u3002`
+          };
+        }
+      }
+    }
+    return { matched: false };
+  }
+  if (FILE_MUTATION_TOOL_RE.test(tName)) {
+    for (const p of collectCandidatePaths(args)) {
+      const hit = matchesTargetPath(p, targets);
+      if (hit) {
+        return {
+          matched: true,
+          channel: "file",
+          targetName: hit,
+          reason: `\u68C0\u6D4B\u5230\u5C1D\u8BD5\u76F4\u63A5\u4FEE\u6539\u6839\u672C\u539F\u5219\u6587\u4EF6\uFF08${hit}\uFF09\uFF0C\u8BF7\u6539\u7528 ledger_propose_principle \u63D0\u8BAE\u6216\u5148\u901A\u8FC7 ledger_principles_access \u7533\u8BF7\u9650\u65F6\u6388\u6743\u3002`
+        };
+      }
+    }
+  }
+  return { matched: false };
+}
+
+// packages/core/src/cards.js
+import fs9 from "node:fs";
+import path11 from "node:path";
+
+// packages/core/src/v5-protocol.js
+import fs8 from "node:fs";
+import path10 from "node:path";
+var V5_STATUS_SPECS = Object.freeze({
+  active: Object.freeze({
+    code: "active",
+    label: "\u751F\u6548\u4E2D",
+    group: "active",
+    inRegularMap: true,
+    inWarningPool: false,
+    weightMultiplier: 1,
+    hint: "\u5F53\u524D\u6B63\u5728\u6267\u884C\u7684\u89C4\u5219\u3001\u6709\u6548\u8BBE\u8BA1\u6216\u73B0\u884C\u771F\u503C"
+  }),
+  in_progress: Object.freeze({
+    code: "in_progress",
+    label: "\u63A8\u8FDB\u4E2D",
+    group: "active",
+    inRegularMap: true,
+    inWarningPool: false,
+    weightMultiplier: 1.25,
+    hint: "\u6B63\u5728\u63A8\u8FDB\u7684\u4EFB\u52A1\u6216\u65B9\u6848\uFF08\u987B\u5199\u660E\u505A\u5230\u54EA\uFF09"
+  }),
+  blocked: Object.freeze({
+    code: "blocked",
+    label: "\u53D7\u963B\u5361\u4F4F",
+    group: "active",
+    inRegularMap: true,
+    inWarningPool: false,
+    weightMultiplier: 1.2,
+    hint: "\u660E\u786E\u5361\u5728\u5916\u90E8/\u5185\u90E8\u4F9D\u8D56\uFF08\u987B\u5199\u660E\u7F3A\u4EC0\u4E48\u624D\u80FD\u89E3\uFF09"
+  }),
+  unverified: Object.freeze({
+    code: "unverified",
+    label: "\u5F85\u9A8C\u8BC1",
+    group: "active",
+    inRegularMap: true,
+    inWarningPool: false,
+    weightMultiplier: 0.85,
+    hint: "\u5199\u4E0B\u4E86\u4F46\u5C1A\u672A\u5B9E\u6D4B\u6838\u9A8C\uFF08\u5524\u9192\u65F6\u5F3A\u5236\u6302 \u26A0\uFE0F\u672A\u9A8C\u8BC1 \u6807\u8BB0\uFF09"
+  }),
+  failed: Object.freeze({
+    code: "failed",
+    label: "\u8BD5\u9519\u5931\u8D25",
+    group: "warning",
+    inRegularMap: false,
+    inWarningPool: true,
+    weightMultiplier: 0,
+    hint: "\u8BD5\u8FC7\u5E76\u8BC1\u5B9E\u8DD1\u4E0D\u901A\uFF08\u5E73\u65F6\u9000\u51FA\u5E38\u89C4\u699C\uFF0C\u8E29\u4E2D\u540C\u65B9\u6848\u9AD8\u4F18\u5F39\u9632\u91CD\u8E29\u8B66\u793A\uFF09"
+  }),
+  rejected: Object.freeze({
+    code: "rejected",
+    label: "\u4E3B\u52A8\u5426\u51B3",
+    group: "warning",
+    inRegularMap: false,
+    inWarningPool: true,
+    weightMultiplier: 0,
+    hint: "\u660E\u786E\u62CD\u677F\u4E0D\u505A\uFF08\u5E73\u65F6\u9759\u9ED8\uFF0C\u518D\u6B21\u63D0\u8BAE\u540C\u65B9\u5411\u65F6\u5F39\u56DE\u7406\u7531\uFF09"
+  }),
+  done: Object.freeze({
+    code: "done",
+    label: "\u5DF2\u5B8C\u6210",
+    group: "retired",
+    inRegularMap: false,
+    inWarningPool: false,
+    weightMultiplier: 0.25,
+    hint: "\u5DF2\u4EA4\u4ED8\u5E76\u9A8C\u8BC1\u901A\u8FC7\u7684\u5386\u53F2\u4E8B\u5B9E\uFF08\u964D\u6743\u9000\u51FA\u524D\u6392\uFF0C\u53EF\u968F\u65F6\u67E5\u9605\uFF09"
+  }),
+  superseded: Object.freeze({
+    code: "superseded",
+    label: "\u5DF2\u88AB\u66FF\u4EE3",
+    group: "retired",
+    inRegularMap: false,
+    inWarningPool: false,
+    weightMultiplier: 0,
+    hint: "\u65E7\u7ED3\u8BBA\u5DF2\u88AB\u65B0\u5361\u63A8\u7FFB\uFF08\u786C\u5254\u9664\u5E38\u89C4\u699C\uFF0C\u68C0\u7D22\u547D\u4E2D\u65F6\u81EA\u52A8\u91CD\u5B9A\u5411\u5230 replaced_by\uFF09"
+  }),
+  deferred: Object.freeze({
+    code: "deferred",
+    label: "\u6682\u7F13\u6401\u7F6E",
+    group: "retired",
+    inRegularMap: false,
+    inWarningPool: false,
+    weightMultiplier: 0.2,
+    hint: "\u4EE5\u540E\u53EF\u80FD\u505A\u3001\u5F53\u524D\u6682\u7F13\uFF08\u6CE8\u660E\u91CD\u542F\u6761\u4EF6\uFF09"
+  }),
+  deprecated: Object.freeze({
+    code: "deprecated",
+    label: "\u5DF2\u5E9F\u5F03",
+    group: "retired",
+    inRegularMap: false,
+    inWarningPool: false,
+    weightMultiplier: 0,
+    hint: "\u4F9D\u8D56\u524D\u63D0\u5DF2\u6D88\u5931\u3001\u4E0D\u518D\u9002\u7528\uFF08\u786C\u5254\u9664\u5E38\u89C4\u699C\uFF0C\u4EC5\u7559\u78C1\u76D8\u4F9B\u8003\u53E4\uFF09"
+  }),
+  custom: Object.freeze({
+    code: "custom",
+    label: "\u81EA\u5B9A\u4E49",
+    group: "active",
+    inRegularMap: true,
+    inWarningPool: false,
+    weightMultiplier: 1,
+    hint: "\u5F00\u53D1\u8005\u4E3B\u52A8\u8981\u6C42\u65F6\u7684\u7279\u522B\u6807\u8BB0\uFF08\u9700\u914D customLabel\uFF0C\u9ED8\u8BA4\u6309 active \u6743\u91CD\u6B63\u5E38\u5C55\u793A\uFF09"
+  })
+});
+var V5_STATUS_LIST = Object.freeze(Object.keys(V5_STATUS_SPECS));
+var V5_CONFIDENCE_LIST = Object.freeze(["verified", "inferred", "unverified"]);
+function v5NormalizeStatus(raw) {
+  if (typeof raw !== "string") return void 0;
+  const k = raw.trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(V5_STATUS_SPECS, k) ? k : void 0;
+}
+function v5StatusSpecOf(status) {
+  const norm = v5NormalizeStatus(status);
+  if (norm !== void 0) return V5_STATUS_SPECS[norm];
+  return {
+    code: "legacy",
+    label: "\u672A\u6807\u6CE8",
+    group: "legacy",
+    inRegularMap: true,
+    inWarningPool: false,
+    weightMultiplier: 0.6,
+    hint: "\u5C1A\u672A\u8865\u5145 V5 \u62AC\u5934\u7684\u5B58\u91CF\u65E7\u5361\uFF08\u53D6\u6D88\u7F3A\u503C\u7EA2\u5229\uFF0C\u4E0D\u518D\u538B\u8FC7\u73B0\u884C\u5361\uFF09"
+  };
+}
+function v5NormalizeList(val, maxItems = 16) {
+  if (typeof val === "string" && val.trimStart().startsWith("[")) {
+    try {
+      const parsed = JSON.parse(val);
+      if (Array.isArray(parsed)) val = parsed;
+    } catch {
+      val = (val.slice(val.indexOf("[") + 1).replace(/\]\s*$/, "").match(/"(?:\\.|[^"\\])*"|[^",，、;；|]+/g) ?? []).map((item) => {
+        try {
+          return item.startsWith('"') ? JSON.parse(item) : item;
+        } catch {
+          return item;
+        }
+      });
+    }
+  }
+  const arr = Array.isArray(val) ? val : typeof val === "string" ? val.replace(/^\[/, "").replace(/\]$/, "").split(/[,，、;；|]/) : [];
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const item of arr) {
+    const s = String(item ?? "").trim().replace(/^["'`]+|["'`]+$/g, "").trim();
+    if (s === "" || seen.has(s)) continue;
+    seen.add(s);
+    out.push(s);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+function v5ExtractLineField(headText, patterns) {
+  for (const re of patterns) {
+    const m = headText.match(re);
+    if (m && typeof m[1] === "string" && m[1].trim() !== "") {
+      return m[1].trim();
+    }
+  }
+  return "";
+}
+function parseV5Header(text) {
+  const src = String(text ?? "").replace(/^\uFEFF/, "");
+  const head = src.slice(0, 3200);
+  const fmMatch = head.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  const fmRaw = fmMatch ? fmMatch[1] : "";
+  const afterFm = fmMatch ? head.slice(fmMatch[0].length) : head;
+  const kv = /* @__PURE__ */ Object.create(null);
+  if (fmRaw !== "") {
+    for (const line of fmRaw.split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_-]*)\s*:\s*(.*)$/);
+      if (!m) continue;
+      const k = m[1].trim();
+      if (k === "dsh-fp-front" || k === "ledger-fp-front") continue;
+      kv[k] = m[2].trim().replace(/^["']|["']$/g, "");
+    }
+  }
+  const v5MetaLine = v5ExtractLineField(afterFm, [/^>\s*\*\*V5抬头\*\*\s*[:：]\s*(.+)$/m]);
+  const v5ScopeLine = v5ExtractLineField(afterFm, [/^>\s*\*\*范围与触发\*\*\s*[:：]\s*(.+)$/m]);
+  const v5RelLine = v5ExtractLineField(afterFm, [/^>\s*\*\*替代关系\*\*\s*[:：]\s*(.+)$/m]);
+  const extractInlineField = (line, keyName) => {
+    if (!line) return "";
+    const m = line.match(new RegExp("`" + keyName + ":\\s*([^`]+)`"));
+    return m ? m[1].trim() : "";
+  };
+  kv.status = extractInlineField(v5MetaLine, "status") || kv.status;
+  for (const [line, keys] of [
+    [v5MetaLine, ["confidence", "created", "updated"]],
+    [v5ScopeLine, ["scope", "triggers", "files"]],
+    [v5RelLine, ["supersedes", "replaced_by"]]
+  ]) {
+    for (const key of keys) kv[key] = extractInlineField(line, key) || kv[key];
+  }
+  if (!kv.customLabel) {
+    const clm = v5MetaLine.match(/`status:\s*custom`（([^）]+)）/);
+    if (clm) kv.customLabel = clm[1].trim();
+    else kv.customLabel = extractInlineField(v5MetaLine, "customLabel");
+  }
+  const parsedStatus = v5NormalizeStatus(kv.status);
+  const isV5 = parsedStatus !== void 0;
+  const status = parsedStatus ?? "legacy";
+  const customLabel = kv.customLabel || kv.custom_label || "";
+  const confidence = V5_CONFIDENCE_LIST.includes(kv.confidence) ? kv.confidence : isV5 ? "verified" : "unverified";
+  const created = kv.created || v5ExtractLineField(afterFm, [/^-\s*(?:日期|时间)\s*[:：]\s*(.+)$/m]);
+  const updated = kv.updated || created;
+  const scope = v5NormalizeList(
+    kv.scope || [v5ExtractLineField(afterFm, [/^-\s*适用范围\s*[:：]\s*(.+)$/m])],
+    12
+  );
+  const triggers = v5NormalizeList(kv.triggers, 16);
+  const files = v5NormalizeList(
+    kv.files || v5ExtractLineField(afterFm, [/^-\s*(?:相关文件|关联锚点|出处)\s*[:：]\s*(.+)$/m]),
+    12
+  );
+  const supersedes = v5NormalizeList(kv.supersedes, 8);
+  const replacedBy = (kv.replaced_by || kv.replacedBy || "").trim();
+  const summary = v5ExtractLineField(afterFm, [
+    /^>\s*\*\*结论与边界\*\*\s*[:：]\s*(.+)$/m,
+    /^-\s*正解\s*[:：]\s*(.+)$/m,
+    /^-\s*标题\s*[:：]\s*(.+)$/m
+  ]) || "";
+  const progress = v5ExtractLineField(afterFm, [/^>\s*\*\*进度与去向\*\*\s*[:：]\s*(.+)$/m]);
+  const rationale = v5ExtractLineField(afterFm, [
+    /^>\s*\*\*为何如此[^*]*\*\*\s*[:：]\s*(.+)$/m,
+    /^-\s*根因\s*[:：]\s*(.+)$/m
+  ]) || "";
+  const headingLine = afterFm.split(/\r?\n/).map((l) => l.trim()).find((l) => /^#{1,3}\s+/.test(l));
+  const title = kv.title || (headingLine ? headingLine.replace(/^#+\s*/, "").replace(/\s*<!--\s*(?:dsh-id|ledger-id):[^>]*-->\s*$/, "").trim() : "");
+  return {
+    isV5,
+    legacy: !isV5,
+    status,
+    statusLabel: status === "custom" && customLabel ? `\u81EA\u5B9A\u4E49:${customLabel}` : v5StatusSpecOf(status).label,
+    customLabel,
+    confidence,
+    title,
+    created,
+    updated,
+    scope,
+    triggers,
+    files,
+    supersedes,
+    replacedBy,
+    summary,
+    progress,
+    rationale
+  };
+}
+function renderV5MicroCapsule(refLabel, header, opts = {}) {
+  const h = header ?? {};
+  const spec = v5StatusSpecOf(h.status);
+  const tag = h.status === "failed" || h.status === "rejected" ? `\u26A0\uFE0F${spec.label}` : h.status === "unverified" ? `\u26A0\uFE0F${spec.label}` : h.statusLabel || spec.label;
+  const main = (h.summary || h.title || "\uFF08\u65E0\u6458\u8981\uFF09").replace(/\s+/g, " ").trim();
+  const extra = (h.rationale || h.progress || "").replace(/\s+/g, " ").trim();
+  const maxMain = opts.maxLen ?? 72;
+  let body = main;
+  if (extra !== "" && body.length < maxMain - 14 && !body.includes(extra.slice(0, 10))) {
+    body = `${body}\uFF5C${extra}`;
+  }
+  if (body.length > maxMain) body = `${body.slice(0, maxMain - 1)}\u2026`;
+  const why = opts.why ? `\uFF08\u547D\u4E2D\uFF1A${opts.why}\uFF09` : "";
+  return `- **[${refLabel} \xB7 ${tag}]** ${body}${why}`;
+}
+function v5SafeKey(key) {
+  return typeof key === "string" && /^[A-Za-z0-9._-]+$/.test(key) && !/^(?:INDEX|README|SECURITY|\.)$|^\.\.|\.md$/i.test(key);
+}
+function v5SafeDir(memBase, dirRel) {
+  if (typeof dirRel !== "string" || path10.isAbsolute(dirRel) || /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(dirRel)) return false;
+  const dir = path10.resolve(memBase, dirRel);
+  if (dir === path10.resolve(memBase) || !isUnderReal2(memBase, dir).ok) return false;
+  try {
+    for (let p = dir; p !== path10.resolve(memBase); p = path10.dirname(p)) {
+      if (p === path10.dirname(p) || !fs8.lstatSync(p).isDirectory()) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+function v5RegularFile(memBase, file) {
+  try {
+    return fs8.lstatSync(file).isFile() && isUnderReal2(memBase, file).ok;
+  } catch {
+    return false;
+  }
+}
+function scanV5LegacyBacklog(memBase, info, errors = []) {
+  const items = [];
+  const specs = [
+    { kind: "decisions", dirRel: info?.decisionsDir },
+    { kind: "lessons", dirRel: info?.lessonsDir },
+    { kind: "goals", dirRel: info?.goalsDir }
+  ];
+  const dirs = /* @__PURE__ */ new Set();
+  for (const s of specs) {
+    if (typeof s.dirRel !== "string" || s.dirRel === "") continue;
+    const dirAbs = path10.resolve(memBase, s.dirRel);
+    const id = process.platform === "win32" ? dirAbs.toLowerCase() : dirAbs;
+    if (!v5SafeDir(memBase, s.dirRel) || dirs.has(id)) {
+      errors.push(`\u5361\u7247\u76EE\u5F55\u7F3A\u5931\u3001\u91CD\u590D\u6216\u4E0D\u5B89\u5168\uFF1A${s.dirRel}`);
+      continue;
+    }
+    dirs.add(id);
+    let names = [];
+    try {
+      names = fs8.readdirSync(dirAbs).filter((f) => f.endsWith(".md") && v5SafeKey(f.slice(0, -3))).sort();
+    } catch (err) {
+      errors.push(`\u626B\u63CF ${s.dirRel} \u5931\u8D25\uFF1A${err}`);
+      continue;
+    }
+    for (const fileName of names) {
+      const abs = path10.join(dirAbs, fileName);
+      const text = v5RegularFile(memBase, abs) ? readTextSafe2(abs) : void 0;
+      if (text === void 0) {
+        errors.push(`\u5361\u7247\u4E0D\u53EF\u8BFB\u6216\u4E0D\u5B89\u5168\uFF1A${s.dirRel}/${fileName}`);
+        continue;
+      }
+      const hdr = parseV5Header(text);
+      if (hdr.isV5) continue;
+      items.push({
+        kind: s.kind,
+        dirRel: s.dirRel,
+        key: fileName.replace(/\.md$/i, ""),
+        relPath: toGitRel(memBase, abs),
+        title: hdr.title || fileName.replace(/\.md$/i, "")
+      });
+    }
+  }
+  return items;
+}
+
+// packages/core/src/cards.js
+var REPEATED_FIELDS = /* @__PURE__ */ new Set(["\u76F8\u5173\u6587\u4EF6", "\u5173\u952E\u7ED3\u679C", "\u6559\u8BAD"]);
+function parseMarkdownSections(text) {
+  const src = String(text ?? "");
+  const lines = [...src.matchAll(/[^\n]*(?:\n|$)/g)].filter((m) => m[0] !== "");
+  const heads = [];
+  let fence = null;
+  for (const m of lines) {
+    const line = m[0].replace(/\r?\n$/, "");
+    const f = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (f) {
+      if (!fence) fence = { char: f[1][0], length: f[1].length };
+      else if (f[1][0] === fence.char && f[1].length >= fence.length && f[2].trim() === "") fence = null;
+      continue;
+    }
+    const h = /^(#{1,6})\s+(.+)$/.exec(line);
+    if (!fence && h) {
+      heads.push({ start: m.index, level: h[1].length, title: h[2].trim(), line });
+    }
+  }
+  return heads.map((h, i) => {
+    const nextSameOrHigher = heads.slice(i + 1).find((n) => n.level <= h.level);
+    const end = nextSameOrHigher ? nextSameOrHigher.start : src.length;
+    return {
+      ...h,
+      key: `section:${i + 1}`,
+      end,
+      text: src.slice(h.start, end)
+    };
+  });
+}
+function getCardDir(projectRoot, manifest, kind) {
+  const paths = resolveProjectPaths(projectRoot, manifest);
+  if (kind === "decisions") return paths.decisionsDir || path11.join(paths.memoryRoot, "decisions");
+  if (kind === "goals") return paths.goalsDir || path11.join(paths.memoryRoot, "goals");
+  if (kind === "lessons") return paths.lessonsDir || path11.join(paths.memoryRoot, "lessons");
+  throw new Error(`\u4E0D\u652F\u6301\u7684\u5361\u7247\u7C7B\u578B: ${kind}`);
+}
+function splitCardHeader(clean) {
+  const front = clean.match(/^---\n[\s\S]*?\n---(?:\n|$)/)?.[0] || "";
+  const text = clean.slice(front.length).trimStart();
+  const heading = text.match(/^#{1,3}[ \t]+[^\n]*(?:\n|$)/)?.[0] || "";
+  const tail = text.slice(heading.length);
+  const callout = tail.match(/^(?:[ \t]*\n)*(?=>[ \t]*\*\*V5抬头\*\*)(?:>[ \t]*\*\*(?:V5抬头|范围与触发|替代关系|结论与边界|进度与去向|为何如此[^*\n]*)\*\*[ \t]*[:：][^\n]*(?:\n|$))+(?:[ \t]*---[ \t]*(?:\n|$))?/)?.[0] || "";
+  return { front, heading, callout, rest: tail.slice(callout.length) };
+}
+function parseCardContent(rawText, fallbackKey = "") {
+  const clean = stripFingerprints(rawText || "").trim();
+  const v5 = parseV5Header(rawText);
+  const { heading, rest } = splitCardHeader(clean);
+  const lines = (heading + rest).split("\n");
+  let title = fallbackKey;
+  let startIdx = 0;
+  const fields = {};
+  let matchedHeading = false;
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    const gm = ln.match(/^##\s*目标\s+([A-Za-z0-9._-]+)\s*(?:[·|]\s*(.*))?$/);
+    if (gm) {
+      title = gm[1];
+      if (gm[2] && gm[2].trim()) fields["\u72B6\u6001"] = gm[2].trim();
+      startIdx = i + 1;
+      matchedHeading = true;
+      break;
+    }
+    const lm = ln.match(/^##\s*(经验|教训)\s+(\S+)\s*(?:[·|]\s*(.*))?$/);
+    if (lm) {
+      fields["\u7C7B\u578B"] = lm[1];
+      if (lm[3] && lm[3].trim()) fields["\u5206\u7C7B"] = lm[3].trim();
+      title = lm[3]?.trim() || lm[2];
+      startIdx = i + 1;
+      matchedHeading = true;
+      break;
+    }
+    if (fallbackKey && new RegExp(`^##\\s+${fallbackKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![0-9A-Za-z])`).test(ln)) {
+      title = ln.replace(/^##\s+/, "").trim();
+      startIdx = i + 1;
+      matchedHeading = true;
+      break;
+    }
+  }
+  if (!matchedHeading) {
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(/^#{1,2}\s+(.+)$/);
+      if (m) {
+        title = m[1].trim();
+        startIdx = i + 1;
+        break;
+      }
+    }
+  }
+  let bodyStart = startIdx;
+  for (let i = startIdx; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (line === "") {
+      bodyStart = i + 1;
+      continue;
+    }
+    const fmBold = line.match(/^-\s*\*\*([^*]+)\*\*[：:]\s*(.*)$/);
+    const fmPlain = !fmBold ? line.match(/^-\s*([^:：\n]{1,24})\s*[:：]\s*(.*)$/) : null;
+    const fm = fmBold || fmPlain;
+    if (fm) {
+      const k = fm[1].trim();
+      const v = fm[2].trim();
+      fields[k] = REPEATED_FIELDS.has(k) && fields[k] ? `${fields[k]}
+${v}` : v;
+      if (k === "title" && v) title = v;
+      if (k === "\u6807\u9898" && v) title = v;
+      if (k === "parent") fields["\u7236\u76EE\u6807"] = v === "-" || v === "\u65E0" ? "" : v;
+      bodyStart = i + 1;
+    } else {
+      break;
+    }
+  }
+  const body = lines.slice(bodyStart).join("\n").trim();
+  const statusText = `${title} ${fields["\u72B6\u6001"] || ""} ${fields["status"] || ""}`;
+  const isRetired = v5.status === "superseded" || v5.status === "deprecated";
+  const isDeprecated = v5.isV5 ? isRetired : /作废|deprecated|已废弃|已放弃|已取消/i.test(statusText);
+  const starFromField = typeof fields["\u661F\u7EA7"] === "string" ? (fields["\u661F\u7EA7"].match(/★/g) || []).length || Number(fields["\u661F\u7EA7"]) || 0 : Number(fields["\u661F\u7EA7"] || fields["stars"] || 0);
+  const starCount = (title.match(/★/g) || []).length || starFromField;
+  return {
+    key: fallbackKey,
+    title,
+    fields,
+    body,
+    v5,
+    v5Status: v5.status,
+    replacedBy: v5.replacedBy,
+    isRetired,
+    isDeprecated,
+    stars: Math.min(5, Math.max(0, starCount)),
+    rawClean: clean
+  };
+}
+function listCards(projectRoot, kind, { includeRetired = false } = {}) {
+  const manifest = readManifest(projectRoot);
+  if (!manifest) return [];
+  const dir = getCardDir(projectRoot, manifest, kind);
+  if (!fs9.existsSync(dir)) return [];
+  const entries = fs9.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith(".md") && !e.name.startsWith("_") && e.name.toUpperCase() !== "INDEX.MD").sort((a, b) => a.name.localeCompare(b.name, "zh-CN", { numeric: true }));
+  const cards = [];
+  for (const ent of entries) {
+    const key = ent.name.replace(/\.md$/i, "");
+    const absPath = path11.join(dir, ent.name);
+    const raw = readLocalCard(absPath, { manifest }, kind);
+    if (raw === void 0) continue;
+    const stat = fs9.statSync(absPath);
+    const parsed = parseCardContent(raw, key);
+    if (!includeRetired && parsed.isRetired) continue;
+    cards.push({
+      kind,
+      key,
+      fileName: ent.name,
+      absPath,
+      etag: computeEtag(raw),
+      mtimeMs: stat.mtimeMs,
+      updatedAt: formatLocalTime(stat.mtimeMs, true),
+      ...parsed
+    });
+  }
+  return cards;
+}
+function renderGoalTree(projectRoot, { includeRetired = false } = {}) {
+  const goals = listCards(projectRoot, "goals", { includeRetired }).filter((g) => includeRetired || v5StatusSpecOf(g.v5.status).inRegularMap);
+  if (goals.length === 0) return { goals: [], markdown: "\uFF08\u5F53\u524D\u65E0\u76EE\u6807\u6811\u5361\u7247\uFF09" };
+  const byKey = new Map(goals.map((g) => [g.key, { ...g, children: [] }]));
+  const roots = [];
+  for (const node of byKey.values()) {
+    const parentKey = node.fields["\u7236\u76EE\u6807"] || node.fields["parent"] || "";
+    if (parentKey && byKey.has(parentKey)) {
+      byKey.get(parentKey).children.push(node);
+    } else {
+      roots.push(node);
+    }
+  }
+  const lines = [];
+  function walk(node, depth) {
+    const indent = "  ".repeat(depth);
+    const status = node.v5.isV5 && node.v5.status !== "active" ? node.v5.statusLabel : node.fields["\u72B6\u6001"] || node.fields["status"] || "\u8FDB\u884C\u4E2D";
+    const icon = /完成|done/i.test(status) ? "\u2705" : /作废|取消/i.test(status) ? "\u{1F6AB}" : /阻塞|blocked/i.test(status) ? "\u26D4" : "\u{1F3AF}";
+    lines.push(`${indent}- ${icon} **${node.key}** \xB7 ${node.title.replace(new RegExp(`^${node.key}\\s*[\xB7\\-:]\\s*`), "")}\uFF08${status}\uFF09`);
+    for (const child of node.children) walk(child, depth + 1);
+  }
+  for (const r of roots) walk(r, 0);
+  return { goals, markdown: lines.join("\n") };
+}
+
+// packages/core/src/ledger.js
+import fs11 from "node:fs";
+import path13 from "node:path";
+
+// packages/core/src/v5-cooling.js
+import fs10 from "node:fs";
+import path12 from "node:path";
+var V5_WORK_METER_REL = "_v5-work-meter.json";
+var V5_POINTER_SECTION_HEADING = "## \u5DF2\u4E0B\u6C89\u6781\u7B80\u6307\u9488\uFF08\u53EF\u968F\u65F6\u6309\u6307\u7EB9/\u68C0\u7D22\u627E\u56DE\uFF09";
+var V5_COOLING_TIERS = Object.freeze({
+  0: { tier: 0, code: "L0", label: "\u6D3B\u8DC3\u5168\u6587" },
+  1: { tier: 1, code: "L1", label: "\u6298\u53E0\u7CBE\u7B80\u6458\u8981" },
+  2: { tier: 2, code: "L2", label: "\u5E95\u90E8\u6781\u7B80\u5355\u884C\u6307\u9488" },
+  3: { tier: 3, code: "L3", label: "\u7EAF\u5F52\u6863/\u5361\u7247\u6C60" }
+});
+var V5_DEFAULT_DONE_COOL_OUTPUT_TOKENS = 5e4;
+var V5_DEFAULT_IDLE_COOL_OUTPUT_TOKENS = 2e5;
+function v5CoolingTokensOf(text) {
+  const out = /* @__PURE__ */ new Set();
+  const s = String(text ?? "").toLowerCase();
+  for (const m of s.matchAll(/[a-z0-9_][a-z0-9_.$-]{1,}/g)) {
+    if (m[0].length >= 2) out.add(m[0]);
+  }
+  for (const seg of s.matchAll(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+/g)) {
+    const cs = [...seg[0]];
+    if (cs.length === 1) out.add(cs[0]);
+    for (let i = 0; i + 1 < cs.length; i++) out.add(cs[i] + cs[i + 1]);
+  }
+  return out;
+}
+function v5TaskRelevanceOf(blockText, taskContextText) {
+  const taskToks = v5CoolingTokensOf(taskContextText);
+  if (taskToks.size === 0) return 0;
+  const blkToks = v5CoolingTokensOf(blockText);
+  if (blkToks.size === 0) return 0;
+  let overlap = 0;
+  for (const t of taskToks) {
+    if (blkToks.has(t)) overlap++;
+  }
+  const denom = Math.min(taskToks.size, Math.max(6, blkToks.size));
+  return Math.min(1, overlap / Math.max(1, denom));
+}
+function readV5WorkMeter(memBase) {
+  const fallback = {
+    version: 5,
+    cumOutputTokens: 0,
+    updatedAt: formatLocalTime(/* @__PURE__ */ new Date()),
+    blocks: {}
+  };
+  if (typeof memBase !== "string" || memBase === "") return fallback;
+  const abs = path12.join(memBase, V5_WORK_METER_REL);
+  const failed = { ...fallback, ok: false, reason: "\u5DE5\u4F5C\u91CF\u8868\u65E0\u6CD5\u5B89\u5168\u8BFB\u53D6\uFF0C\u5DF2\u4FDD\u7559\u539F\u6587\u4EF6" };
+  if (!isUnderReal2(memBase, abs).ok) return failed;
+  try {
+    const j = JSON.parse(fs10.readFileSync(abs, "utf8"));
+    if (!Number.isSafeInteger(j?.cumOutputTokens) || j.cumOutputTokens < 0 || !j.blocks || typeof j.blocks !== "object" || Array.isArray(j.blocks) || Object.values(j.blocks).some((b) => !b || typeof b !== "object" || Array.isArray(b))) return failed;
+    return {
+      version: 5,
+      cumOutputTokens: Number.isFinite(j.cumOutputTokens) && j.cumOutputTokens >= 0 ? Math.floor(j.cumOutputTokens) : 0,
+      updatedAt: typeof j.updatedAt === "string" ? j.updatedAt : fallback.updatedAt,
+      blocks: j.blocks && typeof j.blocks === "object" ? j.blocks : {}
+    };
+  } catch (err) {
+    return err.code === "ENOENT" ? fallback : failed;
+  }
+}
+function writeV5WorkMeter(memBase, meter) {
+  if (typeof memBase !== "string" || memBase === "") return { ok: false };
+  try {
+    ensureDir(memBase);
+    const abs = path12.join(memBase, V5_WORK_METER_REL);
+    const next = {
+      version: 5,
+      cumOutputTokens: Math.max(0, Math.floor(Number(meter?.cumOutputTokens ?? 0))),
+      updatedAt: formatLocalTime(/* @__PURE__ */ new Date()),
+      blocks: meter?.blocks && typeof meter.blocks === "object" ? meter.blocks : {}
+    };
+    return writeFileAtomic2(abs, `${JSON.stringify(next, null, 2)}
+`);
+  } catch (e) {
+    return { ok: false, reason: String(e?.message ?? e) };
+  }
+}
+function recordV5WorkOutput(memBase, deltaOutputTokens, opts = {}) {
+  let delta = Number.isFinite(deltaOutputTokens) && deltaOutputTokens > 0 ? Math.floor(deltaOutputTokens) : 0;
+  if (!Number.isFinite(deltaOutputTokens) && Number.isFinite(opts.fallbackChars) && opts.fallbackChars > 0) {
+    delta = Math.ceil(opts.fallbackChars / 2);
+  }
+  if (delta <= 0) return readV5WorkMeter(memBase);
+  const meter = readV5WorkMeter(memBase);
+  if (meter.ok === false) return meter;
+  meter.cumOutputTokens += delta;
+  const saved = writeV5WorkMeter(memBase, meter);
+  return saved.ok ? meter : { ...readV5WorkMeter(memBase), ...saved };
+}
+function touchV5BlockUsage(memBase, blockTitles, reason = "hit") {
+  if (!Array.isArray(blockTitles) || blockTitles.length === 0) return void 0;
+  const meter = readV5WorkMeter(memBase);
+  if (meter.ok === false) return meter;
+  const now = formatLocalTime(/* @__PURE__ */ new Date());
+  for (const rawTitle of blockTitles) {
+    const key = v5NormalizeBlockKey(rawTitle);
+    if (key === "") continue;
+    const prev = Object.hasOwn(meter.blocks, key) ? meter.blocks[key] : {
+      firstSeenAt: now,
+      lastTouchOutputTokens: meter.cumOutputTokens,
+      readHits: 0,
+      refHits: 0,
+      editHits: 0,
+      tier: 0
+    };
+    prev.lastTouchOutputTokens = meter.cumOutputTokens;
+    prev.lastTouchedAt = now;
+    if (reason === "edit") prev.editHits = (prev.editHits ?? 0) + 1;
+    else if (reason === "ref") prev.refHits = (prev.refHits ?? 0) + 1;
+    else prev.readHits = (prev.readHits ?? 0) + 1;
+    Object.defineProperty(meter.blocks, key, { value: prev, enumerable: true, configurable: true, writable: true });
+  }
+  const saved = writeV5WorkMeter(memBase, meter);
+  return saved.ok ? meter : { ...readV5WorkMeter(memBase), ...saved };
+}
+function v5NormalizeBlockKey(heading) {
+  return String(heading ?? "").replace(/^#+\s*/, "").replace(/[★☆⚠️⛔✅⬜🔴]/gu, "").replace(/\s+/g, " ").trim().slice(0, 80);
+}
+function extractV5ActiveBlocks(activeText) {
+  const lines = String(activeText ?? "").split(/\r?\n/);
+  const blocks = [];
+  let fence = null;
+  let current = null;
+  let seq = 0;
+  const flush = (endIdx) => {
+    if (!current) return;
+    const sliceLines = lines.slice(current.startIdx, endIdx);
+    const text = sliceLines.join("\n").replace(/\n+$/, "");
+    const heading = current.heading;
+    const key = v5NormalizeBlockKey(heading);
+    const isChangeRegister = /^##\s+变更登记（插件自动维护）/.test(heading);
+    const isPointerSection = heading.replace(/^##\s+/, "## ") === V5_POINTER_SECTION_HEADING;
+    const isPinned = /<!--\s*v5:pinned\s*-->/i.test(text) || /总纲|硬规矩|红线|根本原则|发布前\*\*必做\*\*/.test(heading);
+    const isDone = /<!--\s*v5:done\s*-->/i.test(text) || /(?:已完成|已交付|已归档|已作废|\[done\])/i.test(heading);
+    const isFoldedSummary = /<!--\s*v5:tier=1\s*-->/.test(text);
+    blocks.push({
+      id: `B${++seq}`,
+      heading,
+      key,
+      startIdx: current.startIdx,
+      endIdx,
+      lines: sliceLines.length,
+      text,
+      isChangeRegister,
+      isPointerSection,
+      isPinned,
+      isDone,
+      isFoldedSummary
+    });
+    current = null;
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (fence) {
+      if (fence.test(l)) fence = null;
+      continue;
+    }
+    const open = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(l);
+    if (open && !(open[1][0] === "`" && open[2].includes("`"))) {
+      fence = new RegExp(`^ {0,3}${open[1][0]}{${open[1].length},}\\s*$`);
+      continue;
+    }
+    if (/^ {0,3}##\s+/.test(l)) {
+      flush(i);
+      current = { startIdx: i, heading: l.trim() };
+    }
+  }
+  flush(lines.length);
+  return blocks;
+}
+function evaluateV5CoolingCandidates(activeText, meter, opts = {}) {
+  const blocks = extractV5ActiveBlocks(activeText);
+  const doneThreshold = Number.isFinite(opts.doneThreshold) && opts.doneThreshold > 0 ? opts.doneThreshold : V5_DEFAULT_DONE_COOL_OUTPUT_TOKENS;
+  const idleThreshold = Number.isFinite(opts.idleThreshold) && opts.idleThreshold > 0 ? opts.idleThreshold : V5_DEFAULT_IDLE_COOL_OUTPUT_TOKENS;
+  const taskContext = typeof opts.taskContext === "string" ? opts.taskContext : "";
+  const cum = Math.max(0, Number(meter?.cumOutputTokens ?? 0));
+  const candidates = [];
+  const protectedBlocks = [];
+  for (const b of blocks) {
+    if (b.isChangeRegister || b.isPointerSection) continue;
+    if (b.isPinned) {
+      protectedBlocks.push({ id: b.id, key: b.key, reason: "pinned \u94C1\u5F8B\u6C38\u4E0D\u4E0B\u6C89" });
+      continue;
+    }
+    const rec = meter?.blocks?.[b.key];
+    const lastTouch = Number.isFinite(rec?.lastTouchOutputTokens) ? rec.lastTouchOutputTokens : 0;
+    const idleDelta = Math.max(0, cum - lastTouch);
+    const relevance = v5TaskRelevanceOf(b.text, taskContext);
+    const currentTier = b.isFoldedSummary ? 1 : Number.isFinite(rec?.tier) ? rec.tier : 0;
+    if (relevance >= 0.25) {
+      protectedBlocks.push({
+        id: b.id,
+        key: b.key,
+        relevance: Number(relevance.toFixed(2)),
+        reason: "\u4E0E\u5F53\u524D\u4EFB\u52A1\u9AD8\u76F8\u5173\uFF08\u9632\u8BEF\u6C89\u4FDD\u62A4\uFF09",
+        suggestPromote: currentTier > 0
+      });
+      continue;
+    }
+    const usageBonus = Math.min(2.5, 1 + ((rec?.readHits ?? 0) + (rec?.refHits ?? 0)) * 0.25);
+    const relBonus = 1 + relevance * 2;
+    const effDoneThreshold = Math.round(doneThreshold * usageBonus * relBonus);
+    const effIdleThreshold = Math.round(idleThreshold * usageBonus * relBonus);
+    if (b.isDone && idleDelta >= effDoneThreshold) {
+      const nextTier = currentTier === 0 ? 2 : Math.min(3, currentTier + 1);
+      candidates.push({
+        id: b.id,
+        heading: b.heading,
+        key: b.key,
+        lines: b.lines,
+        currentTier,
+        suggestedTier: nextTier,
+        suggestedLabel: V5_COOLING_TIERS[nextTier].label,
+        idleOutputTokens: idleDelta,
+        relevance: Number(relevance.toFixed(2)),
+        reason: `\u5DF2\u6807\u5B8C\u6210\u4E14\u7D2F\u8BA1\u63A8\u8FDB ${idleDelta} \u51C0\u4EA7\u51FA token \u672A\u518D\u89E6\u53CA`
+      });
+    } else if (!b.isDone && idleDelta >= effIdleThreshold) {
+      const nextTier = Math.min(2, currentTier + 1);
+      candidates.push({
+        id: b.id,
+        heading: b.heading,
+        key: b.key,
+        lines: b.lines,
+        currentTier,
+        suggestedTier: nextTier,
+        suggestedLabel: V5_COOLING_TIERS[nextTier].label,
+        idleOutputTokens: idleDelta,
+        relevance: Number(relevance.toFixed(2)),
+        reason: `\u8FDE\u7EED\u63A8\u8FDB ${idleDelta} \u51C0\u4EA7\u51FA token \u672A\u88AB\u5F15\u7528/\u9605\u8BFB\u4E14\u4E0E\u5F53\u524D\u4EFB\u52A1\u4F4E\u76F8\u5173\uFF08\u5EFA\u8BAE\u5148\u6E10\u8FDB\u964D\u7EA7\u81F3 ${V5_COOLING_TIERS[nextTier].code}\uFF09`
+      });
+    }
+  }
+  return {
+    cumOutputTokens: cum,
+    totalBlocks: blocks.filter((b) => !b.isChangeRegister && !b.isPointerSection).length,
+    candidates,
+    protectedBlocks
+  };
+}
+
+// packages/core/src/ledger.js
+function principleStatePath() {
+  return path13.join(getPluginDataDir(), "principles-auth.json");
+}
+function triageStatePath() {
+  return path13.join(getPluginDataDir(), "triage-state.json");
+}
+function assertRoleSafe(memoryRoot, manifest, role, absPath, { writing = false } = {}) {
+  const check2 = refuseMemoryRoleCollision(memoryRoot, manifest, role, absPath, { writing });
+  if (!check2.ok) {
+    throw new Error(check2.reason || `\u89D2\u8272\u9632\u6DF7\u7528\u62D2\u7EDD: ${role}`);
+  }
+}
+function readCoreDocument(projectRoot, target = "active") {
+  const manifest = readManifest(projectRoot);
+  if (!manifest) throw new Error("\u9879\u76EE\u5C1A\u672A\u521D\u59CB\u5316\u53F0\u8D26\u3002");
+  const paths = resolveProjectPaths(projectRoot, manifest);
+  let filePath;
+  let canonicalKind;
+  let canonicalKey;
+  if (target === "active" || target === "ledger") {
+    filePath = paths.activePath;
+    canonicalKind = "active";
+    canonicalKey = "LEDGER.md";
+  } else if (target === "journal") {
+    filePath = paths.journalPath;
+    canonicalKind = "journal";
+    canonicalKey = "JOURNAL.md";
+  } else if (target === "principles") {
+    filePath = paths.principlesPath;
+    canonicalKind = "principles";
+    canonicalKey = "PRINCIPLES.md";
+  } else {
+    throw new Error(`\u4E0D\u652F\u6301\u7684\u8BFB\u53D6\u76EE\u6807: ${target}`);
+  }
+  let relocated = false;
+  let actualRelPath = null;
+  let warning = null;
+  if (!fs11.existsSync(filePath)) {
+    const hit = locateRelocatedMemoryFile(paths.memoryRoot, manifest.projectId, canonicalKind, canonicalKey);
+    if (hit) {
+      filePath = hit.absPath;
+      relocated = true;
+      actualRelPath = hit.relPath;
+      warning = hit.warning;
+    }
+  }
+  assertRoleSafe(paths.memoryRoot, manifest, canonicalKind, filePath, { writing: false });
+  const raw = readTextSafe(filePath) || "";
+  const clean = stripFingerprints(raw);
+  return {
+    target,
+    absPath: filePath,
+    revision: manifest.revision || 1,
+    etag: computeEtag(raw),
+    lines: countLines(clean),
+    content: clean,
+    raw,
+    relocated,
+    actualRelPath,
+    warning,
+    sections: parseMarkdownSections(clean)
+  };
+}
+function getLatestHandoff(projectRoot) {
+  const manifest = readManifest(projectRoot);
+  if (!manifest) return null;
+  const paths = resolveProjectPaths(projectRoot, manifest);
+  if (!fs11.existsSync(paths.handoffDir)) return null;
+  const files = fs11.readdirSync(paths.handoffDir).filter((f) => f.endsWith(".md")).sort().reverse();
+  if (files.length === 0) return null;
+  const fileName = files[0];
+  const absPath = path13.join(paths.handoffDir, fileName);
+  return {
+    fileName,
+    relPath: path13.relative(projectRoot, absPath).replace(/\\/g, "/"),
+    absPath,
+    preview: stripFingerprints(readTextSafe(absPath) || "").slice(0, 400)
+  };
+}
+var LONG_KEEP_RE = /^\[(?:长期|约束|底线|铁律|长期约束|长期底线|invariant|long)\]/i;
+var SHORT_KEEP_MAX_CYCLES = 2;
+var SHORT_KEEP_MAX_AGE_MS = 6 * 3600 * 1e3;
+function normalizeKeepEntry(raw, { defaultTier = "short", nowMs = Date.now(), cycleBorn = 0 } = {}) {
+  if (typeof raw === "string") {
+    const text = raw.trim();
+    if (!text) return null;
+    const detectedTier = LONG_KEEP_RE.test(text) ? "long" : defaultTier;
+    return {
+      text,
+      tier: detectedTier,
+      createdAt: nowMs,
+      lastRefreshedAt: nowMs,
+      cycleBorn,
+      status: "active"
+    };
+  }
+  if (raw && typeof raw === "object" && String(raw.text || "").trim()) {
+    const text = String(raw.text).trim();
+    const tier = raw.tier === "long" || LONG_KEEP_RE.test(text) ? "long" : "short";
+    return {
+      text,
+      tier,
+      createdAt: Number(raw.createdAt) || nowMs,
+      lastRefreshedAt: Number(raw.lastRefreshedAt) || Number(raw.createdAt) || nowMs,
+      cycleBorn: Number.isFinite(Number(raw.cycleBorn)) ? Number(raw.cycleBorn) : cycleBorn,
+      status: raw.status === "done" ? "done" : "active"
+    };
+  }
+  return null;
+}
+function archiveRemovedKeepsToStash(projectRoot, manifest, paths, settings, conversationId, removedItems, reasonLabel) {
+  if (!projectRoot || !manifest || !Array.isArray(removedItems) || removedItems.length === 0) {
+    return null;
+  }
+  try {
+    const subdir = getArchiveSubdir(/* @__PURE__ */ new Date(), manifest.archiveWeekMode || "month");
+    const targetDir = path13.join(paths.stashDir, subdir);
+    ensureDir(targetDir);
+    const now = formatLocalTime(/* @__PURE__ */ new Date(), true);
+    const fileName = `${now.slice(0, 10)}-expired-keep-stash.md`;
+    const filePath = path13.join(targetDir, fileName);
+    const prev = stripFingerprints(readTextSafe(filePath) || `# \u9000\u573A/\u8870\u51CF\u5206\u6D41\u7559\u5B58\uFF08\u53EF\u968F\u65F6\u6062\u590D\uFF09
+`).trimEnd();
+    const block = [
+      "",
+      `## \u6279\u6B21 ${now}\uFF08${reasonLabel} \xB7 \u4F1A\u8BDD ${String(conversationId).slice(0, 8)}\uFF09`,
+      ...removedItems.map(
+        (it) => `- [${it.tier === "long" ? "\u957F\u671F" : "\u77ED\u671F"}] ${it.text}\uFF08\u521B\u5EFA\uFF1A${formatLocalTime(it.createdAt || Date.now(), true)}\uFF09`
+      ),
+      ""
+    ].join("\n");
+    const nextClean = prev + block;
+    const finalRaw = settings.autoStampFingerprint && manifest.projectId ? stampFingerprint(nextClean, { kind: "stash", project: manifest.projectId, key: `${subdir}/${fileName}`, brand: fingerprintBrandOf(manifest) }) : nextClean;
+    writeFileAtomic(filePath, finalRaw);
+    appendActivityLog(projectRoot, "L0", {
+      conversationId,
+      audit: true,
+      action: "triage_keep_archived",
+      summary: `${reasonLabel}\uFF1A\u5C06 ${removedItems.length} \u6761 keep \u5F52\u6863\u81F3 _stash/${subdir}/${fileName}\uFF08\u53EF\u5B8C\u6574\u6062\u590D\uFF09`
+    });
+    return path13.relative(projectRoot, filePath).replace(/\\/g, "/");
+  } catch {
+    return null;
+  }
+}
+function decayExpiredTriageKeep(projectRoot, conversationId, { currentCycleCount = 0, nowMs = Date.now(), maxCycles = SHORT_KEEP_MAX_CYCLES, maxAgeMs = SHORT_KEEP_MAX_AGE_MS } = {}) {
+  if (!conversationId) return { archivedCount: 0, activeCount: 0 };
+  const state = readJsonSafe(triageStatePath(), {});
+  const sess = state[conversationId];
+  if (!sess || !Array.isArray(sess.keep) || sess.keep.length === 0) {
+    return { archivedCount: 0, activeCount: 0 };
+  }
+  const normalized = sess.keep.map((item) => normalizeKeepEntry(item, { defaultTier: "short", nowMs: Number(sess.lastTriageAt) || nowMs, cycleBorn: 0 })).filter(Boolean);
+  const active = [];
+  const expired = [];
+  for (const item of normalized) {
+    if (item.tier === "long") {
+      active.push(item);
+      continue;
+    }
+    const ageExceeded = nowMs - (item.lastRefreshedAt || item.createdAt || nowMs) > maxAgeMs;
+    const cycleExceeded = currentCycleCount - (item.cycleBorn || 0) >= maxCycles;
+    if (ageExceeded || cycleExceeded) {
+      expired.push(item);
+    } else {
+      active.push(item);
+    }
+  }
+  if (expired.length === 0) {
+    return { archivedCount: 0, activeCount: active.length };
+  }
+  let stashRel = null;
+  if (projectRoot) {
+    const manifest = readManifest(projectRoot);
+    if (manifest) {
+      const paths = resolveProjectPaths(projectRoot, manifest);
+      const settings = resolveEffectiveSettings(manifest);
+      stashRel = archiveRemovedKeepsToStash(
+        projectRoot,
+        manifest,
+        paths,
+        settings,
+        conversationId,
+        expired,
+        `\u5468\u671F\u8870\u51CF\u6DD8\u6C70\uFF08>${maxCycles}\u5468\u671F\u6216>${Math.round(maxAgeMs / 36e5)}h\uFF09`
+      );
+    }
+  }
+  state[conversationId] = {
+    ...sess,
+    keep: active
+  };
+  writeJsonAtomic(triageStatePath(), state);
+  return { archivedCount: expired.length, activeCount: active.length, stashRel };
+}
+function getTriageKeep(conversationId) {
+  if (!conversationId) return [];
+  const state = readJsonSafe(triageStatePath(), {});
+  const arr = state[conversationId]?.keep || [];
+  return arr.map((x) => typeof x === "string" ? x : String(x?.text || "")).filter(Boolean);
+}
+function getTriageKeepDetailed(conversationId, { nowMs = Date.now() } = {}) {
+  if (!conversationId) return { shortItems: [], longItems: [], all: [] };
+  const state = readJsonSafe(triageStatePath(), {});
+  const sess = state[conversationId];
+  const arr = Array.isArray(sess?.keep) ? sess.keep : [];
+  const fallbackTs = Number(sess?.lastTriageAt) || nowMs;
+  const entries = arr.map((x) => normalizeKeepEntry(x, { defaultTier: "short", nowMs: fallbackTs, cycleBorn: 0 })).filter(Boolean).map((e) => ({
+    ...e,
+    time: formatLocalTime(e.lastRefreshedAt || e.createdAt, true),
+    age: formatTimeAgo(e.lastRefreshedAt || e.createdAt, nowMs)
+  }));
+  return {
+    shortItems: entries.filter((e) => e.tier !== "long"),
+    longItems: entries.filter((e) => e.tier === "long"),
+    all: entries
+  };
+}
+function loadPrincipleState() {
+  return readJsonSafe(principleStatePath(), { proposals: [], authWindows: {} });
+}
+function getPrincipleAuthStatus(projectRoot) {
+  const state = loadPrincipleState();
+  const win = state.authWindows[projectRoot];
+  if (!win || win.remainingUses <= 0 || Date.now() > win.expiresAt) {
+    return { active: false };
+  }
+  return {
+    active: true,
+    grantedAt: win.grantedAt,
+    expiresAt: formatLocalTime(win.expiresAt, true),
+    remainingSeconds: Math.max(0, Math.floor((win.expiresAt - Date.now()) / 1e3)),
+    remainingUses: win.remainingUses
+  };
+}
+
+// packages/core/src/extensions.js
+import path14 from "node:path";
+var EXTENSION_MODES = /* @__PURE__ */ new Set([
+  "decisions",
+  "active",
+  "journal",
+  "goals",
+  "lessons",
+  "plain"
+]);
+var CARD_MODES = /* @__PURE__ */ new Set(["decisions", "goals", "lessons"]);
+function registryPath(projectRoot, manifest) {
+  const paths = resolveProjectPaths(projectRoot, manifest);
+  return path14.join(paths.extensionsDir, "registry.json");
+}
+function normalizeExtEntry(raw) {
+  if (!raw || typeof raw !== "object" || !raw.id) return null;
+  const mode = EXTENSION_MODES.has(raw.mode) ? raw.mode : "plain";
+  const inject = Boolean(raw.inject ?? raw.injectSummary ?? false);
+  return {
+    id: String(raw.id),
+    name: String(raw.name || raw.id),
+    description: String(raw.description || ""),
+    mode,
+    inject,
+    injectSummary: inject,
+    // 兼容内部前端读取
+    isCard: CARD_MODES.has(mode),
+    createdAt: String(raw.createdAt || ""),
+    updatedAt: String(raw.updatedAt || "")
+  };
+}
+function readRegistryRaw(regPath) {
+  const raw = readJsonSafe(regPath, null);
+  const arr = Array.isArray(raw?.extensions) ? raw.extensions : Array.isArray(raw?.items) ? raw.items : [];
+  return arr.map(normalizeExtEntry).filter(Boolean);
+}
+function listExtensions(projectRoot) {
+  const manifest = readManifest(projectRoot);
+  if (!manifest) return [];
+  return readRegistryRaw(registryPath(projectRoot, manifest));
+}
+
+// packages/core/src/file-anchor.js
+import fs12 from "node:fs";
+import path15 from "node:path";
+var FILE_ANCHOR_WEIGHTS = {
+  firsthand: 3,
+  recency: 2,
+  cited: 1.5,
+  generation: 2.5,
+  size: 0.5,
+  star: 1
+};
+var SIZE_BUDGET_BYTES = 125 * 1024;
+var MAX_SCAN_FILES = 300;
+var SCAN_BUDGET_BY_AREA = Object.freeze({
+  decisions: 800,
+  lessons: 400,
+  goals: 200,
+  handoff: 100,
+  extensions: 100,
+  archive: 800,
+  stash: 400,
+  docs: 400
+});
+var DEFAULT_AREA_BUDGET = MAX_SCAN_FILES;
+function scanBudgetOfArea(area) {
+  const n = SCAN_BUDGET_BY_AREA[area];
+  return typeof n === "number" && n > 0 ? n : DEFAULT_AREA_BUDGET;
+}
+function evidenceLevelOf(text) {
+  const src = String(text || "");
+  if (/\[(?:本地一手|官方一手|实测一手)\]/.test(src)) return 1;
+  if (/\[(?:二手|转述|待核实|未证实)\]/.test(src)) return 0.2;
+  return null;
+}
+function declaredDateMs(text, fallbackMtimeMs = 0) {
+  const src = String(text || "").slice(0, 4e3);
+  const matches = [...src.matchAll(/\b(20\d{2}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?\b/g)];
+  let best = 0;
+  for (const m of matches) {
+    const iso = m[2] ? `${m[1]}T${m[2].length === 5 ? `${m[2]}:00` : m[2]}` : `${m[1]}T00:00:00`;
+    const ts = Date.parse(iso);
+    if (Number.isFinite(ts) && ts > best) best = ts;
+  }
+  return best > 0 ? best : fallbackMtimeMs || 0;
+}
+function maxDecisionRefOf(text) {
+  const src = String(text || "");
+  let maxD = 0;
+  for (const m of src.matchAll(/(?:^|[^A-Za-z0-9])D(\d+)(?![A-Za-z0-9])/g)) {
+    const n = Number(m[1]);
+    if (Number.isFinite(n) && n > maxD) maxD = n;
+  }
+  return maxD > 0 ? maxD : null;
+}
+function starCountOf(text) {
+  const matches = String(text || "").match(/★/g);
+  return matches ? Math.min(5, matches.length) : 0;
+}
+function ranksOf(values) {
+  const indexed = [];
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    if (v !== null && v !== void 0 && Number.isFinite(Number(v))) {
+      indexed.push({ i, v: Number(v) });
+    }
+  }
+  const out = new Array(values.length).fill(null);
+  if (indexed.length === 0) return out;
+  if (indexed.length === 1) {
+    out[indexed[0].i] = 1;
+    return out;
+  }
+  indexed.sort((a, b) => a.v - b.v);
+  const denom = indexed.length - 1;
+  let k = 0;
+  while (k < indexed.length) {
+    let end = k;
+    while (end + 1 < indexed.length && indexed[end + 1].v === indexed[k].v) end++;
+    const avgRank = (k + end) / 2 / denom;
+    for (let j = k; j <= end; j++) {
+      out[indexed[j].i] = Number(avgRank.toFixed(4));
+    }
+    k = end + 1;
+  }
+  return out;
+}
+function scanMemorySurface(projectRoot) {
+  const manifest = readManifest(projectRoot);
+  if (!manifest) return [];
+  const paths = resolveProjectPaths(projectRoot, manifest);
+  const roots = [
+    { area: "decisions", dir: paths.decisionsDir },
+    { area: "goals", dir: paths.goalsDir },
+    { area: "lessons", dir: paths.lessonsDir },
+    { area: "handoff", dir: paths.handoffDir },
+    { area: "extensions", dir: paths.extensionsDir },
+    { area: "stash", dir: paths.stashDir },
+    { area: "archive", dir: paths.archiveDir },
+    { area: "docs", dir: path15.join(paths.projectRoot, "docs") }
+  ].filter((r) => r.dir && fs12.existsSync(r.dir));
+  const files = [];
+  const areaCount = /* @__PURE__ */ new Map();
+  function walk(dir, area, depth = 0) {
+    const budget = scanBudgetOfArea(area);
+    if ((areaCount.get(area) || 0) >= budget || depth > 5) return;
+    let entries;
+    try {
+      entries = fs12.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    for (const ent of entries) {
+      if ((areaCount.get(area) || 0) >= budget) break;
+      if (ent.name.startsWith(".") || ent.name === "node_modules") continue;
+      const full = path15.join(dir, ent.name);
+      if (ent.isDirectory()) {
+        walk(full, area, depth + 1);
+      } else if (ent.isFile() && /\.(md|txt)$/i.test(ent.name) && !ent.name.startsWith("_INDEX") && ent.name.toUpperCase() !== "INDEX.MD") {
+        try {
+          const stat = fs12.statSync(full);
+          if (stat.size > 2 * 1024 * 1024) continue;
+          const isCard = area === "decisions" || area === "lessons" || area === "goals";
+          const text = isCard ? readLocalCard(full, { manifest }, area) : readTextSafe(full);
+          if (text == null) continue;
+          const v5 = isCard ? parseV5Header(text) : null;
+          if (v5 && !v5StatusSpecOf(v5.status).inRegularMap) continue;
+          const relPath = path15.relative(paths.projectRoot, full).replace(/\\/g, "/");
+          files.push({
+            area,
+            name: ent.name,
+            relPath,
+            absPath: full,
+            bytes: stat.size,
+            mtimeMs: stat.mtimeMs,
+            text,
+            ...v5?.isV5 ? { v5 } : {}
+          });
+          areaCount.set(area, (areaCount.get(area) || 0) + 1);
+        } catch {
+        }
+      }
+    }
+  }
+  for (const r of roots) walk(r.dir, r.area, 0);
+  return files;
+}
+function fileAnchorDims(file, allTextsJoined = "") {
+  const baseNoExt = file.name.replace(/\.[^.]+$/, "");
+  let cited = 0;
+  if (allTextsJoined && baseNoExt.length >= 2) {
+    const escaped = baseNoExt.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const m = allTextsJoined.match(new RegExp(`(?:^|[^A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`, "g"));
+    cited = Math.max(0, (m ? m.length : 0) - 1);
+  }
+  const sizeScore = file.bytes <= SIZE_BUDGET_BYTES ? 1 - file.bytes / (SIZE_BUDGET_BYTES * 2) : 0.1;
+  return {
+    firsthand: evidenceLevelOf(file.text),
+    recency: declaredDateMs(file.text, file.mtimeMs),
+    cited,
+    generation: maxDecisionRefOf(file.text),
+    size: Number(sizeScore.toFixed(4)),
+    star: starCountOf(file.text)
+  };
+}
+function anchorFiles(projectRoot, { focusFiles = [], limit = 12, items: preScanned = null } = {}) {
+  const items = Array.isArray(preScanned) ? preScanned : scanMemorySurface(projectRoot);
+  if (items.length === 0) return [];
+  const corpus = items.map((f) => f.text.slice(0, 6e3)).join("\n");
+  const rawDims = items.map((f) => fileAnchorDims(f, corpus));
+  const dimKeys = Object.keys(FILE_ANCHOR_WEIGHTS);
+  const rankMap = {};
+  for (const dk of dimKeys) {
+    rankMap[dk] = ranksOf(rawDims.map((d) => d[dk]));
+  }
+  const focusNames = (focusFiles || []).map((f) => path15.basename(String(f || "")).toLowerCase()).filter(Boolean);
+  const ranked = items.map((f, idx) => {
+    let weightedSum = 0;
+    let weightTotal = 0;
+    const dimRanks = {};
+    for (const dk of dimKeys) {
+      const r = rankMap[dk][idx];
+      dimRanks[dk] = r;
+      if (r !== null) {
+        weightedSum += r * FILE_ANCHOR_WEIGHTS[dk];
+        weightTotal += FILE_ANCHOR_WEIGHTS[dk];
+      }
+    }
+    let score = weightTotal > 0 ? weightedSum / weightTotal : 0;
+    const lowPath = f.relPath.toLowerCase();
+    const lowText = f.text.slice(0, 4e3).toLowerCase();
+    const focusHit = focusNames.some((n) => lowPath.includes(n) || lowText.includes(n));
+    if (focusHit) score = Math.min(1, score + 0.15);
+    if (f.v5) score *= v5StatusSpecOf(f.v5.status).weightMultiplier;
+    const firstHeading = (f.text.match(/^#{1,2}\s+(.+)$/m)?.[1] || f.name).replace(/\s*<!--(?:ledger|dsh)-id:[^>]+-->/g, "").trim().slice(0, 60);
+    return {
+      area: f.area,
+      relPath: f.relPath,
+      name: f.name,
+      title: firstHeading,
+      ...f.v5 ? { v5Status: f.v5.status, statusLabel: f.v5.statusLabel } : {},
+      bytes: f.bytes,
+      score: Number((score * 100).toFixed(1)),
+      focusHit,
+      dims: rawDims[idx],
+      dimRanks
+    };
+  });
+  ranked.sort((a, b) => b.score - a.score || (a.relPath < b.relPath ? -1 : a.relPath > b.relPath ? 1 : 0));
+  return ranked.slice(0, Math.max(1, limit));
+}
+function areaInventoryOf(items) {
+  const map = /* @__PURE__ */ new Map();
+  for (const f of items || []) map.set(f.area, (map.get(f.area) || 0) + 1);
+  return Array.from(map.entries()).map(([area, count]) => ({ area, count }));
+}
+function renderSurfaceMap(projectRoot, { focusFiles = [], limit = 8 } = {}) {
+  const items = scanMemorySurface(projectRoot);
+  const anchored = anchorFiles(projectRoot, { focusFiles, limit, items });
+  if (anchored.length === 0) return "";
+  const lines = [
+    "### \u6587\u4EF6\u951A\u5B9A \xB7 \u8BB0\u5FC6\u9762\u6750\u6599\u5730\u56FE\u4E0E\u5EFA\u8BAE\u9605\u8BFB\u987A\u5E8F\uFF08\u516D\u7EF4\u76F8\u5BF9\u79E9\uFF09",
+    "> \u6309\u4E00\u624B\u5EA6(3.0) \xB7 \u4EE3\u6B21(2.5) \xB7 \u65B0\u8FD1\u5EA6(2.0) \xB7 \u88AB\u5F15\u7528(1.5) \xB7 \u661F\u7EA7(1.0) \xB7 \u4F53\u91CF(0.5) \u878D\u5408\u6392\u5E8F\uFF08\u7F3A\u503C\u4E0D\u60E9\u7F5A\uFF09\uFF1A"
+  ];
+  for (let i = 0; i < anchored.length; i++) {
+    const a = anchored[i];
+    const tags = [];
+    if (a.statusLabel) tags.push((a.v5Status === "unverified" ? "\u26A0\uFE0F" : "") + a.statusLabel);
+    if (a.dims.firsthand === 1) tags.push("\u4E00\u624B");
+    if (a.dims.generation) tags.push(`D${a.dims.generation}`);
+    if (a.dims.star > 0) tags.push("\u2605".repeat(a.dims.star));
+    if (a.focusHit) tags.push("\u5F53\u524D\u805A\u7126");
+    const tagPart = tags.length > 0 ? ` [${tags.join(" \xB7 ")}]` : "";
+    lines.push(`${i + 1}. \`${a.relPath}\`\uFF08${a.score} \u5206 \xB7 ${a.area}${tagPart}\uFF09\u2014 ${a.title}`);
+  }
+  const inv = areaInventoryOf(items);
+  if (inv.length > 0) {
+    lines.push(
+      `\u2605 \u5019\u9009\u9762\u8986\u76D6\uFF08\u5171 ${items.length} \u4EFD\uFF09\uFF1A${inv.map((x) => `${x.area} ${x.count}`).join(" \xB7 ")}\u3002\u4E0A\u9762\u53EA\u6309\u516D\u7EF4\u76F8\u5BF9\u79E9\u5217\u51FA\u524D ${anchored.length} \u6761 \u2014\u2014 **\u5206\u6570\u53EA\u51B3\u5B9A\u987A\u5E8F\uFF0C\u4E0D\u51B3\u5B9A\u54EA\u4E9B\u9762\u503C\u5F97\u770B**\uFF1B\u5176\u4F59\u9762\u8BF7\u7528 \`ledger_search\` \u641C\u3001\`ledger_read\` \u8BFB\u539F\u6587\u3002`
+    );
+  }
+  return lines.join("\n");
+}
+
+// packages/core/src/epilogue.js
+var EPILOGUE_MAX_CHARS = 420;
+var MEMORY_QUERY_TOOLS = /* @__PURE__ */ new Set([
+  "ledger_search",
+  "ledger_read",
+  "ledger_recall",
+  "ledger_log",
+  "ledger_extension",
+  "ledger_goals",
+  "ledger_lessons",
+  "ledger_status"
+]);
+var EPILOGUE_TRIGGERS = {
+  correction: {
+    id: "correction",
+    label: "\u8D28\u7591/\u7EA0\u6B63",
+    re: /(?:不对|错了|搞错了|说错了|不是这样|你确定|核实|查证|再查一下|有误|偏差|改口|前后矛盾|凭印象|瞎猜|编造)/i,
+    hint: "\u7528\u6237\u8D28\u7591\u6216\u8981\u6C42\u6838\u5B9E\uFF1A\u5148\u7528 `ledger_search` / `ledger_read` \u8BFB\u539F\u4EF6\uFF0C\u4E0D\u8981\u51ED\u5370\u8C61\u8FA9\u89E3\u3002"
+  },
+  threshold: {
+    id: "threshold",
+    label: "\u9608\u503C/\u53E3\u5F84",
+    re: /(?:阈值|上限|下限|比例|水位|默认(?:值|配置)?|多少|几[个条次步页段]|限制|配额|预算|硬顶|封顶|保底|\d+(?:\.\d+)?%(?![A-Za-z0-9])|(?:^|[^A-Za-z0-9])(?:limit|ratio|threshold|max|cap|budget|timeout)(?![A-Za-z0-9]))/i,
+    hint: "\u6D89\u53CA\u6570\u5B57/\u9608\u503C\u53E3\u5F84\uFF1A\u5148\u67E5\u53F0\u8D26\u6216\u6E90\u7801\u539F\u4EF6\u6838\u5BF9\uFF0C\u672A\u6838\u5B9E\u6807\u6CE8\u300C\u672A\u77E5/\u9700\u590D\u6838\u300D\u3002"
+  },
+  precedent: {
+    id: "precedent",
+    label: "\u5386\u53F2\u51B3\u7B56/\u6539\u67B6\u6784",
+    re: /(?:为什么(?:当初|之前|原来|这么|这样)|当初|之前(?:怎么|决定|定过|改过|修过|讨论)|历史|决策(?:卡|记录)?|(?:^|[^A-Za-z0-9])D\d+(?![A-Za-z0-9])|之前.*(?:说过|做过|提过|拍板)|老版本|原版|改架构|重构)/i,
+    hint: "\u6D89\u53CA\u5386\u53F2\u51B3\u7B56\u6216\u67B6\u6784\u6F14\u8FDB\uFF1A\u5148\u67E5 `decisions/`\uFF08`ledger_search`\uFF09\u518D\u51B3\u5B9A\u662F\u5426\u6CBF\u7528\u6216\u63A8\u7FFB\u3002"
+  },
+  compaction: {
+    id: "compaction",
+    label: "\u538B\u540E\u9996\u62CD",
+    re: null,
+    hint: "\u521A\u7ECF\u5386\u538B\u7F29\uFF1A\u9047\u5230\u7EC6\u8282\u62FF\u4E0D\u51C6\u8BF7\u8C03 `ledger_recall` \u8BFB\u9010\u5B57\u539F\u4EF6\uFF0C\u7981\u6B62\u51ED\u6458\u8981\u8111\u8865\u3002"
+  }
+};
+function isMemoryQueryTool(toolName = "") {
+  const n = String(toolName || "").trim();
+  if (!n) return false;
+  if (MEMORY_QUERY_TOOLS.has(n)) return true;
+  for (const base of MEMORY_QUERY_TOOLS) {
+    if (n.endsWith(`_${base}`) || n.endsWith(`/${base}`) || n === base) {
+      return true;
+    }
+  }
+  return false;
+}
+function detectEpilogueTriggers(userText = "", { justCompacted = false } = {}) {
+  const hits = [];
+  const text = String(userText || "").trim();
+  if (text) {
+    for (const key of ["correction", "threshold", "precedent"]) {
+      const spec = EPILOGUE_TRIGGERS[key];
+      if (spec.re && spec.re.test(text)) {
+        hits.push(spec);
+      }
+    }
+  }
+  if (justCompacted) {
+    hits.push(EPILOGUE_TRIGGERS.compaction);
+  }
+  return hits;
+}
+function renderEpilogueHook({
+  userText = "",
+  enabled = true,
+  queriedMemoryThisTurn = false,
+  alreadySentThisTurn = false,
+  justCompacted = false
+} = {}) {
+  if (!enabled || queriedMemoryThisTurn || alreadySentThisTurn) return null;
+  const hits = detectEpilogueTriggers(userText, { justCompacted });
+  if (hits.length === 0) return null;
+  const labels = hits.map((h) => h.label).join(" \xB7 ");
+  const tips = hits.map((h) => `- ${h.hint}`).join("\n");
+  let out = `> \u{1F50D} **\u5C3E\u7F6E\u56DE\u67E5\u81EA\u68C0\uFF08\u547D\u4E2D\uFF1A${labels}\uFF09**
+${tips}`;
+  if (out.length > EPILOGUE_MAX_CHARS) {
+    out = out.slice(0, EPILOGUE_MAX_CHARS - 1) + "\u2026";
+  }
+  return {
+    text: out,
+    triggers: hits.map((h) => h.id)
+  };
+}
+
+// packages/core/src/tail-focus.js
+import fs13 from "node:fs";
+var TAIL_RATIO = 0.16;
+var TAIL_BUDGET_RATIO = 0.48;
+var SHORT_CONTINUE_RE = /^(?:继续(?:工作|推进|干活|吧|修|开发)?|开工(?:吧|了)?|开始(?:吧)?|好的?|可以|行|没问题|照办|按你说的(?:做|修|改|推进)?|下一步|接着(?:做|干|推进)?|go|ok|yes|continue|proceed|done)[。！!,.，\s]*$/i;
+function unwrapUserRequest(rawContent = "") {
+  const s = String(rawContent || "").trim();
+  const m = s.match(/<USER_REQUEST>\s*([\s\S]*?)\s*<\/USER_REQUEST>/i);
+  const inner = (m ? m[1] : s).trim();
+  return inner.replace(/\s+/g, " ").trim();
+}
+function parseEventTimeMs(ev) {
+  const raw = ev?.created_at;
+  if (raw) {
+    const ms = Date.parse(raw);
+    if (Number.isFinite(ms)) return ms;
+  }
+  return 0;
+}
+function isRealUserEvent(ev) {
+  if (!ev) return false;
+  const src = String(ev.source || "").toUpperCase();
+  const tp = String(ev.type || "").toUpperCase();
+  if (src === "USER_EXPLICIT" || tp === "USER_INPUT") {
+    const txt = unwrapUserRequest(ev.content);
+    if (!txt || /^\/compact\b/i.test(txt)) return false;
+    return true;
+  }
+  return false;
+}
+function isCheckpointEvent(ev) {
+  if (!ev) return false;
+  const tp = String(ev.type || "").toUpperCase();
+  return tp === "CHECKPOINT" || tp.includes("COMPACT") || ev.source === "SYSTEM" && String(ev.content || "").includes("Conversation compacted");
+}
+function extractCycleTailFocus(transcriptPath, { justCompacted = false, nowMs = Date.now(), tailRatio = TAIL_RATIO, touchedFiles = [] } = {}) {
+  if (!transcriptPath || !fs13.existsSync(transcriptPath)) {
+    return { available: false, substantiveRequests: [], tailUserRequests: [], recentFiles: touchedFiles.slice(-8) };
+  }
+  let raw = "";
+  try {
+    raw = fs13.readFileSync(transcriptPath, "utf8");
+  } catch {
+    return { available: false, substantiveRequests: [], tailUserRequests: [], recentFiles: touchedFiles.slice(-8) };
+  }
+  const events2 = [];
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try {
+      const obj = JSON.parse(line);
+      events2.push(obj);
+    } catch {
+    }
+  }
+  if (events2.length === 0) {
+    return { available: false, substantiveRequests: [], tailUserRequests: [], recentFiles: touchedFiles.slice(-8) };
+  }
+  const cpIndices = [];
+  for (let i = 0; i < events2.length; i++) {
+    if (isCheckpointEvent(events2[i]) && !String(events2[i].content || "").startsWith("# Browser Session Checkpoint")) {
+      cpIndices.push(i);
+    }
+  }
+  let cycleStartIdx = 0;
+  let cycleEndIdx = events2.length - 1;
+  let postCpStartIdx = events2.length;
+  if (cpIndices.length > 0) {
+    const lastCp = cpIndices[cpIndices.length - 1];
+    if (justCompacted && events2.length - 1 - lastCp <= 12) {
+      cycleStartIdx = cpIndices.length >= 2 ? cpIndices[cpIndices.length - 2] + 1 : 0;
+      cycleEndIdx = Math.max(cycleStartIdx, lastCp - 1);
+      postCpStartIdx = lastCp + 1;
+    } else {
+      cycleStartIdx = lastCp + 1;
+      cycleEndIdx = events2.length - 1;
+    }
+  }
+  const cycleEvents = events2.slice(cycleStartIdx, cycleEndIdx + 1);
+  const postCpEvents = postCpStartIdx < events2.length ? events2.slice(postCpStartIdx) : [];
+  const totalCycleLen = cycleEvents.length;
+  const tailCount = Math.max(8, Math.ceil(totalCycleLen * Math.max(0.05, Math.min(0.5, tailRatio))));
+  const tailStartLocal = Math.max(0, totalCycleLen - tailCount);
+  const cycleStartSeq = events2[cycleStartIdx]?.step_index ?? cycleStartIdx;
+  const cycleEndSeq = events2[cycleEndIdx]?.step_index ?? cycleEndIdx;
+  const tailStartSeq = cycleEvents[tailStartLocal]?.step_index ?? cycleStartSeq;
+  const allUserRequests = [];
+  const collectUser = (ev, inTail, postCp = false) => {
+    if (!isRealUserEvent(ev)) return;
+    const text = unwrapUserRequest(ev.content);
+    const ts = parseEventTimeMs(ev);
+    const seq = ev.step_index ?? 0;
+    allUserRequests.push({
+      seq,
+      ts,
+      time: ts ? formatLocalTime(ts, true) : "",
+      age: ts ? formatTimeAgo(ts, nowMs) : "",
+      text,
+      isShortContinue: SHORT_CONTINUE_RE.test(text),
+      inTail16: inTail || postCp,
+      postCheckpoint: postCp
+    });
+  };
+  for (let i = 0; i < cycleEvents.length; i++) {
+    collectUser(cycleEvents[i], i >= tailStartLocal, false);
+  }
+  for (const ev of postCpEvents) {
+    collectUser(ev, true, true);
+  }
+  const tailUserRequests = allUserRequests.filter((u) => u.inTail16);
+  const substantiveAll = allUserRequests.filter((u) => !u.isShortContinue);
+  const tailSubstantive = tailUserRequests.filter((u) => !u.isShortContinue);
+  let selectedRequests = [];
+  let penetratedFrom84 = false;
+  if (tailSubstantive.length > 0) {
+    selectedRequests = tailSubstantive.slice(-3);
+  } else if (substantiveAll.length > 0) {
+    selectedRequests = substantiveAll.slice(-2);
+    penetratedFrom84 = true;
+  } else if (allUserRequests.length > 0) {
+    selectedRequests = allUserRequests.slice(-2);
+  }
+  const latestRawUser = allUserRequests.length > 0 ? allUserRequests[allUserRequests.length - 1] : null;
+  let lastModelReply = null;
+  const tailSlice = [...cycleEvents.slice(tailStartLocal), ...postCpEvents];
+  for (let i = tailSlice.length - 1; i >= 0; i--) {
+    const ev = tailSlice[i];
+    if (String(ev.type || "").toUpperCase() === "PLANNER_RESPONSE" && String(ev.content || "").trim()) {
+      const ts = parseEventTimeMs(ev);
+      lastModelReply = {
+        seq: ev.step_index ?? 0,
+        ts,
+        time: ts ? formatLocalTime(ts, true) : "",
+        age: ts ? formatTimeAgo(ts, nowMs) : "",
+        snippet: String(ev.content).replace(/\s+/g, " ").trim().slice(0, 320)
+      };
+      break;
+    }
+  }
+  const latestTs = Math.max(
+    latestRawUser?.ts || 0,
+    lastModelReply?.ts || 0,
+    ...tailSlice.map(parseEventTimeMs)
+  );
+  return {
+    available: true,
+    cycleStartSeq,
+    cycleEndSeq,
+    tailStartSeq,
+    totalCycleSteps: totalCycleLen,
+    tailSteps: tailSlice.length,
+    tailUserRequests,
+    substantiveRequests: selectedRequests,
+    latestRawUser,
+    penetratedFrom84,
+    lastModelReply,
+    recentFiles: Array.isArray(touchedFiles) ? touchedFiles.slice(-8) : [],
+    latestActivityMs: latestTs,
+    prefix84Range: tailStartSeq > cycleStartSeq ? { fromSeq: cycleStartSeq, toSeq: tailStartSeq - 1 } : null
+  };
+}
+function renderTailFocusSection(focus, { maxChars = 4200, maxItemChars = 480 } = {}) {
+  if (!focus?.available) return "";
+  const lines = [
+    `### \u{1F3AF} \u538B\u524D\u672B\u5C3E 16% \u5C3E\u6BB5\u552F\u4E00\u6D3B\u8DC3\u7126\u70B9\uFF08\u9AD8\u6743\u91CD\u7F6E\u9876 \xB7 seq ${focus.tailStartSeq}\u2013${focus.cycleEndSeq}\uFF0C\u5171 ${focus.tailSteps}/${focus.totalCycleSteps} \u6B65\uFF09`,
+    "> **\u65F6\u95F4\u6743\u91CD\u89C4\u5219**\uFF1A\u4E0B\u65B9\u8BB0\u5F55\u5DF2\u6309\u771F\u5B9E\u53D1\u751F\u65F6\u95F4\u4ECE\u8FD1\u5230\u8FDC/\u5E26\u300C\u8DDD\u4ECA\u591A\u4E45\u300D\u6807\u660E\uFF1B\u6D89\u53CA\u591A\u4EFB\u52A1\u51B2\u7A81\u65F6\uFF0C**\u5C3E\u6BB5\u6700\u65B0\u5B9E\u8D28\u6307\u4EE4\u6743\u91CD\u6700\u9AD8**\u3002"
+  ];
+  const clip2 = (s, n) => s.length > n ? s.slice(0, n - 1) + "\u2026" : s;
+  if (focus.latestRawUser && focus.latestRawUser.isShortContinue) {
+    lines.push(
+      `- **\u7528\u6237\u6700\u540E\u53D1\u8A00**\uFF08\`${focus.latestRawUser.time || "?"}\`${focus.latestRawUser.age ? ` \xB7 ${focus.latestRawUser.age}` : ""} \xB7 seq ${focus.latestRawUser.seq}\uFF09\uFF1A\`${focus.latestRawUser.text}\`\uFF08\u77ED\u6307\u4EE4 \u2192 \u5DF2\u81EA\u52A8\u5411\u4E0A\u7A7F\u900F\u5B9A\u4F4D\u539F\u9700\u6C42\uFF09`
+    );
+  }
+  if (focus.substantiveRequests.length > 0) {
+    lines.push("- **\u672C\u8F6E\u6B63\u5728\u63A8\u8FDB\u7684\u6838\u5FC3\u9700\u6C42\uFF08\u5012\u5E8F\uFF0C\u6700\u65B0\u5728\u6700\u4E0A\uFF09**\uFF1A");
+    const rev = [...focus.substantiveRequests].reverse();
+    for (let i = 0; i < rev.length; i++) {
+      const req = rev[i];
+      const tag = i === 0 ? "\u2605 \u5F53\u524D\u7126\u70B9" : focus.penetratedFrom84 ? "\u7A7F\u900F\u539F\u9700\u6C42" : "\u5C3E\u6BB5\u524D\u7EED";
+      const timePart = req.time ? `\`${req.time}\`\uFF08${req.age}\uFF09` : `seq ${req.seq}`;
+      lines.push(`  - [${tag} \xB7 ${timePart}] ${clip2(req.text, maxItemChars)}`);
+    }
+  }
+  if (focus.lastModelReply) {
+    const r = focus.lastModelReply;
+    lines.push(
+      `- **\u538B\u524D\u6A21\u578B\u6700\u540E\u8FDB\u5EA6\u5B9E\u5F55\uFF08L1 \u6EDE\u540E\u81EA\u52A8\u8865\u4F4D \xB7 ${r.time || `seq ${r.seq}`}${r.age ? ` \xB7 ${r.age}` : ""}\uFF09**\uFF1A${clip2(r.snippet, 260)}`
+    );
+  }
+  if (focus.recentFiles && focus.recentFiles.length > 0) {
+    lines.push(`- **\u538B\u524D\u672B\u5C3E\u6B63\u5728\u6539\u52A8\u7684\u6587\u4EF6\uFF08${focus.recentFiles.length}\uFF09**\uFF1A${focus.recentFiles.map((f) => `\`${f}\``).join(" \xB7 ")}`);
+  }
+  if (focus.prefix84Range) {
+    lines.push(
+      `- **\u524D 84% \u5DF2\u6298\u53E0\u533A\u95F4\uFF08\u4E25\u683C\u53EF\u6062\u590D\uFF09**\uFF1A\`seq ${focus.prefix84Range.fromSeq}\u2013${focus.prefix84Range.toSeq}\`\uFF08\u6309 \`ledger_recall({mode:"index", fromSeq:${focus.prefix84Range.fromSeq}, toSeq:${focus.prefix84Range.toSeq}})\` \u6216 \`ledger_log({view:"users"})\` \u968F\u65F6\u8BFB\u56DE\u539F\u6587\uFF09\u3002`
+    );
+  }
+  let out = lines.join("\n");
+  if (out.length > maxChars) {
+    out = out.slice(0, maxChars - 36) + "\n\u2026\uFF08\u5C3E\u6BB5\u7126\u70B9\u6309\u9884\u7B97\u6536\u7D27\uFF1B\u539F\u6587\u5728 L4\uFF09";
+  }
+  return out;
+}
+function renderPostCompactionFourQuestions({ isSessionStart = false, gapDesc = "" } = {}) {
+  if (isSessionStart) {
+    return [
+      "### \u2605 \u5F00\u5C40\u7126\u70B9\u5FEB\u901F\u6821\u51C6\uFF08\u4E0D\u6C47\u62A5 \xB7 \u4E0D\u6253\u65AD\u5DE5\u4F5C\uFF09",
+      `\u5F53\u524D\u4F1A\u8BDD\u6062\u590D\u81EA\u65E2\u6709\u9879\u76EE\u4E0A\u4E0B\u6587${gapDesc ? `\uFF08${gapDesc}\uFF09` : ""}\u3002\u8BF7\u5728\u5F00\u59CB\u54CD\u5E94\u65F6\u5FC3\u91CC\u8FC7\u4E00\u904D\u8FD9\u56DB\u95EE\uFF08**\u4E0D\u5FC5\u5199\u6210\u6C47\u62A5\uFF0C\u4E5F\u4E0D\u8981\u505C\u4E0B\u6765\u95EE\u7528\u6237\uFF0C\u76F4\u63A5\u5E72\u6D3B**\uFF09\uFF1A`,
+      "1. **\u773C\u4E0B\u8FD9\u4E00\u8F6E\u76EE\u6807**\u662F\u4EC0\u4E48\uFF1F\uFF08\u4F18\u5148\u6838\u5BF9\u7528\u6237\u5F53\u524D\u8FD9\u53E5\u8BDD\u4E0E\u6700\u65B0\u6D3B\u8DC3\u7126\u70B9\uFF0C\u52FF\u8BEF\u91CD\u542F\u5DF2\u5B8C\u6210\u65E7\u4E8B\uFF09",
+      "2. **\u4E0A\u6B21\u505A\u5230\u54EA\u4E00\u6B65**\uFF1F\uFF08\u5BF9\u5E94\u54EA\u4E2A\u6587\u4EF6/\u54EA\u4E2A\u72B6\u6001\uFF09",
+      "3. **\u6709\u54EA\u4E9B\u7EA2\u7EBF/\u7EA6\u675F**\u4E0D\u53EF\u8FDD\u53CD\uFF1F",
+      "4. **\u4E0B\u4E00\u6B65\u52A8\u4F5C**\u662F\u4EC0\u4E48\uFF1F\uFF08\u7B54\u4E0D\u4E0A\u6765\u8BF7\u7ACB\u523B `ledger_read` / `ledger_search` / `ledger_recall` \u67E5\u539F\u4EF6\uFF0C\u7981\u51ED\u5370\u8C61\u731C\uFF09"
+    ].join("\n");
+  }
+  return [
+    "### \u2605 \u5148\u505A\u4E00\u6B21\u300C\u4E3B\u52A8\u56DE\u60F3\u300D\uFF08\u5BF9\u9F50\u56DB\u95EE \u2014\u2014 \u4E0D\u6C47\u62A5\u3001\u4E0D\u6253\u65AD\u5DE5\u4F5C\uFF09",
+    "\u4F60\u521A\u624D\u7ECF\u5386\u4E86\u4E00\u6B21\u4E0A\u4E0B\u6587\u538B\u7F29\u3002**\u8FD9\u4E0D\u662F\u8BA9\u4F60\u5411\u7528\u6237\u6C47\u62A5\uFF0C\u800C\u662F\u8BA9\u4F60\u5148\u628A\u7126\u70B9\u5BF9\u9F50**\u3002\u8BF7\u76F4\u63A5\u6309\u4E0B\u9762\u56DB\u95EE\u5728\u5FC3\u91CC\u8FC7\u4E00\u904D\uFF08\u53EF\u7528 1\u20132 \u884C\u6781\u7B80\u5185\u5316\uFF0C**\u4E25\u7981\u505C\u4E0B\u6765\u7B49\u7528\u6237\u786E\u8BA4\u3001\u4E25\u7981\u628A\u65E7\u5DF2\u89E3\u51B3\u7684\u95EE\u9898\u5F53\u6210\u65B0\u4EFB\u52A1\u91CD\u4FEE**\uFF09\uFF1A",
+    "1. **\u6211\u73B0\u5728\u7684\u76EE\u6807**\u662F\u4EC0\u4E48\uFF1F\uFF08\u4E0D\u662F\u9879\u76EE\u5386\u53F2\uFF0C\u662F**\u538B\u524D\u672B\u5C3E 16% \u5C3E\u6BB5\u4E0E\u7528\u6237\u6700\u65B0\u6307\u4EE4**\u8FD9\u4E00\u8F6E\u8981\u63A8\u8FDB\u4EC0\u4E48\uFF09",
+    "2. **\u6211\u624B\u4E0A\u6B63\u505A\u5230\u54EA\u4E00\u6B65**\uFF1F\uFF08\u6539\u5230\u54EA\u4E2A\u6587\u4EF6\u3001\u54EA\u4E2A\u51FD\u6570\u3001\u9A8C\u8BC1\u5230\u54EA\u4E86\uFF09",
+    "3. **\u6709\u54EA\u4E9B\u7EA6\u675F / \u5E95\u7EBF**\u662F\u4E0D\u80FD\u8FDD\u53CD\u7684\uFF1F",
+    "4. **\u4E0B\u4E00\u6B65\u5177\u4F53\u52A8\u4F5C**\u662F\u4EC0\u4E48\uFF1F",
+    "- \u2605 \u82E5\u56DB\u95EE\u91CC\u6709\u4EFB\u4F55\u4E00\u6761\u7B54\u4E0D\u4E0A\u6765\uFF1A\u7ACB\u5373\u7528 `ledger_read` / `ledger_search` / `ledger_recall` \u8BFB\u56DE\u539F\u4EF6\uFF08\u5B8C\u6574\u5386\u53F2\u5728\u65E5\u5FD7\u4E0E\u5F52\u6863\u91CC\uFF09\uFF0C**\u7EDD\u4E0D\u51ED\u5370\u8C61\u8111\u8865**\u3002",
+    "- \u26A0\uFE0F **\u9632\u5B98\u65B9\u6458\u8981\u8BEF\u5BFC\u58F0\u660E\uFF08D35\uFF09**\uFF1A\u5B98\u65B9 `# Resuming from a compaction` \u4E2D\u7684\u65E9\u671F `# User Requests` \u4E0E\u65E7\u95EE\u9898\u63CF\u8FF0\u53EF\u80FD**\u65E9\u5DF2\u5B8C\u6210\u6216\u88AB\u540E\u7EED\u6307\u4EE4\u53D6\u4EE3**\uFF1B\u4E00\u5207\u5DE5\u4F5C\u91CD\u5FC3\u5FC5\u987B\u4EE5\u672C\u91CD\u6CE8\u9876\u90E8\u7684 **\u300C\u672B\u5C3E 16% \u5C3E\u6BB5\u7126\u70B9\u300D** \u4E0E\u7528\u6237\u6B64\u523B\u771F\u5B9E\u6307\u4EE4\u4E3A\u51C6\uFF0C\u7981\u6B62\u56DE\u9000\u91CD\u505A\u300C\u6700\u8FD1\u7684\u5DE5\u4F5C\uFF08L1\uFF09\u300D\u4E0E `[x]` \u4E2D\u5DF2\u7ECF\u5B8C\u7ED3\u7684\u5DE5\u4F5C\u3002"
+  ].join("\n");
+}
+function detectStaleLedgerBanners(activeContent, { latestActivityMs = 0, nowMs = Date.now() } = {}) {
+  const src = String(activeContent || "");
+  if (!src.trim()) return { hasConflict: false, warnings: [] };
+  const topLines = src.split(/\r?\n/).slice(0, 40);
+  const warnings = [];
+  const staleStatusRe = /(维护期|暂停(?:大改|开发|功能)?|冻结|停止更新|不再新增|仅小修|只做发布)/;
+  const allDates = [...src.matchAll(/\b(20\d{2}-\d{2}-\d{2})\b/g)].map((m) => Date.parse(`${m[1]}T23:59:59`)).filter(Number.isFinite);
+  const refLatestMs = Math.max(latestActivityMs || 0, ...allDates, 0);
+  for (let i = 0; i < topLines.length; i++) {
+    const line = topLines[i].trim();
+    if (!line || /^-\s*\[x\]/i.test(line)) continue;
+    if (!staleStatusRe.test(line)) continue;
+    const nearby = topLines.slice(Math.max(0, i - 1), Math.min(topLines.length, i + 2)).join(" ");
+    const dm = nearby.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+    if (!dm) continue;
+    const bannerDateMs = Date.parse(`${dm[1]}T00:00:00`);
+    if (!Number.isFinite(bannerDateMs)) continue;
+    if (refLatestMs > bannerDateMs + 18 * 3600 * 1e3) {
+      const refStr = formatLocalTime(refLatestMs, false).slice(0, 10);
+      const age = formatTimeAgo(bannerDateMs, nowMs);
+      warnings.push({
+        lineNumber: i + 1,
+        bannerDate: dm[1],
+        bannerAge: age,
+        latestActivityDate: refStr,
+        snippet: line.slice(0, 100),
+        message: `\u53F0\u8D26\u7B2C ${i + 1} \u884C\u9876\u90E8\u5B58\u5728\u65E5\u671F\u4E3A \`${dm[1]}\`\uFF08${age}\uFF09\u7684\u72B6\u6001\u6A2A\u5E45\u300C${line.slice(0, 60)}${line.length > 60 ? "\u2026" : ""}\u300D\uFF0C\u4F46\u6700\u65B0\u8FDB\u5C55/\u6D3B\u52A8\u5DF2\u63A8\u8FDB\u81F3 \`${refStr}\`\u3002\u82E5\u65B0\u9636\u6BB5\u5DF2\u91CD\u542F\u5F00\u53D1\uFF0C\u8BF7\u52FF\u88AB\u8BE5\u9648\u65E7\u6A2A\u5E45\u8BEF\u5BFC\u505C\u5DE5\uFF1B\u63D2\u4EF6\u575A\u6301\u53EA\u8BFB\u544A\u8B66\uFF0C\u7EDD\u4E0D\u64C5\u81EA\u6539\u52A8 LEDGER.md \u539F\u6587\u3002`
+      });
+    }
+  }
+  return {
+    hasConflict: warnings.length > 0,
+    warnings
+  };
+}
+
+// packages/core/src/compactor.js
+import fs14 from "node:fs";
+import path16 from "node:path";
+import { randomUUID } from "node:crypto";
+var CAPSULE_DIR_NAME = "capsules";
+function shadowedStorePath() {
+  return path16.join(getPluginDataDir(), "shadowed.json");
+}
+function cycleStorePath() {
+  return path16.join(getPluginDataDir(), "compaction-cycles.json");
+}
+function capsuleDirRel(manifest, now = /* @__PURE__ */ new Date()) {
+  if (!manifest) return null;
+  const logRel = String(manifest.logDir || "_ledger-log").replace(/\\/g, "/").replace(/\/+$/, "");
+  const period = getArchiveSubdir(now, manifest.archiveWeekMode || "month");
+  return `${logRel}/${period}/${CAPSULE_DIR_NAME}`;
+}
+function loadCycleState(conversationId) {
+  const store = readJsonSafe(cycleStorePath(), { bySession: {} });
+  const key = String(conversationId || "default");
+  return store.bySession?.[key] || {
+    conversationId: key,
+    lastCompactCycleAt: 0,
+    lastPreSolidifyAt: 0,
+    flushedAt: 0,
+    triagedAt: 0,
+    fileModifiedAt: 0,
+    lastShadowedEndSeq: 0,
+    postCompactAnchorTokens: 0,
+    cycleCount: 0
+  };
+}
+function saveCycleState(conversationId, patch) {
+  const store = readJsonSafe(cycleStorePath(), { bySession: {} });
+  const key = String(conversationId || "default");
+  const cur = loadCycleState(key);
+  const next = { ...cur, ...patch, conversationId: key };
+  store.bySession = store.bySession || {};
+  store.bySession[key] = next;
+  writeJsonAtomic(cycleStorePath(), store);
+  return next;
+}
+function markCycleEvent(conversationId, kind, atMs = Date.now()) {
+  if (!conversationId) return null;
+  if (kind === "flush") return saveCycleState(conversationId, { flushedAt: atMs });
+  if (kind === "triage") return saveCycleState(conversationId, { triagedAt: atMs });
+  if (kind === "modify") return saveCycleState(conversationId, { fileModifiedAt: atMs, flushedAt: 0, triagedAt: 0 });
+  return loadCycleState(conversationId);
+}
+function evaluateCompactionGate(conversationId, settings, { nowMs = Date.now(), force = false } = {}) {
+  const cycle = loadCycleState(conversationId);
+  if (force) {
+    return { allowed: true, bypassed: true, missing: [], reason: "\u5DF2\u663E\u5F0F force=true \u5F3A\u5236\u653E\u884C", cycle };
+  }
+  const requireFlush = settings?.requireFlushBeforeCompact !== false;
+  const hardGate = settings?.hardMaintenanceGate !== false;
+  const maxAgeMs = Number(settings?.triageOwedMaxAgeMs) || 20 * 60 * 1e3;
+  if (!requireFlush) {
+    return { allowed: true, bypassed: false, missing: [], reason: "\u5DF2\u5173\u95ED\u538B\u7F29\u524D\u5FC5\u987B\u843D\u76D8\u7EA6\u675F", cycle };
+  }
+  const missing = [];
+  const flushedThisCycle = cycle.flushedAt > cycle.lastCompactCycleAt && cycle.flushedAt >= cycle.fileModifiedAt;
+  const triagedThisCycle = cycle.triagedAt > cycle.lastCompactCycleAt && cycle.triagedAt >= cycle.fileModifiedAt;
+  if (!flushedThisCycle) {
+    missing.push("ledger_write / ledger_log_write\uFF08\u672C\u5468\u671F\u8FDB\u5C55\u5C1A\u672A\u843D\u76D8\u53F0\u8D26\u6216 L1 \u5C0F\u7ED3\uFF09");
+  }
+  if (!triagedThisCycle) {
+    missing.push("ledger_triage\uFF08\u672C\u5468\u671F\u5C1A\u672A\u6267\u884C\u7559/\u843D/\u4E22\u5206\u6D41\uFF09");
+  }
+  if (missing.length === 0) {
+    return { allowed: true, bypassed: false, missing: [], reason: "\u5DF2\u6EE1\u8DB3\u5468\u671F\u5224\u636E\uFF08\u843D\u76D8 + \u5206\u6D41\u5B8C\u6210\uFF09", cycle };
+  }
+  const refTs = Math.max(cycle.fileModifiedAt || 0, cycle.lastCompactCycleAt || 0);
+  const elapsed = refTs > 0 ? nowMs - refTs : 0;
+  if (!hardGate && elapsed >= maxAgeMs) {
+    return {
+      allowed: true,
+      bypassed: true,
+      missing,
+      reason: `\u6536\u5C3E\u786C\u95E8\u5DF2\u5173\u95ED\u4E14\u8D85\u671F\uFF08${Math.round(elapsed / 6e4)} \u5206\u949F\uFF09\uFF0C\u5BBD\u5BB9\u653E\u884C\u538B\u7F29\u3002`,
+      cycle
+    };
+  }
+  return {
+    allowed: false,
+    bypassed: false,
+    missing,
+    reason: `\u6536\u5C3E\u786C\u95E8\u62E6\u622A\uFF08\u94C1\u5F8B\uFF1A\u5148\u8BB0\u53F0\u8D26\uFF0C\u518D\u538B\u7F29\uFF09\uFF1A\u8BF7\u5148\u5B8C\u6210 ${missing.join("\uFF1B")}\uFF0C\u518D\u6267\u884C\u9AD8\u4FDD\u771F\u538B\u7F29\u3002`,
+    cycle
+  };
+}
+function persistCapsuleArtifact(projectRoot, conversationId, {
+  source = "manual",
+  now = /* @__PURE__ */ new Date(),
+  startSeq = 0,
+  endSeq = 0,
+  transcriptPath = null,
+  platform = null
+} = {}) {
+  const manifest = readManifest(projectRoot);
+  if (!manifest) return { ok: false, skipped: "no_manifest" };
+  const paths = resolveProjectPaths(projectRoot, manifest);
+  const settings = resolveEffectiveSettings(manifest, null, platform);
+  const dirRel = capsuleDirRel(manifest, now);
+  if (!dirRel) return { ok: false, skipped: "no_log_dir" };
+  const absDir = path16.join(paths.memoryRoot, dirRel);
+  if (!isUnderReal(paths.memoryRoot, absDir)) {
+    throw new Error(`\u5B89\u5168\u62D2\u7EDD\uFF1A\u80F6\u56CA\u843D\u76D8\u76EE\u5F55\u8D8A\u754C (${dirRel})`);
+  }
+  ensureDir(absDir);
+  const timeStr = formatLocalTime(now, true);
+  const stampFile = timeStr.replace(/[: ]/g, "-").replace(/-(\d{2})-(\d{2})-(\d{2})$/, "-$1$2$3");
+  const shortSid = String(conversationId || "local").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 8) || "local";
+  const fileName = `${stampFile}-${shortSid}-${randomUUID()}.md`;
+  const absPath = path16.join(absDir, fileName);
+  const capRelInMem = `${dirRel}/${fileName}`;
+  const capRelFromProj = path16.relative(paths.projectRoot, absPath).replace(/\\/g, "/");
+  const cap = loadCapsule(conversationId);
+  const keeps = getTriageKeep(conversationId);
+  const handoff = getLatestHandoff(projectRoot);
+  const recentL1 = renderRecentWorkSection(projectRoot, settings.recentWorkMaxItems || 6);
+  const maxQuotes = Number(settings.capsuleUserMsgMax) || 12;
+  const maxQuoteChars = Number(settings.capsuleUserMsgChars) || 600;
+  const maxErrors = Number(settings.capsuleErrorMax) || 8;
+  const maxErrorChars = Number(settings.capsuleErrorChars) || 600;
+  const maxArtifacts = Number(settings.capsuleArtifactMax) || 20;
+  const lines = [
+    `# \u9010\u5B57\u80F6\u56CA \xB7 ${timeStr} \xB7 [${shortSid}]`,
+    "",
+    `> **\u6765\u6E90**\uFF1A${formatSourceLabel(source)}`,
+    `> **\u4F1A\u8BDD**\uFF1A\`${conversationId}\``,
+    `> **\u8986\u76D6\u533A\u95F4**\uFF1A${transcriptPath && endSeq > 0 ? `seq ${startSeq}\u2013${endSeq}` : "\u5BBF\u4E3B\u672A\u63D0\u4F9B\u53EF\u5B9A\u4F4D\u533A\u95F4"}`,
+    `> **\u8FD9\u662F\u4EC0\u4E48**\uFF1A\u9650\u91CF\u91C7\u96C6\u7684\u7528\u6237\u539F\u8BDD / \u62A5\u9519\u539F\u6587 / \u53D8\u66F4\u6587\u4EF6 / \u5206\u6D41\u4FDD\u7559 / \u78C1\u76D8\u771F\u6E90\u5165\u53E3\uFF0C\u4E0D\u7B49\u4E8E\u5B8C\u6574\u4F1A\u8BDD\u3002`,
+    ""
+  ];
+  if (keeps.length > 0) {
+    lines.push("### \u5206\u6D41\u4FDD\u7559\u6E05\u5355\uFF08keep \xB7 \u4E0B\u4E00\u8F6E\u5FC5\u987B\u77E5\u9053\uFF09", "");
+    for (const k of keeps) lines.push(`- ${k}`);
+    lines.push("");
+  }
+  lines.push("### \u7528\u6237\u539F\u8BDD\uFF08\u9010\u5B57\uFF0C\u6309\u65F6\u95F4\u6B63\u5E8F \u2014\u2014 \u542B\u7EA6\u675F\u4E0E\u7EA0\u6B63\uFF09", "");
+  const sliceQuotes = cap.userQuotes.slice(-maxQuotes);
+  if (sliceQuotes.length === 0) {
+    lines.push("- \uFF08\u672C\u4F1A\u8BDD\u6682\u65E0\u91C7\u96C6\u5230\u7684\u7528\u6237\u539F\u8BDD\uFF09");
+  } else {
+    for (const q of sliceQuotes) {
+      const txt = String(q.text || "").replace(/\r?\n/g, "\\n");
+      const clipped = txt.length > maxQuoteChars ? txt.slice(0, maxQuoteChars - 1) + "\u2026" : txt;
+      lines.push(`- \`${q.time}\` [seq ${q.seq ?? "?"}] ${clipped}`);
+    }
+  }
+  lines.push("");
+  lines.push("### \u62A5\u9519\u539F\u6587\uFF08\u9010\u5B57\uFF09", "");
+  const sliceErrors = cap.errors.slice(-maxErrors);
+  if (sliceErrors.length === 0) {
+    lines.push("- \uFF08\u672C\u4F1A\u8BDD\u65E0\u5DE5\u5177/\u8FD0\u884C\u62A5\u9519\u8BB0\u5F55\uFF09");
+  } else {
+    for (const e of sliceErrors) {
+      const txt = String(e.text || "").replace(/\r?\n/g, "\\n");
+      const clipped = txt.length > maxErrorChars ? txt.slice(0, maxErrorChars - 1) + "\u2026" : txt;
+      lines.push(`- \`${e.time}\` [seq ${e.seq ?? "?"}] ${clipped}`);
+    }
+  }
+  lines.push("");
+  lines.push("### \u672C\u4F1A\u8BDD\u53D8\u66F4\u6587\u4EF6\uFF08\u5668\u7269\u7D22\u5F15\uFF09", "");
+  const sliceFiles = cap.changedFiles.slice(-maxArtifacts);
+  if (sliceFiles.length === 0) {
+    lines.push("- \uFF08\u6682\u65E0\u6587\u4EF6\u4FEE\u6539\u8BB0\u5F55\uFF09");
+  } else {
+    for (const f of sliceFiles) lines.push(`- \`${f}\``);
+  }
+  lines.push("");
+  if (recentL1) {
+    lines.push(recentL1, "");
+  }
+  lines.push("### \u53EF\u786E\u5B9A\u6027\u91CD\u8BFB\u7684\u526F\u672C\uFF08\u78C1\u76D8\u771F\u6E90 \u2014\u2014 \u6BD4\u6458\u8981\u53EF\u9760\uFF09", "");
+  lines.push(`- \u6D3B\u8DC3\u53F0\u8D26\uFF1A\`${paths.activePath}\``);
+  if (paths.decisionsDir) lines.push(`- \u5173\u952E\u51B3\u7B56\u5361\uFF1A\`${paths.decisionsDir}\``);
+  lines.push(`- \u5F52\u6863\u76EE\u5F55\uFF1A\`${paths.archiveDir}\``);
+  lines.push(`- \u6D3B\u52A8\u65E5\u5FD7\uFF08\u6309\u5E73\u53F0\u4E0E\u65E5\u5FD7\u914D\u7F6E\u91C7\u96C6\uFF09\uFF1A\`${paths.logDir}\``);
+  lines.push(`- \u5386\u6B21\u9010\u5B57\u80F6\u56CA\u76EE\u5F55\uFF1A\`${absDir}\``);
+  if (handoff) lines.push(`- \u6700\u65B0\u4EA4\u63A5\u5355\uFF1A\`${handoff.absPath}\``);
+  const officialPath = transcriptPath || cap.transcriptPath || resolveTranscriptPath(conversationId);
+  if (officialPath && fs14.existsSync(officialPath)) lines.push(`- \u5BBF\u4E3B\u4F1A\u8BDD\u539F\u4EF6\uFF1A\`${officialPath}\``);
+  lines.push("");
+  const body = lines.join("\n");
+  const finalRaw = settings.autoStampFingerprint && manifest.projectId ? stampFingerprint(body, { kind: "capsule", project: manifest.projectId, key: capRelInMem, brand: fingerprintBrandOf(manifest) }) : body;
+  writeFileAtomic(absPath, finalRaw);
+  appendActivityLog(projectRoot, "L0", {
+    conversationId,
+    action: "capsule_persisted",
+    summary: `\u843D\u76D8\u9010\u5B57\u80F6\u56CA\u6210\u54C1 ${capRelInMem}\uFF08${formatSourceLabel(source)}\uFF0Cseq ${startSeq}\u2013${endSeq}\uFF09`
+  });
+  return {
+    ok: true,
+    absPath,
+    capRelInMem,
+    capRelFromProj,
+    dirRel,
+    chars: finalRaw.length,
+    quotesCount: cap.userQuotes.length,
+    errorsCount: cap.errors.length,
+    changedFilesCount: cap.changedFiles.length
+  };
+}
+function formatSourceLabel(source) {
+  const warning = /^auto:(\d+%)$/.exec(source);
+  if (warning) return `\u81EA\u52A8\uFF08${warning[1]} \u8B66\u6212\u7EBF\u9884\u56FA\u5316\uFF09`;
+  const map = {
+    manual: "\u624B\u52A8\uFF08ledger_compact\uFF09",
+    "manual:slash-compact": "\u624B\u52A8\uFF08/compact \u89E6\u53D1\u6355\u83B7\uFF09",
+    "auto:official-captured": "\u81EA\u52A8\uFF08\u6355\u83B7\u5BBF\u4E3B\u538B\u7F29\uFF09",
+    "auto:token-drop": "\u81EA\u52A8\uFF08Token \u9AA4\u964D\u6355\u83B7\u5B98\u65B9\u538B\u7F29\uFF09"
+  };
+  return map[source] || String(source || "unknown");
+}
+function readShadowedStore() {
+  return readJsonSafe(shadowedStorePath(), { version: 1, bySession: {} });
+}
+function getShadowedSegments(conversationId) {
+  if (!conversationId) return [];
+  const store = readShadowedStore();
+  const arr = store.bySession?.[String(conversationId)];
+  return Array.isArray(arr) ? arr : [];
+}
+function recordShadowedSegment({
+  conversationId,
+  startSeq = 0,
+  endSeq = 0,
+  summarySeq = null,
+  nodes = 0,
+  shadowedTokens = 0,
+  source = "auto:official-captured",
+  capRel = null,
+  at = Date.now()
+}) {
+  if (!conversationId) return null;
+  const key = String(conversationId);
+  const store = readShadowedStore();
+  store.bySession = store.bySession || {};
+  const list = Array.isArray(store.bySession[key]) ? [...store.bySession[key]] : [];
+  const lo = Math.min(Number(startSeq) || 0, Number(endSeq) || 0);
+  const hi = Math.max(Number(startSeq) || 0, Number(endSeq) || 0);
+  const sumSeq = summarySeq != null && Number.isFinite(Number(summarySeq)) ? Number(summarySeq) : hi;
+  const existing = list.find((x) => x.summarySeq === sumSeq && x.source === source);
+  if (existing) return existing;
+  const rec = {
+    at,
+    summarySeq: sumSeq,
+    start: lo,
+    end: hi,
+    nodes: Number(nodes) || Math.max(1, hi - lo + 1),
+    shadowedTokens: Math.round(Number(shadowedTokens) || 0),
+    source,
+    ...capRel ? { capRel } : {}
+  };
+  list.push(rec);
+  store.bySession[key] = list;
+  writeJsonAtomic(shadowedStorePath(), store);
+  return rec;
+}
+function renderShadowedIndex(conversationId, { transcriptPath = null, maxShown = 12, compact = false } = {}) {
+  const list = getShadowedSegments(conversationId);
+  if (list.length === 0) return "";
+  const idxMax = Math.max(1, Number(maxShown) || 12);
+  const folded = list.length > idxMax ? list.length - idxMax : 0;
+  const shown = folded > 0 ? list.slice(list.length - idxMax) : list;
+  if (compact) {
+    const latest = list[list.length - 1];
+    return `> \u{1F9ED} **\u88AB\u538B\u6BB5\u8DEF\u6807\uFF08\u5171 ${list.length} \u6BB5\uFF0C\u6700\u8FD1\uFF1Aseq ${latest.start}\u2013${latest.end}\uFF09**\uFF1A\u8F68\u8FF9\u53EF\u7528\u65F6\u6309\u9700\u7528 \`ledger_recall({mode:"index", fromSeq:${latest.start}, toSeq:${latest.end}})\`` + (latest.capRel ? ` \u6216\u8BFB\u80F6\u56CA \`${latest.capRel}\`` : "") + "\u3002";
+  }
+  const lines = [
+    "### \u2605 \u88AB\u538B\u6389\u7684\u5386\u53F2\uFF1A\u53EF\u4EE5\u6309\u9700\u8BFB\u56DE\u539F\u6587\uFF08\u4E0D\u53EA\u662F\u6458\u8981\uFF09",
+    "\u4EE5\u4E0B\u4E3A\u6355\u83B7\u5230\u7684\u5386\u53F2\u533A\u95F4\u3002\u8F68\u8FF9\u4FDD\u7559\u60C5\u51B5\u7531\u5BBF\u4E3B\u51B3\u5B9A\uFF1B\u7F3A\u5931\u65F6\u53EF\u8BFB\u80F6\u56CA\u6458\u5F55\u3002"
+  ];
+  for (const x of shown) {
+    const hm = formatLocalTime(x.at || Date.now(), false).slice(5);
+    const tokPart = x.shadowedTokens > 0 ? `\uFF0C\u7EA6 ${x.shadowedTokens.toLocaleString()} tok \u6362\u4E0B` : "";
+    const capPart = x.capRel ? ` \uFF5C \u80F6\u56CA\u539F\u4EF6\uFF1A\`${x.capRel}\`` : "";
+    lines.push(
+      `- **seq ${x.start}\u2013${x.end}**\uFF08${x.nodes} \u6B65\uFF0C${hm}\uFF0C${formatSourceLabel(x.source)}${tokPart}\uFF09\u2192 \`ledger_recall({mode:"index", fromSeq:${x.start}, toSeq:${x.end}})\`${capPart}`
+    );
+  }
+  if (folded > 0) {
+    lines.push(
+      `> \u2605 \u4E0A\u9762\u4EC5\u5C55\u5F00\u6700\u8FD1 **${idxMax}** \u6BB5\uFF1B\u66F4\u65E9\u7684 **${folded}** \u6BB5\u672A\u5C55\u5F00\u4F46**\u4ECE\u672A\u5220\u9664**\uFF08\u5B8C\u6574\u8BB0\u5F55\u4FDD\u5B58\u5728 \`${shadowedStorePath()}\`\uFF09\uFF0C\u53EF\u76F4\u63A5\u8C03 \`ledger_recall\` \u6309\u66F4\u5C0F seq \u67E5\u56DE\u3002`
+    );
+  }
+  const officialPath = transcriptPath || resolveTranscriptPath(conversationId);
+  if (officialPath && fs14.existsSync(officialPath)) {
+    lines.push(`> \u2605 **\u5B98\u65B9\u4F1A\u8BDD\u539F\u4EF6**\uFF08\u6700\u540E\u56DE\u6EAF\u5E95\u724C\uFF09\uFF1A\`${officialPath}\``);
+  }
+  return lines.join("\n");
+}
+function runHighFidelityCompaction({
+  projectRoot,
+  conversationId,
+  source = "manual",
+  transcriptPath = null,
+  note = "",
+  force = false,
+  previousTokens = 0,
+  tokensBefore = 0,
+  platform = null
+} = {}) {
+  const cid = conversationId || "default";
+  const manifest = projectRoot ? readManifest(projectRoot) : null;
+  const settings = resolveEffectiveSettings(manifest, null, platform);
+  const now = /* @__PURE__ */ new Date();
+  const nowMs = now.getTime();
+  const isPostOfficial = source === "auto:official-captured" || source === "auto:token-drop" || source === "manual:slash-compact" || source.endsWith(":post-compact");
+  const preOnly = /^auto:\d+%$/.test(source) || source.endsWith(":pre-compact");
+  const gate = evaluateCompactionGate(cid, settings, {
+    nowMs,
+    force: force || isPostOfficial || preOnly
+  });
+  if (!gate.allowed) {
+    return {
+      ok: false,
+      blockedByGate: true,
+      gate,
+      error: gate.reason,
+      missing: gate.missing
+    };
+  }
+  const resolvedTranscript = resolveTranscriptPath(cid, transcriptPath);
+  const pressure = estimateTranscriptPressure(resolvedTranscript, settings.estimatedContextChars, {
+    compactionLimitTokens: settings.compactionLimitTokens || null
+  });
+  if (note && String(note).trim()) {
+    recordCapsuleMatter(cid, {
+      userQuote: `[\u538B\u7F29\u5907\u6CE8/${source}] ${String(note).trim()}`,
+      transcriptPath: resolvedTranscript,
+      seq: pressure.lastStepIdx || 0
+    });
+  }
+  const cycle = loadCycleState(cid);
+  const endSeq = isPostOfficial && pressure.lastCompactStepIndex > (cycle.lastShadowedEndSeq || 0) ? pressure.lastCompactStepIndex : pressure.lastStepIdx || 0;
+  const startSeq = cycle.lastShadowedEndSeq > 0 ? cycle.lastShadowedEndSeq + 1 : 0;
+  const nodes = Math.max(1, endSeq - startSeq + 1);
+  const curTokens = pressure.mode === "tokens" ? pressure.activeContextTokens || 0 : 0;
+  const shadowedTokens = isPostOfficial ? curTokens > 0 ? Math.max(0, (previousTokens || cycle.tokensBefore || 0) - curTokens) : 0 : curTokens;
+  let capsuleArtifact = { ok: false, skipped: "no_project" };
+  if (projectRoot && manifest && settings.highFidelityCompact !== false) {
+    capsuleArtifact = persistCapsuleArtifact(projectRoot, cid, {
+      source,
+      platform,
+      now,
+      startSeq: Math.min(startSeq, endSeq),
+      endSeq,
+      transcriptPath: resolvedTranscript
+    });
+  }
+  let shadowedRecord = null;
+  if ((isPostOfficial || source === "manual") && pressure.available && endSeq > 0 && endSeq >= startSeq) {
+    shadowedRecord = recordShadowedSegment({
+      conversationId: cid,
+      startSeq,
+      endSeq,
+      summarySeq: endSeq,
+      nodes,
+      shadowedTokens,
+      source,
+      capRel: capsuleArtifact.ok ? capsuleArtifact.capRelFromProj : null,
+      at: nowMs
+    });
+  }
+  const nextCycleCount = (cycle.cycleCount || 0) + (preOnly ? 0 : 1);
+  let decayResult = { archivedCount: 0 };
+  if ((isPostOfficial || source === "manual") && projectRoot && manifest) {
+    decayResult = decayExpiredTriageKeep(projectRoot, cid, {
+      currentCycleCount: nextCycleCount,
+      nowMs
+    });
+  }
+  const updatedCycle = saveCycleState(cid, {
+    ...preOnly ? {
+      lastPreSolidifyAt: nowMs,
+      tokensBefore: tokensBefore || curTokens,
+      preCapsule: capsuleArtifact.ok ? capsuleArtifact.capRelFromProj : null,
+      preProject: projectRoot
+    } : {
+      lastCompactCycleAt: nowMs,
+      lastShadowedEndSeq: Math.max(endSeq, cycle.lastShadowedEndSeq || 0),
+      tokensBefore: 0,
+      preCapsule: null,
+      preProject: null,
+      postCompactAnchorTokens: curTokens,
+      cycleCount: nextCycleCount
+    }
+  });
+  const keeps = getTriageKeep(cid);
+  const shadowedMarkdown = renderShadowedIndex(cid, {
+    transcriptPath: resolvedTranscript,
+    maxShown: settings.shadowedIndexMax || 12
+  });
+  const capsulePreview = renderCapsuleText(cid, settings);
+  const compactFocusBrief = [
+    `\u8BF7\u4FDD\u7559\u5F53\u524D\u9879\u76EE\uFF08${projectRoot ? path16.basename(projectRoot) : "\u672A\u9501\u5B9A"}\uFF09\u7684\u6838\u5FC3\u72B6\u6001\u4E0E\u4EE5\u4E0B\u7EA6\u675F\uFF1A`,
+    ...keeps.length > 0 ? keeps.slice(0, 8).map((k) => `- ${k}`) : ["- \u4FDD\u7559\u672A\u5B8C\u6210\u7684\u4EFB\u52A1\u5217\u8868\u3001\u5173\u952E\u6587\u4EF6\u8DEF\u5F84\u4E0E\u7528\u6237\u65E2\u5B9A\u7EA6\u675F"],
+    capsuleArtifact.ok ? `- \u538B\u7F29\u524D\u9010\u5B57\u539F\u4EF6\u5DF2\u843D\u76D8\uFF1A${capsuleArtifact.capRelFromProj}` : ""
+  ].filter(Boolean).join("\n");
+  return {
+    ok: true,
+    source,
+    gate,
+    cycle: updatedCycle,
+    keepDecay: decayResult,
+    pressure,
+    capsuleArtifact,
+    preCapsule: isPostOfficial && cycle.preProject === projectRoot ? cycle.preCapsule : null,
+    shadowedRecord,
+    shadowedMarkdown,
+    capsulePreview,
+    compactFocusBrief,
+    nextAction: [
+      preOnly ? "\u538B\u524D\u4FDD\u62A4\uFF0C\u4E0D\u63A8\u8FDB\u538B\u7F29\u5468\u671F\u3002" : isPostOfficial ? "\u5DF2\u51C6\u5907\u538B\u540E\u6062\u590D\u3002" : "\u5DF2\u5B8C\u6210\u624B\u52A8\u56FA\u5316\uFF0C\u53EF\u9644\u5E26 compactFocusBrief \u6267\u884C\u5BBF\u4E3B\u538B\u7F29\u3002",
+      capsuleArtifact.ok ? "\u80F6\u56CA\u5DF2\u843D\u76D8\u3002" : "\u672A\u751F\u6210\u80F6\u56CA\u3002",
+      shadowedRecord ? "\u5DF2\u767B\u8BB0\u5386\u53F2\u533A\u95F4\u3002" : "\u672A\u65B0\u589E\u5386\u53F2\u533A\u95F4\u3002"
+    ].join("")
+  };
+}
+
+// packages/core/src/injection.js
+import path21 from "node:path";
+
+// packages/core/src/capabilities.js
+import fs15 from "node:fs";
+import path17 from "node:path";
+function renderUnenabledCapabilitiesAndUpgrade(projectRoot, manifest) {
+  if (!manifest) return "";
+  if (manifest.protocolDeclined === true || manifest.upgradeDeclined === true) {
+    return "";
+  }
+  const paths = resolveProjectPaths(projectRoot, manifest);
+  const protoVer = protocolVersionOf(manifest, paths.manifestFile);
+  const tips = [];
+  if (!paths.isV3) {
+    tips.push(
+      `\u5F53\u524D\u9879\u76EE\u4E3A V${protoVer} \u6241\u5E73\u5E03\u5C40\uFF1B\u5982\u9700\u6E90\u7801\u4E0E\u8BB0\u5FC6\u5B8C\u5168\u9694\u79BB\uFF0C\u53EF\u5411\u4F7F\u7528\u8005\u786E\u8BA4\u540E\u5E72\u8DD1 \`ledger_migrate({op:"v3", dryRun:true})\`\u3002`
+    );
+  } else if (protoVer < PROTOCOL_V4) {
+    tips.push(
+      '\u5F53\u524D\u9879\u76EE\u4F7F\u7528\u65E7\u7248 V3 \u534F\u8BAE\uFF08`.dsh-ledger.json` + `dsh-fp-*`\uFF09\uFF1B\u5982\u9700\u5347\u7EA7\u4E3A\u8DE8\u5E73\u53F0\u4E2D\u7ACB\u7684 **V4 \u534F\u8BAE**\uFF08`.ledger-memory.json` + `ledger-fp-*`\uFF0C\u8BB0\u5FC6\u76EE\u5F55\u96F6\u642C\u5BB6\uFF09\uFF0C\u53EF\u5411\u4F7F\u7528\u8005\u786E\u8BA4\u540E\u5E72\u8DD1 `ledger_migrate({op:"v4", dryRun:true})`\u3002'
+    );
+  }
+  if (paths.isV3 && protoVer < PROTOCOL_V5) {
+    tips.push(`V${protoVer} \u53EF\u7EE7\u7EED\u539F\u5730\u4F7F\u7528\uFF0C\u4E0D\u81EA\u52A8\u8FC1\u79FB\u3002\u4EC5\u7ECF\u4F7F\u7528\u8005\u786E\u8BA4\u5347\u7EA7\u540E\uFF0C\u518D\u7528 \`ledger_migrate({op:"v5"})\` \u5206\u6279\u8865\u9F50 11 \u6001\u62AC\u5934\uFF08\u65E0\u5F85\u8865\u5361\u65F6\u76F4\u63A5\u5347\u7EA7\uFF09\u3002`);
+  }
+  const unenabled = [];
+  if (!paths.goalsDir || !fs15.existsSync(paths.goalsDir)) {
+    unenabled.push("\u76EE\u6807\u6811\uFF08`goals/`\uFF0C\u53EF\u8C03 `ledger_goals` \u542F\u7528\uFF09");
+  }
+  if (!paths.lessonsDir || !fs15.existsSync(paths.lessonsDir)) {
+    unenabled.push("\u7ECF\u9A8C\u6559\u8BAD\u5E93\uFF08`lessons/`\uFF0C\u53EF\u8C03 `ledger_lessons` \u542F\u7528\uFF09");
+  }
+  const extReg = path17.join(paths.extensionsDir, "registry.json");
+  if (!fs15.existsSync(extReg)) {
+    unenabled.push("\u81EA\u5B9A\u4E49\u6269\u5C55\u8BB0\u5FC6\uFF08`extensions/`\uFF0C\u53EF\u8C03 `ledger_extension` \u6302\u8F7D 6 \u79CD\u6A21\u5F0F\uFF09");
+  }
+  if (unenabled.length > 0) {
+    tips.push(`\u5F53\u524D\u9879\u76EE\u5C1A\u672A\u542F\u7528\u7684\u53EF\u9009\u80FD\u529B\uFF1A${unenabled.join(" \xB7 ")}\u3002`);
+  }
+  if (tips.length === 0) return "";
+  return [
+    "### \u53EF\u9009\u80FD\u529B\u4E0E\u534F\u8BAE\u63D0\u793A\uFF08\u9996\u8F6E\u6E29\u548C\u63D0\u9192\uFF09",
+    ...tips.map((t) => `- ${t}`),
+    `- \u5982\u65E0\u9700\u6B64\u7C7B\u63D0\u793A\uFF0C\u53EF\u5728 \`${paths.manifestFile}\` \u5199\u5165 \`"protocolDeclined": true\` \u6C38\u4E45\u9759\u9ED8\u3002`
+  ].join("\n");
+}
+
+// packages/core/src/v5-bridge.js
+import path19 from "node:path";
+
+// packages/core/src/v5-state.js
 import fs16 from "node:fs";
+import path18 from "node:path";
+import { execFileSync } from "node:child_process";
+var V5_STATE_MD_REL = "STATE.md";
+var V5_STATE_JSON_REL = "_v5-state-sessions.json";
+var V5_MAX_HOT_SESSIONS = 3;
+function v5GitSnapshot(projectRoot) {
+  if (typeof projectRoot !== "string" || projectRoot === "") return { branch: "", dirtyFiles: [] };
+  const opts = { cwd: projectRoot, encoding: "utf8", timeout: 1500, stdio: ["ignore", "pipe", "ignore"] };
+  let branch = "";
+  let dirtyFiles = [];
+  try {
+    branch = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], opts).trim();
+  } catch {
+    branch = "";
+  }
+  try {
+    const raw = execFileSync("git", ["status", "--porcelain"], opts).trim();
+    if (raw !== "") {
+      dirtyFiles = raw.split(/\r?\n/).slice(0, 8).map((l) => l.trim());
+    }
+  } catch {
+    dirtyFiles = [];
+  }
+  return { branch, dirtyFiles };
+}
+function v5ActiveWorkCards(memBase, info) {
+  const out = [];
+  const dirs = [
+    { kind: "decision", dirRel: info?.decisionsDir },
+    { kind: "goal", dirRel: info?.goalsDir },
+    { kind: "lesson", dirRel: info?.lessonsDir }
+  ];
+  for (const d of dirs) {
+    if (typeof d.dirRel !== "string" || d.dirRel === "") continue;
+    const dirAbs = path18.resolve(memBase, d.dirRel);
+    if (!isUnderReal2(memBase, dirAbs).ok || !fs16.existsSync(dirAbs)) continue;
+    let names = [];
+    try {
+      names = fs16.readdirSync(dirAbs).filter((f) => f.endsWith(".md") && !/^(?:INDEX|README|SECURITY)\.md$/i.test(f)).sort().reverse().slice(0, 200);
+    } catch {
+      continue;
+    }
+    for (const fileName of names) {
+      const abs = path18.join(dirAbs, fileName);
+      if (!isUnderReal2(memBase, abs).ok) continue;
+      const txt = readLocalCard(abs, info, d.kind + "s");
+      if (txt === void 0) continue;
+      const h = parseV5Header(txt);
+      if (h.status !== "in_progress" && h.status !== "blocked") continue;
+      out.push({
+        key: fileName.replace(/\.md$/i, ""),
+        status: h.status,
+        statusLabel: h.statusLabel,
+        title: h.title || fileName.replace(/\.md$/i, ""),
+        progress: h.progress || h.summary || ""
+      });
+      if (out.length >= 8) return out;
+    }
+  }
+  return out;
+}
+function v5LatestL1Line(memBase, info) {
+  const logRel = info?.logRel || "_ledger-log";
+  const logAbs = path18.resolve(memBase, logRel);
+  if (!isUnderReal2(memBase, logAbs).ok || !fs16.existsSync(logAbs)) return "";
+  try {
+    const months = fs16.readdirSync(logAbs).filter((d) => /^\d{4}-\d{2}$/.test(d)).sort().reverse();
+    for (const m of months) {
+      const mAbs = path18.join(logAbs, m);
+      if (!isUnderReal2(memBase, mAbs).ok) continue;
+      const weeks = fs16.readdirSync(mAbs).filter((d) => /^week\d+$/i.test(d)).sort((a, b) => Number(b.slice(4)) - Number(a.slice(4)));
+      for (const w of weeks) {
+        const fAbs = path18.join(mAbs, w, "L1-turns.md");
+        if (!fs16.existsSync(fAbs) || !isUnderReal2(memBase, fAbs).ok) continue;
+        const txt = readTextSafe2(fAbs) ?? "";
+        const lines = txt.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith("- "));
+        if (lines.length > 0) return lines[lines.length - 1].slice(0, 200);
+      }
+    }
+  } catch {
+  }
+  return "";
+}
+function readV5HotSessions(memBase, strict = false) {
+  const abs = path18.join(memBase, V5_STATE_JSON_REL);
+  const invalid = strict ? void 0 : [];
+  if (!isUnderReal2(memBase, abs).ok) return invalid;
+  try {
+    const j = JSON.parse(fs16.readFileSync(abs, "utf8"));
+    if (!Array.isArray(j?.sessions)) return invalid;
+    const rows = j.sessions.filter((s) => typeof s?.sessionId === "string" && s.sessionId);
+    if (strict && rows.length !== j.sessions.length) return invalid;
+    return rows.slice(0, V5_MAX_HOT_SESSIONS);
+  } catch (err) {
+    return err.code === "ENOENT" ? [] : invalid;
+  }
+}
+function sessionLabel(id, sessions) {
+  let n = id.startsWith("session-") ? 16 : 8;
+  while (n < id.length && sessions.some((s) => s.sessionId !== id && s.sessionId.startsWith(id.slice(0, n)))) n++;
+  return id.slice(0, n);
+}
+function refreshV5StateFile(projectRoot, memBase, info, opts = {}) {
+  if (typeof memBase !== "string" || memBase === "") return { ok: false };
+  const gitSnap = v5GitSnapshot(projectRoot);
+  const activeCards = v5ActiveWorkCards(memBase, info);
+  const latestL1 = v5LatestL1Line(memBase, info);
+  const meter = readV5WorkMeter(memBase);
+  const sessions = Array.isArray(opts.sessions) ? opts.sessions : readV5HotSessions(memBase);
+  const now = formatLocalTime(/* @__PURE__ */ new Date());
+  const pv = Number.isFinite(info?.manifest?.protocolVersion) ? Math.floor(info.manifest.protocolVersion) : 1;
+  const legacyBacklogCount = scanV5LegacyBacklog(memBase, info).length;
+  const coolingEval = typeof info?.activeText === "string" && info.activeText !== "" ? evaluateV5CoolingCandidates(info.activeText, meter) : { candidates: [] };
+  const lines = [
+    `# \u5F53\u524D\u72B6\u6001\uFF08STATE \xB7 \u81EA\u52A8\u5237\u65B0\u4E8E ${now}\uFF09`,
+    "",
+    "## \u4E00\u3001\u9879\u76EE\u6B64\u523B\u5168\u8C8C\uFF08\u63D2\u4EF6 0 AI \u81EA\u52A8\u805A\u5408\uFF09",
+    `- **\u534F\u8BAE\u4E0E\u523B\u5EA6**\uFF1AV${pv}${legacyBacklogCount > 0 ? `\uFF08\u5F85\u8865 V5 \u62AC\u5934 ${legacyBacklogCount} \u5F20\uFF0C\u53EF\u7528 \`ledger_migrate({op:"v5"})\`\uFF09` : "\uFF08V5 \u62AC\u5934\u5DF2\u9F50\uFF09"} \xB7 **\u5206\u652F**\uFF1A${gitSnap.branch || "\uFF08\u975E Git \u6216\u672A\u68C0\u51FA\uFF09"} \xB7 **\u7D2F\u8BA1\u51C0\u4EA7\u51FA**\uFF1A${meter.ok === false ? meter.reason : meter.cumOutputTokens.toLocaleString("en-US") + " outputTokens"}`
+  ];
+  if (coolingEval.candidates.length > 0) {
+    lines.push(
+      `- **\u51B7\u5374\u5019\u9009\uFF08\u53EF\u7528 \`ledger_archive({blocks:[...]})\` \u4F4E\u95E8\u69DB\u4E0B\u6C89\uFF09**\uFF1A${coolingEval.candidates.slice(0, 4).map((c) => `${c.id}\u300C${c.key}\u300D\u2192${c.suggestedLabel}`).join(" \xB7 ")}`
+    );
+  }
+  if (gitSnap.dirtyFiles.length > 0) {
+    lines.push(`- **\u5DE5\u4F5C\u533A\u8FD1\u671F\u53D8\u52A8**\uFF1A${gitSnap.dirtyFiles.join(" \xB7 ")}`);
+  }
+  if (latestL1 !== "") {
+    lines.push(`- **\u6700\u8FD1 L1 \u7126\u70B9**\uFF1A${latestL1.replace(/^-\s*/, "")}`);
+  }
+  if (activeCards.length > 0) {
+    lines.push("- **\u63A8\u8FDB\u4E2D / \u53D7\u963B\u5361\u7247**\uFF1A");
+    for (const c of activeCards) {
+      lines.push(`  - \`${c.key}\` [${c.statusLabel}] ${c.title}${c.progress ? ` \u2014\u2014 ${c.progress.slice(0, 80)}` : ""}`);
+    }
+  } else {
+    lines.push("- **\u63A8\u8FDB\u4E2D / \u53D7\u963B\u5361\u7247**\uFF1A\uFF08\u6682\u65E0\u663E\u5F0F\u6807\u8BB0 `in_progress` / `blocked` \u7684 V5 \u5361\u7247\uFF09");
+  }
+  const overview = lines.join("\n");
+  lines.push("");
+  lines.push("## \u4E8C\u3001\u6700\u8FD1\u4F1A\u8BDD\u70ED\u73B0\u573A\uFF08\u6309\u4F1A\u8BDD\u9694\u79BB \xB7 \u4FDD\u7559\u6700\u8FD1 3 \u573A\uFF09");
+  if (sessions.length === 0) {
+    lines.push("- \uFF08\u5C1A\u65E0\u4F1A\u8BDD\u70ED\u73B0\u573A\u8BB0\u5F55\uFF1B\u53EF\u5728 `ledger_write` / `ledger_log_write` \u4F20 `hotState` \u987A\u5E26\u5237\u65B0\uFF09");
+  } else {
+    for (const s of sessions) {
+      const shortId = sessionLabel(s.sessionId, sessions);
+      lines.push(`### \u4F1A\u8BDD \`${shortId}\`\uFF08${s.updatedAt || ""}\uFF09`);
+      if (s.cursor) lines.push(`- **\u5F53\u524D\u6E38\u6807**\uFF1A${s.cursor}`);
+      if (s.nextAction) lines.push(`- **\u7D27\u63A5\u7740\u505A**\uFF1A${s.nextAction}`);
+      if (Array.isArray(s.deadEnds) && s.deadEnds.length > 0) {
+        lines.push(`- **\u521A\u6392\u9664\u7684\u6B7B\u8DEF\uFF08\u522B\u91CD\u8E29\uFF09**\uFF1A${s.deadEnds.join("\uFF1B")}`);
+      }
+      if (Array.isArray(s.tempRules) && s.tempRules.length > 0) {
+        lines.push(`- **\u672C\u8F6E\u4E34\u65F6\u7EA6\u675F**\uFF1A${s.tempRules.join("\uFF1B")}`);
+      }
+    }
+  }
+  const md = `${lines.join("\n")}
+`;
+  ensureDir(memBase);
+  const abs = path18.join(memBase, V5_STATE_MD_REL);
+  const wr = writeFileAtomic2(abs, md);
+  return { ok: wr.ok === true, relPath: V5_STATE_MD_REL, text: md, overview, sessions };
+}
+function renderV5StateInjectionBlock(projectRoot, memBase, info, currentSid) {
+  const res = refreshV5StateFile(projectRoot, memBase, info);
+  if (res.ok !== true || typeof res.text !== "string") return "";
+  const clip2 = (s, n) => s.length > n ? `${s.slice(0, n - 1)}\u2026` : s;
+  const sessions = [...res.sessions].sort((a, b) => Number(b.sessionId === currentSid) - Number(a.sessionId === currentSid));
+  const hot = sessions.map((s) => {
+    const own = s.sessionId === currentSid;
+    const fields = [`- ${own ? "\u5F53\u524D\u4F1A\u8BDD" : "\u4EA4\u63A5\u53C2\u8003"} \`${sessionLabel(s.sessionId, sessions)}\``];
+    if (s.cursor) fields.push(`\u6E38\u6807\uFF1A${s.cursor}`);
+    if (s.nextAction) fields.push(`\u4E0B\u4E00\u6B65\uFF1A${s.nextAction}`);
+    if (s.deadEnds?.length && Array.isArray(s.deadEnds)) fields.push(`\u6B7B\u8DEF\uFF1A${s.deadEnds.join("\uFF1B")}`);
+    if (own && Array.isArray(s.tempRules) && s.tempRules.length) fields.push(`\u672C\u8F6E\u4E34\u65F6\u7EA6\u675F\uFF1A${s.tempRules.join("\uFF1B")}`);
+    return clip2(fields.join(" \xB7 ").replace(/[\r\n]+/g, " "), own ? 340 : 160);
+  });
+  const title = "\n\n### \u6B64\u523B\u72B6\u6001\u951A\u70B9\n";
+  const tail = hot.length ? `
+## \u4E8C\u3001\u6700\u8FD1\u4F1A\u8BDD\u70ED\u73B0\u573A
+${hot.join("\n")}` : "";
+  return title + clip2(res.overview, 1200 - title.length - tail.length) + tail;
+}
+
+// packages/core/src/v5-bridge.js
+function v5Context(projectRoot) {
+  if (!projectRoot) return null;
+  const manifest = readManifest(projectRoot);
+  if (!manifest?.memoryRoot) return null;
+  const paths = resolveProjectPaths(projectRoot, manifest);
+  const memBase = paths.memoryRoot;
+  if (resolveRealSafe(memBase) === paths.projectRoot || !isUnderReal(paths.projectRoot, memBase)) return null;
+  for (const name of ["STATE.md", "_v5-state-sessions.json", "_v5-work-meter.json", "_v5-upgrade-progress.json"]) {
+    const check2 = refuseMemoryRoleCollision(memBase, manifest, "v5-sidecar", path19.join(memBase, name), { writing: true });
+    if (!check2.ok) return null;
+  }
+  const active = readCoreDocument(projectRoot);
+  return { memBase, info: {
+    manifest,
+    projectRoot: paths.projectRoot,
+    activeText: active.content,
+    activeRel: manifest.active,
+    activeEtag: active.etag,
+    relocated: active.relocated,
+    logRel: manifest.logDir,
+    decisionsDir: manifest.decisionsDir,
+    goalsDir: manifest.goalsDir,
+    lessonsDir: manifest.lessonsDir
+  } };
+}
+
+// packages/core/src/v5-recall.js
+import fs17 from "node:fs";
+import path20 from "node:path";
+
+// packages/core/src/v5-tokens.js
+function tokenize(text) {
+  const out = [];
+  const s = String(text ?? "").toLowerCase();
+  for (const m of s.matchAll(/[a-z0-9_][a-z0-9_.$-]{1,}/g)) {
+    if (m[0].length >= 2) out.push(m[0]);
+  }
+  for (const seg of s.matchAll(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+/g)) {
+    const cs = [...seg[0]];
+    if (cs.length === 1) out.push(cs[0]);
+    for (let i = 0; i + 1 < cs.length; i += 1) out.push(cs[i] + cs[i + 1]);
+  }
+  return out;
+}
+function anchorsOf(text) {
+  const s = String(text ?? "");
+  const set = /* @__PURE__ */ new Set();
+  for (const m of s.matchAll(/\bD\d{1,3}\b/g)) set.add(m[0].toLowerCase());
+  for (const m of s.matchAll(/[A-Za-z_][A-Za-z0-9_.$-]{2,}/g)) set.add(m[0].toLowerCase());
+  for (const m of s.matchAll(/\d+(?:\.\d+)?\s*(?:%|k|K|token|tok)(?![a-z])/g)) {
+    set.add(m[0].replace(/\s+/g, "").toLowerCase());
+    const n = m[0].match(/^(\d+(?:\.\d+)?)/);
+    if (n) set.add(`${n[1]}%`);
+  }
+  return [...set].filter((x) => x.length >= 2 && x.length <= 64);
+}
+
+// packages/core/src/v5-recall.js
+var V5_RECALL_MAX_DECISIONS = 3;
+var V5_RECALL_MAX_LESSONS = 2;
+var V5_MAX_CARDS_PER_AREA = 600;
+var _v5ZhSegmenter;
+function v5SegmentWords(text) {
+  const out = new Set(tokenize(text));
+  try {
+    if (_v5ZhSegmenter === void 0 && typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+      _v5ZhSegmenter = new Intl.Segmenter("zh-CN", { granularity: "word" });
+    }
+    if (_v5ZhSegmenter) {
+      for (const seg of _v5ZhSegmenter.segment(String(text ?? ""))) {
+        if (!seg.isWordLike) continue;
+        const w = seg.segment.trim().toLowerCase();
+        if (w.length >= 2) out.add(w);
+      }
+    }
+  } catch {
+  }
+  return out;
+}
+function scanV5CardsForRecall(memBase, info) {
+  const cards = [];
+  if (typeof memBase !== "string" || memBase === "") return cards;
+  const areas = [
+    { kind: "decisions", dirRel: info?.decisionsDir },
+    { kind: "lessons", dirRel: info?.lessonsDir },
+    { kind: "goals", dirRel: info?.goalsDir }
+  ];
+  for (const a of areas) {
+    if (typeof a.dirRel !== "string" || a.dirRel === "") continue;
+    const dirAbs = path20.resolve(memBase, a.dirRel);
+    if (!isUnderReal2(memBase, dirAbs).ok || !fs17.existsSync(dirAbs)) continue;
+    let names = [];
+    try {
+      names = fs17.readdirSync(dirAbs).filter((f) => f.endsWith(".md") && !/^(?:INDEX|README|SECURITY)\.md$/i.test(f)).sort().slice(-V5_MAX_CARDS_PER_AREA);
+    } catch {
+      continue;
+    }
+    for (const fileName of names) {
+      const abs = path20.join(dirAbs, fileName);
+      if (!isUnderReal2(memBase, abs).ok) continue;
+      const raw = readLocalCard(abs, info, a.kind);
+      if (raw === void 0) continue;
+      const key = fileName.replace(/\.md$/i, "");
+      const header = parseV5Header(raw);
+      cards.push({
+        kind: a.kind,
+        key,
+        relPath: toGitRel(memBase, abs),
+        header,
+        headSnippet: raw.slice(0, 2400)
+      });
+    }
+  }
+  return cards;
+}
+function v5ResolveRedirect(card, byKey) {
+  let cur = card;
+  const seen = /* @__PURE__ */ new Set([cur.key]);
+  for (let hop = 0; hop < 5; hop++) {
+    if (cur.header.status !== "superseded" || !cur.header.replacedBy) break;
+    const nextKey = cur.header.replacedBy;
+    if (seen.has(nextKey)) break;
+    const target = byKey.get(nextKey);
+    if (!target) break;
+    seen.add(nextKey);
+    cur = target;
+  }
+  return cur;
+}
+function renderV5MemoryMap2(memBase, info, opts = {}) {
+  const cards = scanV5CardsForRecall(memBase, info);
+  if (cards.length === 0) return "";
+  const activeRegular = [];
+  const warnings = [];
+  const retiredCounts = { done: 0, superseded: 0, deferred: 0, deprecated: 0 };
+  const scopeStats = /* @__PURE__ */ new Map();
+  for (const c of cards) {
+    const st = c.header.status;
+    const spec = v5StatusSpecOf(st);
+    if (st === "done" || st === "superseded" || st === "deferred" || st === "deprecated") {
+      retiredCounts[st]++;
+    }
+    if (spec.inWarningPool) {
+      warnings.push(c);
+    } else if (spec.inRegularMap) {
+      activeRegular.push(c);
+    }
+    if (st !== "superseded" && st !== "deprecated") {
+      const scopes = c.header.scope.length > 0 ? c.header.scope : [c.kind === "lessons" ? "\u7ECF\u9A8C\u4E0E\u6559\u8BAD" : c.kind === "goals" ? "\u76EE\u6807\u6811" : "\u672A\u5F52\u7C7B\u4E13\u9898"];
+      for (const sc of scopes) {
+        const prev = scopeStats.get(sc) ?? { active: 0, done: 0, warning: 0 };
+        if (spec.inWarningPool) prev.warning++;
+        else if (st === "done" || st === "deferred") prev.done++;
+        else prev.active++;
+        scopeStats.set(sc, prev);
+      }
+    }
+  }
+  activeRegular.sort((a, b) => {
+    const wa = v5StatusSpecOf(a.header.status).weightMultiplier;
+    const wb = v5StatusSpecOf(b.header.status).weightMultiplier;
+    if (wb !== wa) return wb - wa;
+    const da = a.header.updated || a.header.created || "";
+    const db = b.header.updated || b.header.created || "";
+    if (db !== da) return db.localeCompare(da);
+    return b.key.localeCompare(a.key);
+  });
+  const topK = Number.isFinite(opts.limit) && opts.limit > 0 ? opts.limit : 6;
+  const lines = [
+    "### \u8BB0\u5FC6\u5730\u56FE 2.0\uFF0811 \u6001\u786C\u8FC7\u6EE4 \xB7 \u53BB\u6C34\u5206\u5E72\u8D27\u7248\uFF09",
+    `> \u5171\u626B ${cards.length} \u5F20\u5361\uFF1A\u73B0\u884C\u6D3B\u8DC3 ${activeRegular.length} \xB7 \u8D1F\u5411\u9632\u91CD\u8E29 ${warnings.length} \xB7 \u5386\u53F2\u7EC8\u7ED3\uFF08\u5B8C\u6210 ${retiredCounts.done} / \u5DF2\u66FF\u4EE3 ${retiredCounts.superseded} / \u6401\u7F6E ${retiredCounts.deferred} / \u5E9F\u5F03 ${retiredCounts.deprecated}\uFF0C\u5DF2\u81EA\u52A8\u9000\u51FA\u5E38\u89C4\u699C\uFF09`
+  ];
+  const topScopes = [...scopeStats.entries()].sort((a, b) => b[1].active + b[1].warning - (a[1].active + a[1].warning)).slice(0, 10);
+  if (topScopes.length > 0) {
+    lines.push(
+      `- **\u4E13\u9898\u5206\u5E03**\uFF1A${topScopes.map(([k, v]) => `${k}(\u6D3B${v.active}${v.warning ? `/\u8B66${v.warning}` : ""}${v.done ? `/\u5B8C${v.done}` : ""})`).join(" \xB7 ")}`
+    );
+  }
+  const featured = activeRegular.slice(0, topK);
+  for (const c of featured) {
+    lines.push(renderV5MicroCapsule(c.key, c.header, { maxLen: 68 }));
+  }
+  return `
+
+${lines.join("\n")}`;
+}
+function runV5DynamicRecall(memBase, info, signal = {}) {
+  const userText = String(signal.userText ?? "").trim();
+  const recentFiles = Array.isArray(signal.recentFiles) ? signal.recentFiles.filter(Boolean) : [];
+  const recentErrors = Array.isArray(signal.recentErrors) ? signal.recentErrors.filter(Boolean) : [];
+  const taskHint = String(signal.taskHint ?? "").trim();
+  if (userText === "" && recentFiles.length === 0 && recentErrors.length === 0 && taskHint === "") {
+    return void 0;
+  }
+  const cards = scanV5CardsForRecall(memBase, info);
+  if (cards.length === 0) return void 0;
+  const byKey = new Map(cards.map((c) => [c.key, c]));
+  const combinedQuery = [userText, taskHint, ...recentErrors.slice(0, 2)].filter(Boolean).join("\n");
+  const queryLower = combinedQuery.toLowerCase();
+  const queryPaths = queryLower.replace(/\\/g, "/");
+  const explicitKeys = new Set(queryLower.match(/\b[delg]\d+\b/g) ?? []);
+  const queryWords = v5SegmentWords(combinedQuery);
+  const queryAnchors = new Set(anchorsOf(combinedQuery));
+  const normRecentFiles = recentFiles.map((f) => String(f).replace(/\\/g, "/").toLowerCase());
+  const alreadyPushed = signal.alreadyPushed instanceof Set ? signal.alreadyPushed : /* @__PURE__ */ new Set();
+  const triggerDocFreq = /* @__PURE__ */ new Map();
+  for (const c of cards) {
+    for (const tr of c.header.triggers) {
+      const k = tr.toLowerCase();
+      triggerDocFreq.set(k, (triggerDocFreq.get(k) ?? 0) + 1);
+    }
+  }
+  const maxTriggerDf = Math.max(3, Math.ceil(cards.length * 0.2));
+  const scoredDecisions = [];
+  const scoredLessons = [];
+  for (const rawCard of cards) {
+    const st = rawCard.header.status;
+    if (st === "deprecated") continue;
+    const targetCard = st === "superseded" ? v5ResolveRedirect(rawCard, byKey) : rawCard;
+    if (targetCard.header.status === "deprecated" || targetCard.header.status === "superseded") continue;
+    if (alreadyPushed.has(targetCard.key)) continue;
+    let score = 0;
+    const reasons = [];
+    for (const cf of rawCard.header.files) {
+      const cfl = cf.replace(/\\/g, "/").toLowerCase();
+      const base = path20.basename(cfl);
+      if (normRecentFiles.some(
+        (rf) => rf === cfl || rf.endsWith(`/${cfl}`)
+      )) {
+        score += 12;
+        reasons.push(`\u6587\u4EF6 ${path20.basename(cf)}`);
+        break;
+      }
+      if (base.length >= 5 && (queryPaths.includes(cfl) || queryAnchors.has(base) && !queryPaths.includes(`/${base}`))) {
+        score += 7;
+        reasons.push(`\u63D0\u53CA ${path20.basename(cf)}`);
+        break;
+      }
+    }
+    for (const tr of rawCard.header.triggers) {
+      const tl = tr.toLowerCase();
+      if (tl.length < 2) continue;
+      if (queryLower.includes(tl)) {
+        const df = triggerDocFreq.get(tl) ?? 1;
+        const w = df > maxTriggerDf ? 2 : 9;
+        score += w;
+        reasons.push(`\u62CC\u96F7\u300C${tr}\u300D`);
+        if (reasons.length >= 2) break;
+      }
+    }
+    if (explicitKeys.has(rawCard.key.toLowerCase())) {
+      score += 16;
+      reasons.unshift(`\u5361\u53F7 ${rawCard.key}`);
+    }
+    const body = rawCard.headSnippet.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "").replace(/^>\s*\*\*(?:V5抬头|范围与触发|替代关系)\*\*.*$/gm, "");
+    const cardAnchors = anchorsOf(`${rawCard.header.title} ${rawCard.header.summary} ${body.slice(0, 800)}`);
+    let anchorHits = 0;
+    for (const a of cardAnchors) {
+      if (queryAnchors.has(a)) {
+        anchorHits++;
+        if (reasons.length < 2) reasons.push(`\u951A\u70B9 ${a}`);
+      }
+    }
+    if (anchorHits > 0) score += Math.min(14, anchorHits * 6);
+    const cardText = `${rawCard.header.title} ${rawCard.header.scope.join(" ")} ${rawCard.header.summary} ${rawCard.header.rationale}`;
+    const cardWords = v5SegmentWords(cardText);
+    let wordOverlap = 0;
+    for (const w of queryWords) {
+      if (cardWords.has(w)) wordOverlap++;
+    }
+    if (wordOverlap >= 2) {
+      score += Math.min(10, wordOverlap * 2.2);
+      if (reasons.length === 0) reasons.push(`\u8BCD\u6CD5\u91CD\u53E0\xD7${wordOverlap}`);
+    }
+    const spec = v5StatusSpecOf(targetCard.header.status);
+    if (spec.inWarningPool) {
+      score *= 1.25;
+    } else if (targetCard.header.status === "done" || targetCard.header.status === "deferred") {
+      score *= 0.65;
+    } else if (targetCard.header.legacy) {
+      score *= 0.85;
+    } else {
+      score *= Math.max(0.85, spec.weightMultiplier);
+    }
+    const minScore = targetCard.kind === "lessons" ? 7.5 : 8.5;
+    if (score < minScore) continue;
+    const item = {
+      card: targetCard,
+      score,
+      why: reasons.slice(0, 2).join(" + ") || "\u4E3B\u9898\u5339\u914D",
+      redirectedFrom: targetCard.key !== rawCard.key ? rawCard.key : void 0
+    };
+    if (targetCard.kind === "lessons") scoredLessons.push(item);
+    else scoredDecisions.push(item);
+  }
+  const dedupTop = (arr, limit) => {
+    const best = /* @__PURE__ */ new Map();
+    for (const it of arr) {
+      const prev = best.get(it.card.key);
+      if (!prev || it.score > prev.score) best.set(it.card.key, it);
+    }
+    return [...best.values()].sort((a, b) => b.score - a.score || a.card.key.localeCompare(b.card.key)).slice(0, limit);
+  };
+  const quota = (n, cap) => Number.isFinite(n) ? Math.max(0, Math.min(Math.floor(n), cap)) : cap;
+  const maxDec = quota(signal.maxDecisions, V5_RECALL_MAX_DECISIONS);
+  const maxLes = quota(signal.maxLessons, V5_RECALL_MAX_LESSONS);
+  const topDecisions = dedupTop(scoredDecisions, maxDec);
+  const topLessons = dedupTop(scoredLessons, maxLes);
+  if (topDecisions.length === 0 && topLessons.length === 0) return void 0;
+  const lines = ["\n\n> \u{1F3AF} **V5 \u52A8\u6001\u8BB0\u5FC6\u5524\u9192\uFF08\u96F6 AI \xB7 \u4EC5\u547D\u4E2D\u63A8\u9001\uFF0C\u514D\u91CD\u590D\u67E5\u76D8\uFF09**"];
+  if (topDecisions.length > 0) {
+    for (const it of topDecisions) {
+      const redirNote = it.redirectedFrom ? `\u7531\u65E7\u5361 ${it.redirectedFrom} \u81EA\u52A8\u91CD\u5B9A\u5411 \xB7 ` : "";
+      lines.push(renderV5MicroCapsule(it.card.key, it.card.header, { maxLen: 74, why: `${redirNote}${it.why}` }));
+    }
+  }
+  if (topLessons.length > 0) {
+    for (const it of topLessons) {
+      const redirNote = it.redirectedFrom ? `\u7531\u65E7\u5361 ${it.redirectedFrom} \u91CD\u5B9A\u5411 \xB7 ` : "";
+      lines.push(renderV5MicroCapsule(it.card.key, it.card.header, { maxLen: 74, why: `${redirNote}${it.why}` }));
+    }
+  }
+  return {
+    text: lines.join("\n"),
+    pushedKeys: [...topDecisions.map((x) => x.card.key), ...topLessons.map((x) => x.card.key)],
+    decisions: topDecisions.map((x) => ({ key: x.card.key, score: Number(x.score.toFixed(1)), why: x.why })),
+    lessons: topLessons.map((x) => ({ key: x.card.key, score: Number(x.score.toFixed(1)), why: x.why }))
+  };
+}
+
+// packages/core/src/injection.js
+function sessionStatePath(conversationId) {
+  const safeId = String(conversationId || "default").replace(/[^a-zA-Z0-9_-]/g, "_");
+  return path21.join(getPluginDataDir(), `session-state-${safeId}.json`);
+}
+function blockHistoryPath(projectRoot) {
+  const safe = fnv1a(String(projectRoot || "default"));
+  return path21.join(getPluginDataDir(), `block-history-${safe}.json`);
+}
+function loadSessionState(conversationId) {
+  return readJsonSafe(sessionStatePath(conversationId), {
+    conversationId,
+    lastInjectedHash: null,
+    lastRevision: null,
+    lastBroadcastSeq: 0,
+    firedPressureTiers: [],
+    lastCompactDetected: false,
+    lastCompactCount: 0,
+    lastObservedTokens: 0,
+    touchedFilesThisTurn: [],
+    ledgerWrittenAt: 0,
+    triageDoneAt: 0,
+    fileModifiedAt: 0,
+    pendingReceipts: [],
+    turnOwed: false,
+    lastUserTurnSig: null,
+    queriedMemoryThisTurn: false,
+    epilogueSentThisTurn: false
+  });
+}
+function saveSessionState(conversationId, state) {
+  writeJsonAtomic(sessionStatePath(conversationId), state);
+}
+function markMemoryQueried(conversationId) {
+  if (!conversationId) return;
+  const st = loadSessionState(conversationId);
+  if (!st.queriedMemoryThisTurn) {
+    st.queriedMemoryThisTurn = true;
+    saveSessionState(conversationId, st);
+  }
+}
+function markFileModified(conversationId, filePath) {
+  if (!conversationId) return;
+  const st = loadSessionState(conversationId);
+  st.fileModifiedAt = Date.now();
+  st.owedReminderAt = null;
+  if (filePath && !st.touchedFilesThisTurn.includes(filePath)) {
+    st.touchedFilesThisTurn.push(filePath);
+    if (st.touchedFilesThisTurn.length > 50) st.touchedFilesThisTurn = st.touchedFilesThisTurn.slice(-50);
+  }
+  st.turnOwed = true;
+  st.needsLedgerWrite = true;
+  st.needsTriage = true;
+  saveSessionState(conversationId, st);
+  markCycleEvent(conversationId, "modify", st.fileModifiedAt);
+}
+function markLedgerProgress(conversationId, { kind = "write", receipt = null } = {}) {
+  if (!conversationId) return;
+  const st = loadSessionState(conversationId);
+  const now = Date.now();
+  if (kind === "write") {
+    st.ledgerWrittenAt = now;
+    st.needsLedgerWrite = false;
+  }
+  if (kind === "write" || kind === "log") {
+    markCycleEvent(conversationId, "flush", now);
+  }
+  if (kind === "triage") {
+    st.triageDoneAt = now;
+    st.needsTriage = false;
+    markCycleEvent(conversationId, "triage", now);
+  }
+  if (kind === "write" || kind === "triage") {
+    st.turnOwed = Boolean((st.needsLedgerWrite ?? st.ledgerWrittenAt < st.fileModifiedAt) || st.needsTriage);
+    st.owedReminderAt = null;
+  }
+  if (receipt) {
+    st.pendingReceipts.push(`${formatLocalTime(now, true)} ${receipt}`);
+    if (st.pendingReceipts.length > 10) st.pendingReceipts = st.pendingReceipts.slice(-10);
+  }
+  saveSessionState(conversationId, st);
+}
+function splitMarkdownBlocks(rawText) {
+  const clean = stripFingerprints(rawText || "");
+  const lines = clean.split(/\r?\n/).filter((l) => !isFingerprintLine2(l));
+  const blocks = [];
+  let current = { heading: "\u5934\u90E8\u603B\u7EB2", lines: [] };
+  for (const line of lines) {
+    const m = line.match(/^##\s+(.+)$/);
+    if (m) {
+      if (current.lines.length > 0) blocks.push({ ...current, text: current.lines.join("\n").trim() });
+      current = { heading: m[1].trim(), lines: [line] };
+    } else {
+      current.lines.push(line);
+    }
+  }
+  if (current.lines.length > 0) {
+    blocks.push({ ...current, text: current.lines.join("\n").trim() });
+  }
+  return blocks;
+}
+function updateAndLoadBlockHistory(projectRoot, blocks, maxHistory = 30) {
+  if (!projectRoot) return {};
+  const p = blockHistoryPath(projectRoot);
+  const hist = readJsonSafe(p, {});
+  const now = Date.now();
+  let changed = false;
+  for (const b of blocks) {
+    const hash = fnv1a(b.text);
+    const prev = hist[b.heading];
+    if (!prev || prev.hash !== hash) {
+      hist[b.heading] = { hash, updatedAt: now, hits: (prev?.hits || 0) + 1 };
+      changed = true;
+    }
+  }
+  const keys = Object.keys(hist);
+  const limit = Math.max(5, Number(maxHistory) || 30);
+  if (keys.length > limit) {
+    const sorted = keys.sort((a, b) => (hist[b]?.updatedAt || 0) - (hist[a]?.updatedAt || 0)).slice(0, limit);
+    const trimmed = {};
+    for (const k of sorted) trimmed[k] = hist[k];
+    writeJsonAtomic(p, trimmed);
+    return trimmed;
+  }
+  if (changed) writeJsonAtomic(p, hist);
+  return hist;
+}
+function scoreLedgerBlock(block, idx, { anchorNames = [], blockHistory = {}, settings = {} } = {}) {
+  const principleFloor = Number(settings.weightPrincipleScore ?? 85);
+  const doneCap = Number(settings.weightDoneCap ?? 25);
+  const heading = String(block.heading || "");
+  const text = String(block.text || "");
+  const reasons = [];
+  let score = idx === 0 ? 75 : 45;
+  if (idx === 0) reasons.push("\u5934\u90E8\u603B\u7EB2");
+  const isPrinciple = /(?:总纲|原则|底线|红线|铁律|约束|规范|严禁|禁止)/.test(heading) || /(?:严禁|铁律|红线|根本原则)/.test(text.slice(0, 300));
+  const isActiveWork = /(?:当前|进展|进度|下一步|待办|进行中|阻塞|风险|必做|TODO|FIXME)/i.test(heading) || /-\s*\[\s\]/.test(text);
+  const isDoneOnly = /(?:已完成|已归档|已处理|已过期|历史归档|作废|废弃)/.test(heading) || /变更登记/.test(heading) || text.includes("- [x]") && !/-\s*\[\s\]/.test(text) && !isPrinciple && idx > 0;
+  if (isActiveWork) {
+    score += 25;
+    reasons.push("\u6D3B\u8DC3\u8FDB\u5C55");
+  }
+  if (settings.fileAnchor !== false && anchorNames.length > 0) {
+    const low = text.toLowerCase();
+    if (anchorNames.some((n) => n && low.includes(n))) {
+      score += 18;
+      reasons.push("\u805A\u7126\u6587\u4EF6\u547D\u4E2D");
+    }
+  }
+  const hRec = blockHistory[heading];
+  if (hRec && Date.now() - (hRec.updatedAt || 0) < 6 * 3600 * 1e3) {
+    score += 10;
+    reasons.push("\u8FD1\u671F\u70ED\u6539");
+  }
+  if (isPrinciple) {
+    score = Math.max(score, principleFloor);
+    reasons.push(`\u539F\u5219\u4FDD\u5E95\u2265${principleFloor}`);
+  }
+  if (isDoneOnly && !isPrinciple) {
+    score = Math.min(score, doneCap);
+    reasons.push(`\u5B8C\u6210\u5C01\u9876\u2264${doneCap}`);
+  }
+  const clamped = Math.max(0, Math.min(100, Math.round(score)));
+  return {
+    ...block,
+    idx,
+    score: clamped,
+    reasons
+  };
+}
+function renderActiveForInjection(activeContent, settings, anchoredFiles = [], { projectRoot = null, foldDoneOnCompaction = false, maxCharsOverride = 0 } = {}) {
+  const baseMax = maxCharsOverride > 0 ? maxCharsOverride : Number(settings?.maxReadChars) || 32e3;
+  const maxReadChars = Math.max(800, baseMax);
+  const clipMax = (txt) => txt.length > maxReadChars ? `${txt.slice(0, maxReadChars - 48)}
+
+> \u2026\uFF08\u5DF2\u6309 maxReadChars=${maxReadChars} \u622A\u65AD\uFF0C\u5168\u6587\u8BF7\u8C03 \`ledger_read\`\uFF09` : txt;
+  if (!settings.blockInjection && !foldDoneOnCompaction) {
+    return { mode: "full", body: clipMax(activeContent), omittedHeadings: [], scoredBlocks: [] };
+  }
+  const blocks = splitMarkdownBlocks(activeContent);
+  const mustScore = Number(settings.weightMustInject ?? 70);
+  const doneCap = Number(settings.weightDoneCap ?? 25);
+  const anchorNames = (anchoredFiles || []).map((f) => path21.basename(String(f || "")).toLowerCase()).filter(Boolean);
+  const blockHistory = updateAndLoadBlockHistory(projectRoot, blocks, settings.blockHistoryMax || 30);
+  const scored = blocks.map((b, idx) => scoreLedgerBlock(b, idx, { anchorNames, blockHistory, settings }));
+  let mustBlocks;
+  if (settings.blockInjection) {
+    mustBlocks = scored.filter((b) => b.score >= mustScore);
+  } else {
+    mustBlocks = scored.filter((b) => !(b.idx > 0 && b.score <= doneCap));
+  }
+  if (mustBlocks.length === 0 && scored.length > 0) {
+    const top = [...scored].sort((a, b) => b.score - a.score)[0];
+    mustBlocks.push(top);
+  }
+  const mustIdx = new Set(mustBlocks.map((b) => b.idx));
+  const kept = scored.filter((b) => mustIdx.has(b.idx));
+  const omitted = scored.filter((b) => !mustIdx.has(b.idx));
+  let toc = "";
+  if (omitted.length > 0) {
+    const label = settings.blockInjection ? `\u5171 ${omitted.length} \u5757\u4F4E\u4E8E\u5FC5\u6CE8\u9608\u503C ${mustScore} \u5206` : `\u5171 ${omitted.length} \u5757\u5DF2\u5B8C\u6210/\u5386\u53F2\u7AE0\u8282\u5DF2\u6298\u53E0`;
+    const tocLines = [
+      `### \u6298\u53E0\u533A\u5757\u76EE\u5F55\uFF08${label} \xB7 \u78C1\u76D8 LEDGER.md \u539F\u6587\u672A\u5220\uFF0C\u6309\u9700 \`ledger_read({target:"active"})\` \u6216\u67E5\u5F52\u6863\u6062\u590D\uFF09`,
+      ...omitted.map(
+        (b) => `- **${b.heading}**\uFF08${b.score} \u5206${b.reasons.length ? ` \xB7 ${b.reasons.join("/")}` : ""}\uFF09`
+      )
+    ];
+    toc = `
+
+${tocLines.join("\n")}`;
+  }
+  return {
+    mode: "blocks",
+    body: clipMax(kept.map((b) => b.text).join("\n\n") + toc),
+    omittedHeadings: omitted.map((b) => b.heading),
+    scoredBlocks: scored.map((b) => ({ heading: b.heading, score: b.score, included: mustIdx.has(b.idx), reasons: b.reasons }))
+  };
+}
+function renderDualKeepSection(conversationId, nowMs = Date.now()) {
+  const detailed = getTriageKeepDetailed(conversationId, { nowMs });
+  if (detailed.all.length === 0) return "";
+  const lines = ["### \u5206\u6D41\u4FDD\u7559\u6E05\u5355\uFF08keep \xB7 \u77ED\u671F\u7126\u70B9 2 \u5468\u671F/6h \u81EA\u52A8\u5F52\u5165 _stash \u53EF\u6062\u590D\uFF1B\u957F\u671F\u7EA6\u675F\u6C38\u4E45\u751F\u6548\uFF09"];
+  if (detailed.shortItems.length > 0) {
+    lines.push("- **\u77ED\u671F\u7126\u70B9**\uFF1A");
+    for (const k of detailed.shortItems) {
+      lines.push(`  - [${k.time}${k.age ? ` \xB7 ${k.age}` : ""}] ${k.text}`);
+    }
+  }
+  if (detailed.longItems.length > 0) {
+    lines.push("- **\u957F\u671F\u7EA6\u675F / \u5E95\u7EBF**\uFF1A");
+    for (const k of detailed.longItems) {
+      lines.push(`  - [\u957F\u671F \xB7 ${k.time}] ${k.text}`);
+    }
+  }
+  return lines.join("\n");
+}
+function shouldUseTailFocus(settings, platform = null) {
+  const mode = settings?.enableTailFocus ?? "auto";
+  if (mode === true || mode === "on") return true;
+  if (mode === false || mode === "off") return false;
+  const p = String(platform || "").trim().toLowerCase();
+  if (p === "dsh") return false;
+  return true;
+}
+function optional(render, fallback = "") {
+  try {
+    return render();
+  } catch {
+    return fallback;
+  }
+}
+function clip(text, budget) {
+  if (!text || budget <= 0) return "";
+  if (text.length <= budget) return text;
+  return text.slice(0, budget - 1).replace(/[\uD800-\uDBFF]$/, "") + "\u2026";
+}
+function packSections(parts, budget) {
+  const entries = parts.filter(([text]) => text);
+  const available = Math.max(0, budget - Math.max(0, entries.length - 1) * 2);
+  const weight = entries.reduce((sum, [, w]) => sum + w, 0);
+  const sizes = entries.map(([text, w]) => Math.min(text.length, Math.floor(available * w / weight)));
+  let left = available - sizes.reduce((sum, n) => sum + n, 0);
+  return entries.map(([text], i) => {
+    const extra = Math.min(left, text.length - sizes[i]);
+    left -= extra;
+    return clip(text, sizes[i] + extra);
+  }).filter(Boolean).join("\n\n");
+}
+function renderMemoryViews(projectRoot, conversationId, status, settings, ctx) {
+  const { memBase, info } = ctx || {};
+  const map = ctx && settings.injectMemoryMap !== false ? optional(() => renderV5MemoryMap2(memBase, info, { limit: 6 }).trim()) : "";
+  const goals = settings.injectGoalsSummary !== false && status.counts.goals > 0 ? optional(() => `### \u76EE\u6807\u6811\u6458\u8981
+${renderGoalTree(projectRoot).markdown}`) : "";
+  const directory = settings.injectMemoryMap !== false ? optional(() => renderMemoryMap(projectRoot, status, settings)) : "";
+  return {
+    state: renderState(projectRoot, conversationId, ctx),
+    map: clip(map, 1400),
+    goals: clip(goals, 1200),
+    directory: clip(directory, 900)
+  };
+}
+function renderState(projectRoot, sid, ctx) {
+  if (!ctx) return "";
+  return optional(() => withFileLock(`v5-${shaHex(projectRoot)}`, () => {
+    let text = renderV5StateInjectionBlock(projectRoot, ctx.memBase, ctx.info, sid).trim().replace(/自动刷新于 [^）]+）/, "\u81EA\u52A8\u6C47\u603B\uFF09");
+    if (ctx.info.manifest.protocolDeclined || ctx.info.manifest.upgradeDeclined) {
+      text = text.replace(/（待补 V5 抬头[^\n]*?`）/, "");
+    }
+    return text;
+  }));
+}
+function sessionMemory(st, projectRoot, ctx) {
+  if (st.memoryProject && st.memoryProject !== projectRoot) {
+    st.lastInjectedHash = st.lastRevision = null;
+    st.touchedFilesThisTurn = [];
+    st.recentReadFiles = [];
+    st.needsLedgerWrite = st.needsTriage = false;
+    st.pendingReceipts = [];
+    st.turnOwed = false;
+    st.v5Pushed = [];
+    st.v5Signal = null;
+    st.v5HotHash = null;
+  }
+  st.memoryProject = projectRoot;
+  return ctx ? optional(() => fnv1a(JSON.stringify(readV5HotSessions(ctx.memBase))), null) : null;
+}
+function updateWorkMeter(ctx, st, pressure, platform) {
+  const total = pressure.cumulativeOutputTokens;
+  if (!ctx || platform !== "antigravity" || !Number.isSafeInteger(total) || total <= 0) return;
+  const delta = total - (st.v5TranscriptOutput || 0);
+  if (delta > 0) withFileLock(`v5-${shaHex(ctx.info.projectRoot)}`, () => {
+    if (recordV5WorkOutput(ctx.memBase, delta)?.ok !== false) st.v5TranscriptOutput = total;
+  });
+}
+function dynamicTail(ctx, st, userMessage, activeContent, revision) {
+  if (!ctx) return "";
+  const userText = typeof userMessage === "string" ? userMessage.trim().slice(0, 1200) : "";
+  const cap = loadCapsule(st.conversationId);
+  const recentFiles = [.../* @__PURE__ */ new Set([...st.recentReadFiles || [], ...st.touchedFilesThisTurn.slice().reverse(), ...cap.changedFiles.slice().reverse()])].slice(0, 10);
+  const recentErrors = cap.errors.slice(-2).reverse().map((e) => String(e.text || "").slice(0, 300));
+  if (!userText && !recentFiles.length && !recentErrors.length) return "";
+  const sig = fnv1a(JSON.stringify([userText, recentFiles, recentErrors, revision]));
+  if (sig === st.v5Signal) return "";
+  if (userText) optional(() => {
+    const headings = extractV5ActiveBlocks(activeContent).filter((b) => !b.isChangeRegister && v5TaskRelevanceOf(b.text, userText) >= 0.25).map((b) => b.heading);
+    if (headings.length) withFileLock(`v5-${shaHex(ctx.info.projectRoot)}`, () => touchV5BlockUsage(ctx.memBase, headings, "hit"));
+  });
+  const alreadyPushed = new Set(st.v5Pushed || []);
+  const result = runV5DynamicRecall(ctx.memBase, ctx.info, { userText, recentFiles, recentErrors, alreadyPushed });
+  st.v5Signal = sig;
+  if (!result) return "";
+  st.v5Pushed = [...alreadyPushed, ...result.pushedKeys].slice(-1800);
+  return clip(result.text.trim(), 1200);
+}
+function assemblePostCompactionContext({
+  projectRoot,
+  conversationId,
+  revision = 1,
+  settings,
+  platform = null,
+  budgetChars = 14e3,
+  transcriptPath = null,
+  activeContent = "",
+  shadowedText = "",
+  touchedFiles = [],
+  justCompacted = true,
+  headerText = null,
+  extraZoneASection = "",
+  extraZoneBSection = "",
+  nowMs = Date.now()
+} = {}) {
+  const totalBudget = Math.max(1, Math.floor(Number(budgetChars) || 14e3));
+  const useTailFocus = shouldUseTailFocus(settings, platform);
+  const tailReserveBudget = useTailFocus ? Math.floor(totalBudget * TAIL_BUDGET_RATIO) : Math.floor(totalBudget * 0.25);
+  const cycle = loadCycleState(conversationId);
+  const tailFocus = useTailFocus ? extractCycleTailFocus(transcriptPath, {
+    justCompacted,
+    nowMs,
+    touchedFiles
+  }) : { latestActivityMs: 0, items: [], hasTail: false };
+  const header = headerText || `\u3010\u9879\u76EE\u53F0\u8D26 \xB7 \u538B\u7F29\u540E\u9AD8\u4FDD\u771F\u91CD\u6CE8\uFF08rev ${revision} \xB7 \u9884\u7B97\u4E0A\u9650 ${totalBudget} \u5B57\u7B26\uFF09\u3011`;
+  const fourQ = useTailFocus ? renderPostCompactionFourQuestions({ isSessionStart: false }) : "";
+  const keepText = renderDualKeepSection(conversationId, nowMs);
+  const tailFocusText = useTailFocus ? renderTailFocusSection(tailFocus, { maxChars: Math.max(200, tailReserveBudget) }) : "";
+  const zoneAText = packSections([
+    [header, 12],
+    [extraZoneASection, 12],
+    [tailFocusText, 38],
+    [keepText, 24],
+    [fourQ, 14]
+  ], tailReserveBudget);
+  const footerText = settings?.injectSettingsSnapshot ? `> \u2699\uFE0F \u5F53\u524D\u751F\u6548\u8BBE\u7F6E\uFF08\u4F18\u5148\u7EA7\uFF1A${settings.settingPrecedence}\uFF09\uFF1A\u884C\u6570\u4E0A\u9650 ${settings.maxActiveLines} \xB7 \u533A\u5757\u6CE8\u5165 ${settings.blockInjection ? "\u5F00" : "\u5173"} \xB7 \u8B66\u6212\u6C34\u4F4D ${Math.round((settings.highFidelityCompactRatio || 0.9) * 100)}% \xB7 Stop\u5F3A\u8FFD\u56DE ${settings.stopRecoveryGate ? "\u5F00" : "\u5173"}` : "";
+  const l1LatestMs = getLatestActivityTimestampMs(projectRoot);
+  const latestActivityMs = Math.max(tailFocus.latestActivityMs || 0, l1LatestMs || 0);
+  const staleCheck = detectStaleLedgerBanners(activeContent, { latestActivityMs, nowMs });
+  const staleAlertSection = staleCheck.hasConflict ? `> \u26A0\uFE0F **\u53F0\u8D26\u9648\u65E7\u6A2A\u5E45\u51B2\u7A81\u544A\u8B66\uFF08\u53EA\u8BFB\u63D0\u9192\uFF0C\u4E25\u7981\u64C5\u6539\u6B63\u6587\uFF09**\uFF1A
+${staleCheck.warnings.map((w) => `> - ${w.message}`).join("\n")}` : "";
+  const recentWork = settings?.injectRecentWorkOnCompact ? renderRecentWorkSection(projectRoot, settings.recentWorkMaxItems) : "";
+  const remaining = totalBudget - zoneAText.length - footerText.length - 4;
+  const ctx = optional(() => v5Context(projectRoot), null);
+  const views = optional(() => renderMemoryViews(projectRoot, conversationId, getProjectStatus(projectRoot), settings, ctx), {});
+  const active = activeContent && renderActiveForInjection(activeContent, settings, touchedFiles, {
+    projectRoot,
+    foldDoneOnCompaction: true,
+    maxCharsOverride: Math.max(1, remaining)
+  }).body;
+  const capsule = settings?.highFidelityCompact && optional(() => renderCapsuleText(
+    conversationId,
+    settings,
+    { nowMs, cycleCutoffMs: cycle.lastCompactCycleAt || 0 }
+  ));
+  const zoneBText = packSections([
+    [staleAlertSection, 5],
+    [views.state, 20],
+    [active, 24],
+    [capsule, 15],
+    [views.map, 13],
+    [views.goals, 8],
+    [shadowedText, 8],
+    [recentWork, 6],
+    [views.directory, 5],
+    [extraZoneBSection, 6]
+  ], remaining);
+  const merged = clip([zoneAText, zoneBText, footerText].filter(Boolean).join("\n\n"), totalBudget);
+  return {
+    text: merged,
+    tailFocus,
+    staleCheck,
+    zoneAChars: zoneAText.length,
+    tailReserveBudget
+  };
+}
+function renderMemoryMap(projectRoot, status, settings) {
+  const exts = settings.enableExtensions !== false ? optional(() => listExtensions(projectRoot), []) : [];
+  const lines = [
+    "### \u8BB0\u5FC6\u9762\u5730\u56FE\u4E0E\u9605\u8BFB\u987A\u5E8F",
+    `- **\u9879\u76EE**\uFF1A\`${path21.basename(projectRoot)}\`\uFF08V${status.protocolVersion} \xB7 rev ${status.revision} \xB7 \u6D3B\u8DC3\u53F0\u8D26 ${status.activeLines}/${status.maxActiveLines} \u884C\uFF09`,
+    `- **\u5361\u7247\u5E93**\uFF1A\u51B3\u7B56\u5361 \`decisions/\`\uFF08${status.counts.decisions}\uFF09\xB7 \u76EE\u6807\u6811 \`goals/\`\uFF08${status.counts.goals}\uFF09\xB7 \u7ECF\u9A8C\u6559\u8BAD \`lessons/\`\uFF08${status.counts.lessons}\uFF09\xB7 \u4EA4\u63A5\u5355 \`_handoff/\`\uFF08${status.counts.handoffs}\uFF09`,
+    `- **\u68C0\u7D22\u5165\u53E3**\uFF1A\u5148 \`ledger_search\` \u641C\u5168\u8BB0\u5FC6\u9762\uFF0C\u518D \`ledger_read\` \u8BFB\u539F\u6587\uFF1B\u56DE\u67E5\u88AB\u538B\u6389\u7684\u9010\u5B57\u5386\u53F2\u7528 \`ledger_recall\`\uFF08\u5148 \`mode:"index"\` \u518D \`mode:"events"\`\uFF09\u3002`
+  ];
+  if (exts.length > 0) {
+    lines.push(`- **\u5DF2\u6302\u8F7D\u6269\u5C55\u8BB0\u5FC6**\uFF08\`ledger_extension\` \u8BFB\u53D6\uFF09\uFF1A${exts.slice(0, 10).map((e) => `\`${e.id}\`(${e.mode}) ${clip(e.description, 60)}`).join(" \xB7 ")}`);
+  }
+  return lines.join("\n");
+}
+function buildSessionStartInjection({ conversationId, cwd, workspacePaths = [], platform = null }) {
+  const resolved = resolveProjectRoot({ cwd: cwd || workspacePaths[0], conversationId, platform });
+  const manifest = readManifest(resolved.projectRoot);
+  if (!manifest) {
+    const subs = discoverSubprojects(resolved.projectRoot);
+    if (subs.length > 0) {
+      return [
+        "\u3010\u9879\u76EE\u53F0\u8D26 \xB7 \u603B\u5DE5\u4F5C\u533A\u672A\u9501\u5B9A\u3011",
+        `\u5F53\u524D\u5DE5\u4F5C\u76EE\u5F55 \`${resolved.projectRoot}\` \u672C\u8EAB\u672A\u5EFA\u7ACB\u53F0\u8D26\uFF0C\u4F46\u68C0\u6D4B\u5230\u4EE5\u4E0B\u5DF2\u5EFA\u53F0\u8D26\u7684\u5B50\u9879\u76EE\uFF1A`,
+        ...subs.map((s) => `- \`${s.name}\`\uFF08\`${s.path}\`\uFF09`),
+        "\u8BF7\u5728\u9996\u8F6E\u56DE\u590D\u524D\u5148\u5411\u4F7F\u7528\u8005\u786E\u8BA4\uFF1A\u8981\u9501\u5B9A\u5230\u54EA\u4E2A\u5B50\u9879\u76EE\uFF08\u8C03\u7528 `ledger_lock`\uFF09\u3001\u521D\u59CB\u5316\u5F53\u524D\u76EE\u5F55\uFF08`ledger_init`\uFF09\uFF0C\u8FD8\u662F\u4EC5\u4E3A\u4E00\u6B21\u6027\u6392\u67E5\uFF08`ledger_note`\uFF09\u3002"
+      ].join("\n");
+    }
+    return [
+      "\u3010\u9879\u76EE\u53F0\u8D26 \xB7 \u5C1A\u672A\u521D\u59CB\u5316\u3011",
+      `\u5F53\u524D\u76EE\u5F55 \`${resolved.projectRoot}\` \u5C1A\u672A\u5EFA\u7ACB\u9879\u76EE\u53F0\u8D26\u3002`,
+      "\u82E5\u4F7F\u7528\u8005\u51C6\u5907\u5728\u6B64\u957F\u671F\u63A8\u8FDB\u9879\u76EE\uFF0C\u8BF7\u5148\u5411\u4F7F\u7528\u8005\u786E\u8BA4\u662F\u5426\u8C03\u7528 `ledger_init` \u5EFA\u7ACB\u53F0\u8D26\uFF08\u63D2\u4EF6\u4E0D\u4F1A\u64C5\u81EA\u521B\u5EFA\uFF09\uFF1B\u82E5\u4EC5\u4E3A\u4E00\u6B21\u6027\u6392\u67E5\uFF0C\u53EF\u7528 `ledger_note`\u3002"
+    ].join("\n");
+  }
+  const status = getProjectStatus(resolved.projectRoot);
+  const settings = resolveEffectiveSettings(manifest, null, platform);
+  const activeDoc = readCoreDocument(resolved.projectRoot, "active");
+  const ctx = optional(() => v5Context(resolved.projectRoot), null);
+  const st = loadSessionState(conversationId);
+  st.v5HotHash = sessionMemory(st, resolved.projectRoot, ctx);
+  const views = renderMemoryViews(resolved.projectRoot, conversationId, status, settings, ctx);
+  const injectedActive = renderActiveForInjection(activeDoc.content, settings, [], { projectRoot: resolved.projectRoot });
+  const sections = [
+    `\u3010\u9879\u76EE\u53F0\u8D26 \xB7 \u5F00\u5C40\u6CE8\u5165\uFF08${path21.basename(resolved.projectRoot)} \xB7 rev ${status.revision}\uFF09\u3011`,
+    views.state,
+    injectedActive.body,
+    views.map,
+    views.goals,
+    views.directory
+  ];
+  if (settings.fileAnchor) {
+    const surfaceMap = optional(() => renderSurfaceMap(resolved.projectRoot, { limit: 8 }));
+    if (surfaceMap) sections.push(surfaceMap);
+  }
+  const handoff = getLatestHandoff(resolved.projectRoot);
+  if (handoff) {
+    sections.push(`### \u6700\u65B0\u4EA4\u63A5\u5355\u6307\u9488
+- \u6587\u4EF6\uFF1A\`${handoff.relPath}\`\uFF08\u5982\u9700\u5168\u6587\u8BF7\u7528 \`ledger_read\`\uFF09`);
+  }
+  if (settings.injectRecentWorkOnCompact) {
+    const recent = renderRecentWorkSection(resolved.projectRoot, settings.recentWorkMaxItems);
+    if (recent) sections.push(recent);
+  }
+  const shadowedOnStart = renderShadowedIndex(conversationId, {
+    maxShown: settings.shadowedIndexMax || 12
+  });
+  if (shadowedOnStart) sections.push(shadowedOnStart);
+  const capPrompt = renderUnenabledCapabilitiesAndUpgrade(resolved.projectRoot, manifest);
+  if (capPrompt) sections.push(capPrompt);
+  const nowMs = Date.now();
+  const l1LatestMs = getLatestActivityTimestampMs(resolved.projectRoot);
+  const capTsMs = (() => {
+    const u = loadCapsule(conversationId)?.updatedAt;
+    const ms = u ? Date.parse(String(u).replace(" ", "T")) : 0;
+    return Number.isFinite(ms) ? ms : 0;
+  })();
+  const latestRefMs = Math.max(l1LatestMs, capTsMs);
+  const staleCheck = detectStaleLedgerBanners(activeDoc.content, { latestActivityMs: latestRefMs, nowMs });
+  if (staleCheck.hasConflict) {
+    sections.push(
+      `> \u26A0\uFE0F **\u53F0\u8D26\u9648\u65E7\u6A2A\u5E45\u51B2\u7A81\u544A\u8B66\uFF08\u53EA\u8BFB\u63D0\u9192\uFF0C\u4E25\u7981\u64C5\u6539\u6B63\u6587\uFF09**\uFF1A
+${staleCheck.warnings.map((w) => `> - ${w.message}`).join("\n")}`
+    );
+  }
+  const hasGap = latestRefMs > 0 && nowMs - latestRefMs > 2 * 3600 * 1e3;
+  if (handoff || shadowedOnStart || hasGap) {
+    const gapDesc = handoff ? `\u6700\u65B0\u4EA4\u63A5\u5355 ${handoff.fileName}` : hasGap ? `\u8DDD\u4E0A\u6B21\u6D3B\u8DC3\u5DF2\u8FC7\u53BB ${formatTimeAgo(latestRefMs, nowMs)}` : "\u5DF2\u6709\u5386\u53F2\u88AB\u538B\u6BB5\u8BB0\u5F55";
+    sections.push(renderPostCompactionFourQuestions({ isSessionStart: true, gapDesc }));
+  }
+  if (settings.injectSettingsSnapshot) {
+    sections.push(
+      `> \u2699\uFE0F \u5F53\u524D\u751F\u6548\u8BBE\u7F6E\uFF08\u4F18\u5148\u7EA7\uFF1A${settings.settingPrecedence}\uFF09\uFF1A\u884C\u6570\u4E0A\u9650 ${settings.maxActiveLines} \xB7 \u533A\u5757\u6CE8\u5165 ${settings.blockInjection ? `\u5F00\uFF08\u9608\u503C ${settings.weightMustInject}\uFF09` : "\u5173"} \xB7 \u8B66\u6212\u6C34\u4F4D ${Math.round((settings.highFidelityCompactRatio || 0.9) * 100)}% \xB7 \u5C3E\u7F6E\u56DE\u67E5 ${settings.epilogueHook ? "\u5F00" : "\u5173"} \xB7 Stop\u5F3A\u8FFD\u56DE ${settings.stopRecoveryGate ? "\u5F00" : "\u5173"}`
+    );
+  }
+  const fullText = packSections(sections.map((s, i) => [s, i === 2 ? 18 : 1]), Number(settings.maxReadChars || 32e3) + 8e3);
+  st.lastInjectedHash = fnv1a(activeDoc.content);
+  st.lastRevision = status.revision;
+  st.lastBroadcastSeq = getSettingsBroadcast(platform).seq || 0;
+  saveSessionState(conversationId, st);
+  return fullText;
+}
+function buildPreInvocationInjection({
+  conversationId,
+  cwd,
+  workspacePaths = [],
+  transcriptPath = null,
+  platform = null,
+  userMessage = "",
+  forcePostCompact = false,
+  outMeta = null
+}) {
+  const resolved = resolveProjectRoot({ cwd: cwd || workspacePaths[0], conversationId, platform });
+  const manifest = readManifest(resolved.projectRoot);
+  if (!manifest) return null;
+  const status = getProjectStatus(resolved.projectRoot);
+  const settings = resolveEffectiveSettings(manifest, null, platform);
+  const st = loadSessionState(conversationId);
+  const activeDoc = readCoreDocument(resolved.projectRoot, "active");
+  const curHash = fnv1a(activeDoc.content);
+  const ctx = optional(() => v5Context(resolved.projectRoot), null);
+  const hotHash = sessionMemory(st, resolved.projectRoot, ctx);
+  const changed = st.lastInjectedHash !== curHash || st.lastRevision !== status.revision;
+  const pieces = [];
+  let postBudget = 0;
+  const pressure = estimateTranscriptPressure(transcriptPath, settings.estimatedContextChars, {
+    compactionLimitTokens: settings.compactionLimitTokens || null
+  });
+  optional(() => updateWorkMeter(ctx, st, pressure, platform));
+  const curCompactCount = pressure.compactCount || 0;
+  const prevCompactCount = st.lastCompactCount || 0;
+  const curTokens = pressure.mode === "tokens" ? pressure.activeContextTokens || 0 : 0;
+  const prevTokens = st.lastObservedTokens || 0;
+  const tokenDropDetected = prevTokens >= 1e5 && curTokens > 0 && curTokens <= prevTokens * 0.55;
+  const observedCompact = pressure.available && (curCompactCount > prevCompactCount || tokenDropDetected);
+  const justCompacted = (forcePostCompact === true || observedCompact) && !(platform === "codex" && settings.codexPostCompactReinject === false);
+  if (outMeta && typeof outMeta === "object") {
+    outMeta.justCompacted = Boolean(justCompacted);
+  }
+  if (pressure.available) st.lastCompactCount = curCompactCount;
+  if (justCompacted && (!curTokens || pressure.lastTurnStepIndex <= pressure.lastCompactStepIndex)) {
+    st.lastObservedTokens = 0;
+    st.ignoreTokensThrough = pressure.lastCompactStepIndex ?? -1;
+  } else if (curTokens > 0 && pressure.lastTurnStepIndex > (st.ignoreTokensThrough ?? -1)) {
+    st.lastObservedTokens = curTokens;
+  }
+  if (justCompacted) {
+    st.lastCompactDetected = true;
+    st.firedPressureTiers = [];
+    st.v5Pushed = [];
+    st.v5Signal = null;
+    const compactSource = forcePostCompact ? `${platform || "host"}:post-compact` : curCompactCount > prevCompactCount && pressure.lastCompactKind === "manual" ? "manual:slash-compact" : tokenDropDetected ? "auto:token-drop" : "auto:official-captured";
+    const compactOutcome = optional(() => runHighFidelityCompaction({
+      projectRoot: resolved.projectRoot,
+      conversationId,
+      platform,
+      source: compactSource,
+      transcriptPath,
+      previousTokens: prevTokens
+    }), null);
+    const limitTok = pressure.compactionLimitTokens || 256e3;
+    const budgetChars = settings.reinjectMaxChars > 0 ? settings.reinjectMaxChars : limitTok <= 3e5 ? 6e3 : limitTok <= 6e5 ? 1e4 : 14e3;
+    const shadowedText = [
+      compactOutcome?.preCapsule && `\u538B\u524D\u80F6\u56CA\uFF1A\`${compactOutcome.preCapsule}\``,
+      compactOutcome?.capsuleArtifact?.ok && `\u6062\u590D\u80F6\u56CA\uFF1A\`${compactOutcome.capsuleArtifact.capRelFromProj}\``,
+      compactOutcome?.shadowedMarkdown || renderShadowedIndex(conversationId, { transcriptPath, maxShown: settings.shadowedIndexMax || 12 })
+    ].filter(Boolean).join("\n");
+    const effectiveSettings = limitTok <= 3e5 ? { ...settings, blockInjection: true } : settings;
+    const assembled = assemblePostCompactionContext({
+      projectRoot: resolved.projectRoot,
+      conversationId,
+      revision: status.revision,
+      settings: effectiveSettings,
+      platform,
+      budgetChars,
+      transcriptPath,
+      activeContent: activeDoc.content,
+      shadowedText,
+      touchedFiles: st.touchedFilesThisTurn,
+      justCompacted: true
+    });
+    pieces.push(assembled.text);
+    postBudget = budgetChars;
+    st.lastInjectedHash = curHash;
+    st.lastRevision = status.revision;
+  } else if (changed) {
+    const selfWritten = Boolean(conversationId) && manifest.lastWriterConversationId && manifest.lastWriterConversationId === conversationId && st.lastRevision !== null;
+    if (selfWritten) {
+      const compactShadow = renderShadowedIndex(conversationId, { compact: true });
+      pieces.push(
+        `\u3010\u9879\u76EE\u53F0\u8D26 \xB7 \u77ED\u7248\u540C\u6B65\uFF08rev ${st.lastRevision} \u2192 ${status.revision}\uFF09\u3011\u672C\u8F6E\u53D8\u66F4\u7531\u5F53\u524D\u4F1A\u8BDD\u521A\u5199\u5165\uFF0C\u6B63\u6587\u5DF2\u7565\u53BB\u4EE5\u8282\u7701\u4E0A\u4E0B\u6587\uFF08\u590D\u6838\u8BF7\u7528 \`ledger_read\`\uFF09\u3002` + (compactShadow ? `
+${compactShadow}` : "")
+      );
+    } else {
+      pieces.push(`\u3010\u9879\u76EE\u53F0\u8D26 \xB7 \u53D8\u66F4\u540C\u6B65\uFF08rev ${st.lastRevision ?? "?"} \u2192 ${status.revision}\uFF09\u3011`);
+      pieces.push(
+        renderActiveForInjection(activeDoc.content, settings, st.touchedFilesThisTurn, {
+          projectRoot: resolved.projectRoot
+        }).body
+      );
+      const views = renderMemoryViews(resolved.projectRoot, conversationId, status, settings, ctx);
+      pieces.push(...[views.state, views.map, views.goals, views.directory].filter(Boolean));
+    }
+    if (selfWritten && hotHash !== st.v5HotHash) pieces.push(renderState(resolved.projectRoot, conversationId, ctx));
+    st.lastInjectedHash = curHash;
+    st.lastRevision = status.revision;
+  } else if (hotHash && hotHash !== st.v5HotHash) {
+    pieces.push(renderState(resolved.projectRoot, conversationId, ctx));
+  }
+  st.v5HotHash = hotHash;
+  const broadcast = getSettingsBroadcast(platform);
+  if ((broadcast.seq || 0) > (st.lastBroadcastSeq || 0)) {
+    const diffSummary = Array.isArray(broadcast.changes) && broadcast.changes.length > 0 ? broadcast.changes.map((c) => `${c.label}: ${c.from} \u2192 ${c.to}`).join("\uFF1B") : "\u4F7F\u7528\u8005\u4E3B\u52A8\u63A8\u9001\u4E86\u6700\u65B0\u9762\u677F\u914D\u7F6E";
+    pieces.push(
+      `> \u2699\uFE0F **\u8BBE\u7F6E\u5DF2\u66F4\u65B0\uFF08\u5E7F\u64AD #${broadcast.seq}\uFF09**\uFF1A${diffSummary}\u3002\u5F53\u524D\u751F\u6548\uFF1A\u884C\u6570\u4E0A\u9650 ${settings.maxActiveLines} \xB7 \u533A\u5757\u6CE8\u5165 ${settings.blockInjection ? "\u5F00" : "\u5173"} \xB7 \u538B\u7F29\u7EBF ${settings.compactionLimitTokens || "\u81EA\u52A8"} \xB7 Stop\u5F3A\u8FFD\u56DE ${settings.stopRecoveryGate ? "\u5F00" : "\u5173"}\u3002`
+    );
+    st.lastBroadcastSeq = broadcast.seq;
+  }
+  const nudgeMin = Number(settings.nudgeMinRatio ?? 0.15);
+  if (!justCompacted && pressure.available && settings.autoCompact && pressure.ratio >= nudgeMin && (!pressure.compactDetected || pressure.lastTurnStepIndex > pressure.lastCompactStepIndex)) {
+    const srcLabel = pressure.compactionLimitSource === "configured" ? "\u9762\u677F\u914D\u7F6E" : pressure.compactionLimitSource === "patch-manifest" ? "\u8865\u4E01\u6E05\u5355" : pressure.compactionLimitSource === "measured-checkpoint" ? "\u5B9E\u6D4B\u538B\u7F29\u7EBF" : "\u7A97\u53E3\u57FA\u7EBF";
+    const detail = pressure.mode === "tokens" ? `\u4E0A\u4E0B\u6587\u6C34\u4F4D\u5DF2\u8FBE **${pressure.percent}%**\uFF08${pressure.activeContextTokens.toLocaleString()} / ${pressure.compactionLimitTokens.toLocaleString()} tokens [${srcLabel}]\uFF0C\u6A21\u578B \`${pressure.model || "unknown"}\`\uFF0C\u7F13\u5B58\u547D\u4E2D ${pressure.cacheHitPercent}%\uFF09` : `\u4E0A\u4E0B\u6587\u4F30\u7B97\u6C34\u4F4D\u5DF2\u8FBE **${pressure.percent}%**`;
+    const highRatio = Number(settings.highFidelityCompactRatio || 0.9);
+    const tierValues = normalizePressureTiers(settings.pressureTiers, [0.3, 0.5, highRatio]);
+    const highTierVal = Math.max(highRatio, tierValues[tierValues.length - 1] || highRatio);
+    const gateCheck = evaluateCompactionGate(conversationId, settings);
+    let preSolidifyNote = "";
+    const highTierId = `tier-${Math.round(highTierVal * 100)}`;
+    if (pressure.ratio >= highTierVal && !st.firedPressureTiers.includes(highTierId) && settings.highFidelityCompact) {
+      const preRes = runHighFidelityCompaction({
+        projectRoot: resolved.projectRoot,
+        conversationId,
+        platform,
+        source: `auto:${Math.round(highTierVal * 100)}%`,
+        transcriptPath
+      });
+      if (preRes?.capsuleArtifact?.ok) {
+        preSolidifyNote = `\uFF08\u4FDD\u9669\u9010\u5B57\u80F6\u56CA\u5DF2\u63D0\u524D\u843D\u76D8\uFF1A\`${preRes.capsuleArtifact.capRelFromProj}\`\uFF09`;
+      }
+    }
+    const missingHint = gateCheck.missing.length > 0 ? `\u672C\u5468\u671F\u5C1A\u7F3A\uFF1A${gateCheck.missing.join(" + ")}\u3002` : "\u672C\u5468\u671F\u843D\u76D8\u4E0E\u5206\u6D41\u5DF2\u9F50\u5907\u3002";
+    const descValues = Array.from(/* @__PURE__ */ new Set([...tierValues, highTierVal])).sort((a, b) => b - a);
+    const tiers = descValues.map((val, idx) => {
+      const pct = Math.round(val * 100);
+      const id = `tier-${pct}`;
+      const isHighest = idx === 0;
+      const msg = isHighest ? `${detail}\uFF08\u2265 ${pct}%\uFF09\uFF1A\u4E34\u8FD1\u5B98\u65B9\u538B\u7F29\u7EBF\uFF0C${missingHint}\u8BF7\u4F18\u5148\u5B8C\u6210 \`ledger_write\` + \`ledger_log_write\` + \`ledger_triage\` \u843D\u76D8${preSolidifyNote}\uFF1B\u65E0\u9700\u63D0\u524D\u624B\u52A8\u538B\u7F29\uFF0C\u5B98\u65B9\u81EA\u52A8\u538B\u7F29\u540E\u63D2\u4EF6\u5C06\u6309\u5F53\u524D\u7A97\u53E3\u9884\u7B97\u81EA\u52A8\u91CD\u6CE8\u6838\u5FC3\u8BB0\u5FC6\u4E0E\u88AB\u538B\u6BB5\u8DEF\u6807\u3002` : val >= 0.5 ? `${detail}\uFF08\u2265 ${pct}%\uFF09\uFF1A\u5EFA\u8BAE\u672C\u56DE\u5408\u987A\u624B\u6574\u7406\u53F0\u8D26\u8FDB\u5C55\u5E76\u6267\u884C\u4E00\u6B21 \`ledger_triage\` \u5206\u6D41\u3002` : `${detail}\uFF08\u2265 ${pct}%\uFF09\uFF1A\u53EF\u987A\u624B\u5C06\u9636\u6BB5\u7ED3\u8BBA\u56FA\u5316\u8FDB\u53F0\u8D26\u6216\u51B3\u7B56\u5361\u3002`;
+      return { id, ratio: val, msg };
+    });
+    for (let i = 0; i < tiers.length; i++) {
+      const t = tiers[i];
+      if (pressure.ratio >= t.ratio && !st.firedPressureTiers.includes(t.id)) {
+        for (let j = i; j < tiers.length; j++) {
+          if (!st.firedPressureTiers.includes(tiers[j].id)) {
+            st.firedPressureTiers.push(tiers[j].id);
+          }
+        }
+        pieces.push(`> \u26A0\uFE0F **\u6C34\u4F4D\u63D0\u9192**\uFF1A${t.msg}`);
+        break;
+      }
+    }
+  }
+  if (Number(settings.turnEndPull) > 0 && st.turnOwed && st.touchedFilesThisTurn.length > 0 && st.owedReminderAt !== st.fileModifiedAt) {
+    const missing = [st.needsLedgerWrite !== false && "`ledger_write`", st.needsTriage && "`ledger_triage`"].filter(Boolean);
+    pieces.push(
+      `> \u{1F4DD} **\u53F0\u8D26\u6B20\u8D26\u63D0\u9192**\uFF1A\u4FEE\u6539\u4E86 ${st.touchedFilesThisTurn.length} \u4E2A\u6587\u4EF6\uFF0C\u5C1A\u9700\u5B8C\u6210 ${missing.join(" \u4E0E ")}\u3002`
+    );
+    st.owedReminderAt = st.fileModifiedAt;
+  }
+  if (st.pendingReceipts.length > 0) {
+    pieces.push(`> \u2705 **\u53F0\u8D26\u53D8\u66F4\u56DE\u6267**\uFF1A
+${st.pendingReceipts.map((r) => `> - ${r}`).join("\n")}`);
+    st.pendingReceipts = [];
+  }
+  const tail = optional(() => dynamicTail(ctx, st, userMessage, activeDoc.content, status.revision));
+  if (tail) pieces.push(tail);
+  saveSessionState(conversationId, st);
+  const text = pieces.filter(Boolean).join("\n\n");
+  if (postBudget && text.length > postBudget) {
+    const [body, ...extra] = pieces;
+    const footerAt = body.lastIndexOf("\n\n> \u2699\uFE0F \u5F53\u524D\u751F\u6548\u8BBE\u7F6E");
+    const footer = footerAt >= 0 ? body.slice(footerAt) : "";
+    const main = footer ? body.slice(0, footerAt) : body;
+    return clip(packSections([main, ...extra].map((s, i) => [s, i === 0 ? 8 : 1]), postBudget - footer.length) + footer, postBudget);
+  }
+  return text || null;
+}
+
+// packages/core/src/board-service.js
+var BOARD_MAX_FILE_BYTES = 8 * 1024 * 1024;
+
+// packages/core/src/hook-lifecycle.js
+import fs18 from "node:fs";
+import path22 from "node:path";
+import os4 from "node:os";
+var aliases = new Map(Object.entries({
+  PreInvocation: "BeforeTurn",
+  UserPromptSubmit: "BeforeTurn",
+  PreModelRequest: "BeforeTurn",
+  PreToolUse: "BeforeTool",
+  "tool.execute.before": "BeforeTool",
+  PostToolUse: "AfterTool",
+  "tool.execute.after": "AfterTool",
+  PreCompact: "BeforeCompact",
+  PostCompact: "AfterCompact",
+  Stop: "TurnStop"
+}));
+var events = /* @__PURE__ */ new Set(["SessionStart", "BeforeTurn", "BeforeTool", "AfterTool", "BeforeCompact", "AfterCompact", "TurnStop", "PostModelRequest"]);
+function diag(enabled, line) {
+  if (!enabled) return;
+  try {
+    fs18.appendFileSync(path22.join(getLedgerMemoryHome(), "diag.log"), `[${formatLocalTime(/* @__PURE__ */ new Date(), true)}] ${line}
+`);
+  } catch {
+  }
+}
+function decode(value) {
+  if (typeof value === "string" && value.trimStart().startsWith("{")) {
+    try {
+      return JSON.parse(value);
+    } catch {
+    }
+  }
+  return value;
+}
+function* resultObjects(payload) {
+  for (const item of [payload, payload.toolResult, payload.toolResponse, payload.tool_response, payload.result, payload.response]) {
+    const result = decode(item);
+    if (!result || typeof result !== "object") continue;
+    yield result;
+    if (result.structuredContent) yield result.structuredContent;
+    if (result.details) yield result.details;
+    if (Array.isArray(result.content)) for (const part of result.content) {
+      const data = decode(part?.text);
+      if (data && typeof data === "object") yield data;
+    }
+  }
+}
+function hookToolSkipped(payload = {}) {
+  for (const v of resultObjects(payload)) if (v.preview || v.dryRun || v.skipped) return true;
+  return false;
+}
+function hookToolFailure(payload = {}) {
+  for (const v of resultObjects(payload)) {
+    const code = v.exitCode ?? v.exit_code;
+    if (v.error || v.isError || v.is_error || v.ok === false || v.success === false || v.failed === true || /^(?:failed|failure|error|cancelled|canceled|denied|blocked)$/i.test(v.status) || Number(code)) {
+      const detail = v.error?.message || v.error || v.message || v.content?.[0]?.text || v.status || "tool failed";
+      return typeof detail === "string" ? detail : JSON.stringify(detail);
+    }
+  }
+  return null;
+}
+function toolFiles(name, args, changed) {
+  const files = new Set(Array.isArray(changed) ? changed : []);
+  for (const k of ["Path", "path", "filePath", "file_path", "TargetFile", "targetFile", "target_file", "AbsolutePath", "FilePath", "file"]) {
+    if (args[k]) files.add(args[k]);
+  }
+  if (/patch|apply_diff/i.test(name)) {
+    const patch = typeof args === "string" ? args : args.input || args.patch || args.diff || "";
+    for (const m of String(patch).matchAll(/^\*\*\* (?:Update File|Add File|Delete File|Move to):\s*(.+)$/gm)) files.add(m[1].trim());
+  }
+  return [...files].filter((f) => typeof f === "string" && f.trim());
+}
+function isMemoryFile(root, manifest, cwd, file) {
+  if (!manifest) return false;
+  const target = path22.resolve(cwd, file);
+  const paths = resolveProjectPaths(root, manifest);
+  if (target === paths.manifestPath) return true;
+  if (manifest.memoryRoot) return isUnderReal(paths.memoryRoot, target);
+  return Object.entries(paths).some(([k, v]) => typeof v === "string" && (k.endsWith("Dir") ? isUnderReal(v, target) : /(?:Path|File)$/.test(k) && v === target));
+}
+function identity(payload, platform) {
+  const ws = Array.isArray(payload.workspacePaths) ? payload.workspacePaths.filter((p) => typeof p === "string" && p.trim()) : [];
+  const explicit = payload.cwd && !isPluginInstallDir(payload.cwd) ? payload.cwd : ws[0];
+  const id = [payload.conversationId, payload.sessionId, payload.session_id].find((x) => typeof x === "string" && x.trim());
+  const prefix = `${platform}:`;
+  const cid = id?.trim() || `anonymous-${shaHex(payload.transcriptPath || explicit || process.cwd())}`;
+  const rawCid = cid.startsWith(prefix) ? cid.slice(prefix.length) : cid;
+  const sessionKey = normalizeSessionKey(prefix + rawCid, platform);
+  const prev = getSessionContext(sessionKey, platform);
+  const own = prev?.sessionKey === sessionKey ? prev : null;
+  const cwd = explicit || own?.cwd || payload.cwd || process.cwd();
+  const workspacePaths = ws.length ? ws : own?.workspacePaths || [];
+  let transcriptPath = payload.transcriptPath || payload.transcript_path || own?.transcriptPath || null;
+  if (typeof transcriptPath === "string" && /^~[\\/]/.test(transcriptPath)) transcriptPath = path22.join(os4.homedir(), transcriptPath.slice(2));
+  return { rawCid, sessionKey, cwd, workspacePaths, transcriptPath, platform };
+}
+function injection(event, text) {
+  return { ok: true, event, injectText: text || null, injectSteps: text ? [{ systemMessage: { systemMessage: text } }] : [] };
+}
+function beforeTurn(event, payload, context, projectRoot, settings, manifest) {
+  const { rawCid, sessionKey, platform, transcriptPath } = context;
+  const userMessage = [payload.lastUserInput, payload.userMessage, payload.prompt, payload.userText].find((x) => typeof x === "string" && x.trim()) || "";
+  const afterCompact = event === "AfterCompact";
+  if (!afterCompact && userMessage) {
+    const state = loadSessionState(sessionKey);
+    const sig = shaHex(JSON.stringify([payload.turnId ?? payload.turn_id ?? payload.userMessageId, userMessage]));
+    if (state.lastUserTurnSig !== sig || state.hookTurnFinished) {
+      state.lastUserTurnSig = sig;
+      state.hookTurnFinished = false;
+      state.queriedMemoryThisTurn = false;
+      state.epilogueSentThisTurn = false;
+      state.stopRecoverySent = false;
+      if (!state.turnOwed) state.touchedFilesThisTurn = [];
+      saveSessionState(sessionKey, state);
+      recordCapsuleMatter(sessionKey, { userQuote: userMessage, transcriptPath, seq: payload.initialNumSteps }, settings);
+      if (manifest && settings.logLevels?.L4) appendActivityLog(projectRoot, "L4", { platform, conversationId: rawCid, invocationNum: payload.invocationNum, userInput: userMessage });
+    }
+  }
+  const outMeta = {};
+  const main = buildPreInvocationInjection({ ...context, conversationId: sessionKey, userMessage, forcePostCompact: afterCompact, outMeta });
+  const st = loadSessionState(sessionKey);
+  const tail = manifest && renderEpilogueHook({
+    userText: userMessage,
+    enabled: settings.epilogueHook !== false,
+    queriedMemoryThisTurn: !!st.queriedMemoryThisTurn,
+    alreadySentThisTurn: !!st.epilogueSentThisTurn,
+    justCompacted: !!outMeta.justCompacted
+  });
+  if (tail) {
+    st.epilogueSentThisTurn = true;
+    saveSessionState(sessionKey, st);
+  }
+  diag(settings.diagFile, `[${platform}] ${event} cid=${rawCid.slice(0, 8)} mainLen=${main?.length || 0} epilogue=${tail?.triggers?.join(",") || "none"} compacted=${!!outMeta.justCompacted}`);
+  return injection(event, [main, tail?.text].filter(Boolean).join("\n\n"));
+}
+function dispatch(event, payload, context, audit) {
+  const { sessionKey, rawCid, cwd, transcriptPath, platform } = context;
+  recordSessionContext(rawCid, context);
+  const input = { ...context, conversationId: sessionKey };
+  if (event === "SessionStart") return injection(event, buildSessionStartInjection(input));
+  const { projectRoot } = resolveProjectRoot(input);
+  const manifest = readManifest(projectRoot);
+  const settings = resolveEffectiveSettings(manifest, null, platform);
+  const report = (entry) => audit?.({ platform, source: `hook:${event}`, conversationId: rawCid, projectRoot, ...entry });
+  if (event === "PostModelRequest") {
+    const delta = payload.outputTokens ?? payload.token_usage?.output_tokens;
+    if (!manifest || !Number.isFinite(delta) || delta <= 0 || hookToolFailure(payload)) return { ok: true, event, skipped: true };
+    const ctx = v5Context(projectRoot);
+    if (!ctx) return { ok: true, event, skipped: true };
+    const meter = withFileLock(`v5-${shaHex(projectRoot)}`, () => recordV5WorkOutput(ctx.memBase, delta));
+    return { ok: meter?.ok !== false, event, cumOutputTokens: meter?.cumOutputTokens };
+  }
+  if (event === "BeforeTurn" || event === "AfterCompact") {
+    if (event === "AfterCompact" && platform === "codex" && settings.codexPostCompactReinject === false) return { ...injection(event, null), skipped: true };
+    return beforeTurn(event, payload, context, projectRoot, settings, manifest);
+  }
+  if (event === "BeforeCompact") {
+    if (!manifest || settings.highFidelityCompact === false || platform === "codex" && settings.codexPreCompactSolidify === false) return { ok: true, event, skipped: true };
+    const gate = evaluateCompactionGate(sessionKey, settings);
+    const outcome = runHighFidelityCompaction({ projectRoot, conversationId: sessionKey, platform, source: `${platform}:pre-compact`, transcriptPath, tokensBefore: payload.tokensBefore, force: true });
+    return { ok: true, event, gate, outcome };
+  }
+  if (event === "TurnStop") {
+    if (!manifest) return { ok: true, event, decision: "stop" };
+    const state = loadSessionState(sessionKey);
+    const idle = payload.fullyIdle !== false;
+    const normal = !payload.error && (payload.terminationReason === "NO_TOOL_CALL" || platform !== "antigravity" && !payload.terminationReason);
+    const count = state.touchedFilesThisTurn?.length || 0;
+    const recover = !!(idle && normal && settings.stopRecoveryGate && !payload.continuationActive && !payload.stop_hook_active && !(payload.executionNum > 0) && !state.stopRecoverySent && state.turnOwed && count);
+    if (recover) state.stopRecoverySent = true;
+    state.hookTurnFinished = idle && !recover;
+    saveSessionState(sessionKey, state);
+    diag(settings.diagFile, `[${platform}] TurnStop cid=${rawCid.slice(0, 8)} recover=${recover} owed=${state.turnOwed} files=${count}`);
+    if (!recover) return { ok: true, event, decision: "stop" };
+    const missing = [];
+    if (state.needsLedgerWrite !== false) missing.push("ledger_write(target=active) \u66F4\u65B0\u53F0\u8D26\u6B63\u6587");
+    if (state.needsTriage !== false) missing.push("ledger_triage \u5206\u6D41");
+    const reason = `\u3010\u9879\u76EE\u53F0\u8D26 \xB7 Stop \u5F3A\u8FFD\u56DE\u3011\u672C\u56DE\u5408\u4FEE\u6539\u4E86 ${count} \u4E2A\u5DE5\u4F5C\u533A\u6587\u4EF6\uFF0C\u5C1A\u7F3A\uFF1A${missing.join("\u3001")}\u3002\u8BF7\u53EA\u8865\u7F3A\u9879\u540E\u7ED3\u675F\uFF0CL1 \u65E5\u5FD7\u4E0D\u66FF\u4EE3\u53F0\u8D26\u6B63\u6587\u3002`;
+    report({ tool: "StopRecoveryGate", ok: true, blocked: true, summary: reason });
+    return { ok: true, event, decision: "continue", reason };
+  }
+  const name = String(payload.toolCall?.name || payload.toolName || payload.tool_name || "");
+  const args = decode(payload.toolCall?.args ?? payload.toolArgs ?? payload.tool_input ?? {}) || {};
+  const ledgerWrite = /(?:^|[_/.:])ledger_write$/i.test(name);
+  if (event === "BeforeTool") {
+    const key = { codex: "codexBlockPrinciplesExit2", opencode: "opencodeToolExecuteGuard", pi: "piBlockPrinciplesToolCall" }[platform];
+    if ((!key || settings[key] !== false) && !getPrincipleAuthStatus(projectRoot)?.active) {
+      const hit = ledgerWrite && String(args.target).toLowerCase() === "principles" ? { matched: true, reason: "\u4FEE\u6539\u6839\u672C\u539F\u5219\u8BF7\u5148\u8C03\u7528 ledger_principles_access \u7533\u8BF7\u9650\u65F6\u6388\u6743\u6216\u7528 ledger_propose_principle \u63D0\u4EA4\u63D0\u6848\u3002" } : detectPrincipleMutation(projectRoot, name, args, { cwd });
+      if (hit.matched) {
+        report({ tool: name, ok: true, blocked: true, summary: `\u539F\u5219\u9632\u624B\u6ED1\u62E6\u622A\uFF1A${hit.targetName || "PRINCIPLES.md"}` });
+        return { ok: true, event, decision: "force_ask", blocked: true, reason: `\u3010\u9879\u76EE\u53F0\u8D26\u5B89\u5168\u9632\u7EBF\u3011${hit.reason}` };
+      }
+    }
+    return { ok: true, event, decision: "allow", blocked: false };
+  }
+  const error2 = hookToolFailure(payload);
+  const success = !error2 && !args.preview && !args.dryRun && !hookToolSkipped(payload);
+  const seq = payload.stepIdx;
+  const files = toolFiles(name, args, payload.changedFiles);
+  const mutates = /(?:^|[_/.:-])(?:write|edit|write_to_file|write_file|edit_file|replace_file_content|multi_replace_file_content|replace_file|multi_replace|apply_patch|apply_diff|patch|create_file|delete_file)$/i.test(name);
+  if (error2) recordCapsuleMatter(sessionKey, { errorText: `[${name}] ${error2}`, transcriptPath, seq }, settings);
+  if (success && isMemoryQueryTool(name)) markMemoryQueried(sessionKey);
+  for (const file of files) {
+    const write = mutates || Array.isArray(payload.changedFiles) && payload.changedFiles.includes(file);
+    if (manifest && settings.logLevels?.L2) appendActivityLog(projectRoot, "L2", { platform, conversationId: rawCid, stepIdx: seq, tool: name, op: error2 ? "failed" : !success ? "preview" : write ? "write" : "read", file });
+    if (write && success && !ledgerWrite && !isMemoryFile(projectRoot, manifest, cwd, file)) {
+      markFileModified(sessionKey, file);
+      recordCapsuleMatter(sessionKey, { changedFile: file, transcriptPath, seq }, settings);
+    }
+  }
+  if (manifest && settings.logLevels?.L3) appendActivityLog(projectRoot, "L3", { platform, conversationId: rawCid, stepIdx: seq, tool: name, error: error2 || void 0 });
+  if (success && !mutates && !payload.changedFiles?.length && files.length && /(?:^|[_/.:])(?:view_file|read|read_file)$/i.test(name)) {
+    const st = loadSessionState(sessionKey);
+    st.recentReadFiles = [.../* @__PURE__ */ new Set([...st.recentReadFiles || [], ...files])].slice(-10);
+    saveSessionState(sessionKey, st);
+  }
+  const writesActive = ledgerWrite && ["active", "ledger"].includes(args.target ?? "active");
+  const triages = /(?:^|[_/.:])ledger_triage$/i.test(name);
+  const logs = /(?:^|[_/.:])ledger_log_write$/i.test(name);
+  if (success && (ledgerWrite || logs || triages)) {
+    const targetId = args.conversationId || args.sessionId;
+    const targetRoot = args.projectRoot || args.root;
+    if ((!targetId || targetId === sessionKey || targetId === rawCid) && (!targetRoot || path22.relative(projectRoot, path22.resolve(cwd, targetRoot)) === "")) {
+      markLedgerProgress(sessionKey, { kind: writesActive ? "write" : triages ? "triage" : "log" });
+    }
+  }
+  report({ tool: name || "unknown", ok: !error2, blocked: false, error: error2, summary: files.length ? `\u64CD\u4F5C\u6587\u4EF6 ${path22.basename(files[0])}` : "" });
+  return { ok: true, event };
+}
+function dispatchHookLifecycle(rawEvent, payload = {}, { audit } = {}) {
+  const raw = rawEvent || payload.hookEventName || payload.event;
+  const event = aliases.get(raw) || raw;
+  if (!events.has(event)) return { ok: true, event, unhandled: true };
+  const platform = String(payload.platform || "generic").toLowerCase();
+  const enabled = readJsonSafe(path22.join(getLedgerMemoryHome(), "platform-state.json"), null)?.enabled;
+  if (enabled?.[platform] === false) {
+    const decision = event === "BeforeTool" ? "allow" : event === "TurnStop" ? "stop" : void 0;
+    return { ...injection(event, null), bypassed: true, blocked: false, decision };
+  }
+  const context = identity(payload, platform);
+  return withFileLock(`hook-${shaHex(context.sessionKey)}`, () => dispatch(event, payload, context, audit));
+}
 
 // packages/daemon/src/server.js
-import path21 from "node:path";
+import path27 from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 
 // node_modules/@hono/node-server/dist/index.mjs
@@ -7379,9 +14131,9 @@ var defineWebSocketHelper = (handler) => {
         await next();
       };
     } else {
-      const [c, events, options] = args;
+      const [c, events2, options] = args;
       return (async () => {
-        const upgraded = await handler(c, events, options);
+        const upgraded = await handler(c, events2, options);
         if (!upgraded) throw new Error("Failed to upgrade WebSocket");
         return upgraded;
       })();
@@ -8095,7 +14847,7 @@ var ErrorEvent = globalThis.ErrorEvent ?? class extends Event {
 var generateConnectionSymbol = () => Symbol("connection");
 var CONNECTION_SYMBOL_KEY = Symbol("CONNECTION_SYMBOL_KEY");
 var WAIT_FOR_WEBSOCKET_SYMBOL = Symbol("WAIT_FOR_WEBSOCKET_SYMBOL");
-var upgradeWebSocket = defineWebSocketHelper(async (c, events, options) => {
+var upgradeWebSocket = defineWebSocketHelper(async (c, events2, options) => {
   if (c.req.header("upgrade")?.toLowerCase() !== "websocket") return;
   const env = c.env;
   const waitForWebSocket = env[WAIT_FOR_WEBSOCKET_SYMBOL];
@@ -8130,14 +14882,14 @@ var upgradeWebSocket = defineWebSocketHelper(async (c, events, options) => {
       url: new URL(c.req.url)
     };
     try {
-      events?.onOpen?.(new Event("open"), ctx);
+      events2?.onOpen?.(new Event("open"), ctx);
     } catch (e) {
       (options?.onError ?? console.error)(e);
     }
     const handleMessage = (data, isBinary) => {
       const datas = Array.isArray(data) ? data : [data];
       for (const data2 of datas) try {
-        events?.onMessage?.(new MessageEvent("message", { data: isBinary ? data2 instanceof ArrayBuffer ? data2 : data2.buffer.slice(data2.byteOffset, data2.byteOffset + data2.byteLength) : typeof data2 === "string" ? data2 : Buffer.from(data2).toString("utf-8") }), ctx);
+        events2?.onMessage?.(new MessageEvent("message", { data: isBinary ? data2 instanceof ArrayBuffer ? data2 : data2.buffer.slice(data2.byteOffset, data2.byteOffset + data2.byteLength) : typeof data2 === "string" ? data2 : Buffer.from(data2).toString("utf-8") }), ctx);
       } catch (e) {
         (options?.onError ?? console.error)(e);
       }
@@ -8149,7 +14901,7 @@ var upgradeWebSocket = defineWebSocketHelper(async (c, events, options) => {
     });
     ws.on("close", (code, reason) => {
       try {
-        events?.onClose?.(new CloseEvent("close", {
+        events2?.onClose?.(new CloseEvent("close", {
           code,
           reason: reason.toString()
         }), ctx);
@@ -8159,7 +14911,7 @@ var upgradeWebSocket = defineWebSocketHelper(async (c, events, options) => {
     });
     ws.on("error", (error2) => {
       try {
-        events?.onError?.(new ErrorEvent("error", { error: error2 }), ctx);
+        events2?.onError?.(new ErrorEvent("error", { error: error2 }), ctx);
       } catch (e) {
         (options?.onError ?? console.error)(e);
       }
@@ -8373,10 +15125,10 @@ function assignProp(target, prop, value) {
     configurable: true
   });
 }
-function getElementAtPath(obj, path22) {
-  if (!path22)
+function getElementAtPath(obj, path29) {
+  if (!path29)
     return obj;
-  return path22.reduce((acc, key) => acc?.[key], obj);
+  return path29.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -8696,11 +15448,11 @@ function aborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path22, issues) {
+function prefixIssues(path29, issues) {
   return issues.map((iss) => {
     var _a;
     (_a = iss).path ?? (_a.path = []);
-    iss.path.unshift(path22);
+    iss.path.unshift(path29);
     return iss;
   });
 }
@@ -8927,8 +15679,8 @@ function datetime(args) {
     opts.push("");
   if (args.offset)
     opts.push(`([+-]\\d{2}:\\d{2})`);
-  const timeRegex = `${time3}(?:${opts.join("|")})`;
-  return new RegExp(`^${dateSource}T(?:${timeRegex})$`);
+  const timeRegex2 = `${time3}(?:${opts.join("|")})`;
+  return new RegExp(`^${dateSource}T(?:${timeRegex2})$`);
 }
 var string = (params) => {
   const regex = params ? `[\\s\\S]{${params?.minimum ?? 0},${params?.maximum ?? ""}}` : `[\\s\\S]*`;
@@ -9392,14 +16144,14 @@ var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
     });
   } else {
     const runChecks = (payload, checks2, ctx) => {
-      let isAborted = aborted(payload);
+      let isAborted2 = aborted(payload);
       let asyncResult;
       for (const ch of checks2) {
         if (ch._zod.def.when) {
           const shouldRun = ch._zod.def.when(payload);
           if (!shouldRun)
             continue;
-        } else if (isAborted) {
+        } else if (isAborted2) {
           continue;
         }
         const currLen = payload.issues.length;
@@ -9413,15 +16165,15 @@ var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
             const nextLen = payload.issues.length;
             if (nextLen === currLen)
               return;
-            if (!isAborted)
-              isAborted = aborted(payload, currLen);
+            if (!isAborted2)
+              isAborted2 = aborted(payload, currLen);
           });
         } else {
           const nextLen = payload.issues.length;
           if (nextLen === currLen)
             continue;
-          if (!isAborted)
-            isAborted = aborted(payload, currLen);
+          if (!isAborted2)
+            isAborted2 = aborted(payload, currLen);
         }
       }
       if (asyncResult) {
@@ -11326,9 +18078,9 @@ var ZodType = /* @__PURE__ */ $constructor("ZodType", (inst, def) => {
   inst.refine = (check2, params) => inst.check(refine(check2, params));
   inst.superRefine = (refinement) => inst.check(superRefine(refinement));
   inst.overwrite = (fn) => inst.check(_overwrite(fn));
-  inst.optional = () => optional(inst);
+  inst.optional = () => optional2(inst);
   inst.nullable = () => nullable(inst);
-  inst.nullish = () => optional(nullable(inst));
+  inst.nullish = () => optional2(nullable(inst));
   inst.nonoptional = (params) => nonoptional(inst, params);
   inst.array = () => array(inst);
   inst.or = (arg) => union([inst, arg]);
@@ -11769,7 +18521,7 @@ var ZodOptional = /* @__PURE__ */ $constructor("ZodOptional", (inst, def) => {
   ZodType.init(inst, def);
   inst.unwrap = () => inst._zod.def.innerType;
 });
-function optional(innerType) {
+function optional2(innerType) {
   return new ZodOptional({
     type: "optional",
     innerType
@@ -12315,11 +19067,11 @@ var ProgressSchema = object({
   /**
    * Total number of items to process (or total progress required), if known.
    */
-  total: optional(number2()),
+  total: optional2(number2()),
   /**
    * An optional message describing the current progress.
    */
-  message: optional(string2())
+  message: optional2(string2())
 });
 var ProgressNotificationParamsSchema = object({
   ...NotificationsParamsSchema.shape,
@@ -12367,11 +19119,11 @@ var TaskSchema = object({
    * ISO 8601 timestamp when the task was last updated.
    */
   lastUpdatedAt: string2(),
-  pollInterval: optional(number2()),
+  pollInterval: optional2(number2()),
   /**
    * Optional diagnostic message for failed tasks or other status information.
    */
-  statusMessage: optional(string2())
+  statusMessage: optional2(string2())
 });
 var CreateTaskResultSchema = ResultSchema.extend({
   task: TaskSchema
@@ -12416,7 +19168,7 @@ var ResourceContentsSchema = object({
   /**
    * The MIME type of this resource, if known.
    */
-  mimeType: optional(string2()),
+  mimeType: optional2(string2()),
   /**
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
@@ -12470,17 +19222,17 @@ var ResourceSchema = object({
    *
    * This can be used by clients to improve the LLM's understanding of available resources. It can be thought of like a "hint" to the model.
    */
-  description: optional(string2()),
+  description: optional2(string2()),
   /**
    * The MIME type of this resource, if known.
    */
-  mimeType: optional(string2()),
+  mimeType: optional2(string2()),
   /**
    * The size of the raw resource content, in bytes (i.e., before base64 encoding or any tokenization), if known.
    *
    * This can be used by Hosts to display file sizes and estimate context window usage.
    */
-  size: optional(number2()),
+  size: optional2(number2()),
   /**
    * Optional annotations for the client.
    */
@@ -12489,7 +19241,7 @@ var ResourceSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: optional(looseObject({}))
+  _meta: optional2(looseObject({}))
 });
 var ResourceTemplateSchema = object({
   ...BaseMetadataSchema.shape,
@@ -12503,11 +19255,11 @@ var ResourceTemplateSchema = object({
    *
    * This can be used by clients to improve the LLM's understanding of available resources. It can be thought of like a "hint" to the model.
    */
-  description: optional(string2()),
+  description: optional2(string2()),
   /**
    * The MIME type for all resources that match this template. This should only be included if all resources matching this template have the same type.
    */
-  mimeType: optional(string2()),
+  mimeType: optional2(string2()),
   /**
    * Optional annotations for the client.
    */
@@ -12516,7 +19268,7 @@ var ResourceTemplateSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: optional(looseObject({}))
+  _meta: optional2(looseObject({}))
 });
 var ListResourcesRequestSchema = PaginatedRequestSchema.extend({
   method: literal("resources/list")
@@ -12578,11 +19330,11 @@ var PromptArgumentSchema = object({
   /**
    * A human-readable description of the argument.
    */
-  description: optional(string2()),
+  description: optional2(string2()),
   /**
    * Whether this argument must be provided.
    */
-  required: optional(boolean2())
+  required: optional2(boolean2())
 });
 var PromptSchema = object({
   ...BaseMetadataSchema.shape,
@@ -12590,16 +19342,16 @@ var PromptSchema = object({
   /**
    * An optional description of what this prompt provides
    */
-  description: optional(string2()),
+  description: optional2(string2()),
   /**
    * A list of arguments to use for templating the prompt.
    */
-  arguments: optional(array(PromptArgumentSchema)),
+  arguments: optional2(array(PromptArgumentSchema)),
   /**
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: optional(looseObject({}))
+  _meta: optional2(looseObject({}))
 });
 var ListPromptsRequestSchema = PaginatedRequestSchema.extend({
   method: literal("prompts/list")
@@ -13057,7 +19809,7 @@ var CreateMessageResultSchema = ResultSchema.extend({
    *
    * This field is an open string to allow for provider-specific stop reasons.
    */
-  stopReason: optional(_enum(["endTurn", "stopSequence", "maxTokens"]).or(string2())),
+  stopReason: optional2(_enum(["endTurn", "stopSequence", "maxTokens"]).or(string2())),
   role: RoleSchema,
   /**
    * Response content. Single content block (text, image, or audio).
@@ -13080,7 +19832,7 @@ var CreateMessageResultWithToolsSchema = ResultSchema.extend({
    *
    * This field is an open string to allow for provider-specific stop reasons.
    */
-  stopReason: optional(_enum(["endTurn", "stopSequence", "maxTokens", "toolUse"]).or(string2())),
+  stopReason: optional2(_enum(["endTurn", "stopSequence", "maxTokens", "toolUse"]).or(string2())),
   role: RoleSchema,
   /**
    * Response content. May be a single block or array. May include ToolUseContent if stopReason is "toolUse".
@@ -13285,11 +20037,11 @@ var CompleteResultSchema = ResultSchema.extend({
     /**
      * The total number of completion options available. This can exceed the number of values actually sent in the response.
      */
-    total: optional(number2().int()),
+    total: optional2(number2().int()),
     /**
      * Indicates whether there are additional completion options beyond those provided in the current response, even if the exact total is unknown.
      */
-    hasMore: optional(boolean2())
+    hasMore: optional2(boolean2())
   })
 });
 var RootSchema = object({
@@ -13391,4829 +20143,4050 @@ var ServerResultSchema = union([
   CreateTaskResultSchema
 ]);
 
-// packages/core/src/protocol.js
-import fs from "node:fs";
-import path from "node:path";
-var MANIFEST_FILE_V4 = ".ledger-memory.json";
-var MANIFEST_FILE_LEGACY = ".dsh-ledger.json";
-var MANIFEST_CANDIDATES = [MANIFEST_FILE_V4, MANIFEST_FILE_LEGACY];
-var PROTOCOL_V4 = 4;
-var PROTOCOL_V3 = 3;
-var PROTOCOL_V2 = 2;
-var CORE_VERSION = "3.0.0";
-function findManifestFile(projectRoot) {
-  if (!projectRoot || typeof projectRoot !== "string") return null;
-  for (const fileName of MANIFEST_CANDIDATES) {
-    const absPath = path.join(projectRoot, fileName);
-    if (fs.existsSync(absPath)) {
-      return { fileName, absPath, isV4File: fileName === MANIFEST_FILE_V4 };
-    }
-  }
-  return null;
-}
-function hasAnyManifest(projectRoot) {
-  return Boolean(findManifestFile(projectRoot));
-}
-function protocolVersionOf(manifest, manifestFileName = null) {
-  if (!manifest || typeof manifest !== "object") return 0;
-  if (Number(manifest.protocolVersion) >= PROTOCOL_V4) return PROTOCOL_V4;
-  if (manifestFileName === MANIFEST_FILE_V4 || manifest._manifestFile === MANIFEST_FILE_V4) {
-    return PROTOCOL_V4;
-  }
-  if (Number(manifest.protocolVersion) === PROTOCOL_V3 || manifest.memoryRoot) {
-    return PROTOCOL_V3;
-  }
-  return PROTOCOL_V2;
-}
-function manifestFileNameOf(manifest, projectRoot = null) {
-  if (manifest?._manifestFile === MANIFEST_FILE_V4 || Number(manifest?.protocolVersion) >= PROTOCOL_V4) {
-    return MANIFEST_FILE_V4;
-  }
-  if (manifest?._manifestFile === MANIFEST_FILE_LEGACY) {
-    return MANIFEST_FILE_LEGACY;
-  }
-  if (projectRoot) {
-    const found = findManifestFile(projectRoot);
-    if (found) return found.fileName;
-  }
-  return MANIFEST_FILE_V4;
-}
-function fingerprintBrandOf(manifest, projectRoot = null) {
-  const fn = manifest?._manifestFile || (projectRoot ? findManifestFile(projectRoot)?.fileName : null);
-  return protocolVersionOf(manifest, fn) >= PROTOCOL_V4 ? "v4" : "v3";
-}
+// packages/daemon/src/mcp-factory.js
+import path23 from "node:path";
+import { fileURLToPath } from "node:url";
 
-// packages/core/src/utils.js
-import fs2 from "node:fs";
-import path2 from "node:path";
-import os from "node:os";
-import crypto2 from "node:crypto";
-function formatLocalTime(date3 = /* @__PURE__ */ new Date(), withSeconds = false) {
-  const d = date3 instanceof Date ? date3 : new Date(date3);
-  const pad = (n) => String(n).padStart(2, "0");
-  const base = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  return withSeconds ? `${base}:${pad(d.getSeconds())}` : base;
-}
-function formatTimeAgo(tsMs, nowMs = Date.now()) {
-  const diff = Math.max(0, Math.floor((nowMs - tsMs) / 1e3));
-  if (diff < 60) return `${diff} \u79D2\u524D`;
-  const mins = Math.floor(diff / 60);
-  if (mins < 60) return `${mins} \u5206\u949F\u524D`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} \u5C0F\u65F6\u524D`;
-  const days = Math.floor(hours / 24);
-  return `${days} \u5929\u524D`;
-}
-function shaHex(text, len = 16) {
-  return crypto2.createHash("sha256").update(String(text ?? ""), "utf8").digest("hex").slice(0, len);
-}
-function computeEtag(text) {
-  return `W/"${shaHex(text, 16)}"`;
-}
-function fnv1a(str) {
-  let h = 2166136261;
-  const s = String(str ?? "");
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0).toString(16).padStart(8, "0");
-}
-function isAbsoluteAnywhere(p) {
-  if (typeof p !== "string" || !p) return false;
-  return path2.isAbsolute(p) || /^[A-Za-z]:[\\/]/.test(p) || p.startsWith("\\\\") || p.startsWith("/");
-}
-function resolveRealSafe(targetPath) {
-  const abs = path2.resolve(targetPath);
-  try {
-    return fs2.realpathSync(abs);
-  } catch {
-    const parts = [];
-    let cur = abs;
-    while (true) {
-      const parent = path2.dirname(cur);
-      if (parent === cur) return abs;
-      parts.unshift(path2.basename(cur));
-      cur = parent;
-      try {
-        const realBase = fs2.realpathSync(cur);
-        return path2.join(realBase, ...parts);
-      } catch {
-      }
-    }
-  }
-}
-function isUnderReal(baseDir, targetPath) {
-  const realBase = resolveRealSafe(baseDir);
-  const realTarget = resolveRealSafe(targetPath);
-  const rel = path2.relative(realBase, realTarget);
-  if (rel === "") return true;
-  return !rel.startsWith("..") && !path2.isAbsolute(rel);
-}
-function ensureDir(dirPath, { mode } = {}) {
-  fs2.mkdirSync(dirPath, mode !== void 0 ? { recursive: true, mode } : { recursive: true });
-}
-function writeFileAtomic(filePath, content, { mode } = {}) {
-  ensureDir(path2.dirname(filePath));
-  const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
-  try {
-    fs2.writeFileSync(tmpPath, content, mode !== void 0 ? { encoding: "utf8", mode } : "utf8");
-    try {
-      fs2.renameSync(tmpPath, filePath);
-    } catch {
-      fs2.writeFileSync(filePath, content, mode !== void 0 ? { encoding: "utf8", mode } : "utf8");
-      try {
-        fs2.unlinkSync(tmpPath);
-      } catch {
-      }
-    }
-    if (mode !== void 0 && process.platform !== "win32") {
-      try {
-        fs2.chmodSync(filePath, mode);
-      } catch {
-      }
-    }
-  } catch (err) {
-    try {
-      if (fs2.existsSync(tmpPath)) fs2.unlinkSync(tmpPath);
-    } catch {
-    }
-    throw err;
-  }
-}
-function readJsonSafe(filePath, fallback = null) {
-  try {
-    const raw = fs2.readFileSync(filePath, "utf8");
-    return JSON.parse(raw.replace(/^\uFEFF/, ""));
-  } catch {
-    return fallback;
-  }
-}
-function writeJsonAtomic(filePath, data, opts = {}) {
-  writeFileAtomic(filePath, JSON.stringify(data, null, 2) + "\n", opts);
-}
-function readTextSafe(filePath) {
-  try {
-    return fs2.readFileSync(filePath, "utf8");
-  } catch {
-    return null;
-  }
-}
-function getLedgerMemoryHome() {
-  const fromEnv = process.env.LEDGER_MEMORY_HOME || process.env.AGY_LEDGER_DATA_DIR || process.env.PLUGIN_DATA;
-  const dir = fromEnv && fromEnv.trim() ? path2.resolve(fromEnv.trim()) : path2.join(os.homedir(), ".ledger-memory");
-  ensureDir(dir);
-  return dir;
-}
-function getPluginDataDir() {
-  return getLedgerMemoryHome();
-}
-function normalizeSessionKey(conversationId, platform = null) {
-  const cid = String(conversationId || "default").trim() || "default";
-  if (!platform || cid.includes(":")) return cid;
-  const p = String(platform).trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
-  return p ? `${p}:${cid}` : cid;
-}
-var SLEEP_BUF = typeof SharedArrayBuffer === "function" ? new Int32Array(new SharedArrayBuffer(4)) : null;
-function sleepSyncSafe(ms) {
-  const clamped = Math.max(1, Math.min(200, Math.floor(ms)));
-  if (SLEEP_BUF && typeof Atomics?.wait === "function") {
-    Atomics.wait(SLEEP_BUF, 0, 0, clamped);
-    return;
-  }
-  const waitUntil = Date.now() + clamped;
-  while (Date.now() < waitUntil) {
-  }
-}
-function tryAcquireLockFile(lockPath, staleMs) {
-  try {
-    const fd = fs2.openSync(lockPath, "wx");
-    try {
-      fs2.writeSync(fd, JSON.stringify({ pid: process.pid, ts: Date.now() }));
-    } finally {
-      fs2.closeSync(fd);
-    }
-    return { acquired: true, fatal: null };
-  } catch (err) {
-    if (err?.code !== "EEXIST") {
-      return { acquired: false, fatal: err };
-    }
-    try {
-      const stat = fs2.statSync(lockPath);
-      if (Date.now() - stat.mtimeMs > staleMs) {
-        fs2.unlinkSync(lockPath);
-      }
-    } catch {
-    }
-    return { acquired: false, fatal: null };
-  }
-}
-function releaseLockFile(lockPath) {
-  try {
-    fs2.unlinkSync(lockPath);
-  } catch {
-  }
-}
-function withFileLock(lockName, fn, { timeoutMs = 1500, staleMs = 15e3, failOpen = false } = {}) {
-  const safeName = String(lockName || "global").replace(/[^a-zA-Z0-9_.-]/g, "_");
-  const lockDir = path2.join(getLedgerMemoryHome(), ".locks");
-  ensureDir(lockDir);
-  const lockPath = path2.join(lockDir, `${safeName}.lock`);
-  const deadline = Date.now() + timeoutMs;
-  let acquired = false;
-  let fatalErr = null;
-  while (Date.now() <= deadline) {
-    const attempt = tryAcquireLockFile(lockPath, staleMs);
-    if (attempt.acquired) {
-      acquired = true;
-      break;
-    }
-    if (attempt.fatal) {
-      fatalErr = attempt.fatal;
-      break;
-    }
-    const jitter = 8 + Math.floor(Math.random() * 14);
-    sleepSyncSafe(jitter);
-  }
-  if (!acquired && !failOpen) {
-    const err = new Error(
-      fatalErr ? `\u6587\u4EF6\u9501 [${safeName}] \u83B7\u53D6\u5F02\u5E38\uFF1A${fatalErr.message}` : `\u6587\u4EF6\u9501 [${safeName}] \u83B7\u53D6\u8D85\u65F6\uFF08>${timeoutMs}ms\uFF09\uFF0C\u4E3A\u9632\u591A\u7AEF\u7ADE\u6001\u8986\u76D6\u5DF2\u4E2D\u6B62\u5199\u5165\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002`
-    );
-    err.code = "LOCK_TIMEOUT";
-    throw err;
-  }
-  try {
-    return fn();
-  } finally {
-    if (acquired) releaseLockFile(lockPath);
-  }
-}
-function normalizePathKey(p) {
-  const resolved = resolveRealSafe(p).replace(/\\/g, "/").replace(/\/+$/, "");
-  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
-}
-function countLines(text) {
-  if (!text) return 0;
-  return text.split(/\r?\n/).length;
-}
-function getArchiveSubdir(date3 = /* @__PURE__ */ new Date(), mode = "month") {
-  const y = date3.getFullYear();
-  const m = String(date3.getMonth() + 1).padStart(2, "0");
-  if (mode === "iso") {
-    const tmp = new Date(Date.UTC(date3.getFullYear(), date3.getMonth(), date3.getDate()));
-    const dayNum = tmp.getUTCDay() || 7;
-    tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
-    const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
-    const weekNo = Math.ceil(((tmp - yearStart) / 864e5 + 1) / 7);
-    return `${y}-${m}/week${weekNo}`;
-  }
-  const weekOfMonth = Math.ceil(date3.getDate() / 7);
-  return `${y}-${m}/week${weekOfMonth}`;
-}
+// node_modules/zod/v3/external.js
+var external_exports = {};
+__export(external_exports, {
+  BRAND: () => BRAND,
+  DIRTY: () => DIRTY,
+  EMPTY_PATH: () => EMPTY_PATH,
+  INVALID: () => INVALID,
+  NEVER: () => NEVER2,
+  OK: () => OK,
+  ParseStatus: () => ParseStatus,
+  Schema: () => ZodType2,
+  ZodAny: () => ZodAny,
+  ZodArray: () => ZodArray2,
+  ZodBigInt: () => ZodBigInt,
+  ZodBoolean: () => ZodBoolean2,
+  ZodBranded: () => ZodBranded,
+  ZodCatch: () => ZodCatch2,
+  ZodDate: () => ZodDate,
+  ZodDefault: () => ZodDefault2,
+  ZodDiscriminatedUnion: () => ZodDiscriminatedUnion2,
+  ZodEffects: () => ZodEffects,
+  ZodEnum: () => ZodEnum2,
+  ZodError: () => ZodError2,
+  ZodFirstPartyTypeKind: () => ZodFirstPartyTypeKind,
+  ZodFunction: () => ZodFunction,
+  ZodIntersection: () => ZodIntersection2,
+  ZodIssueCode: () => ZodIssueCode,
+  ZodLazy: () => ZodLazy,
+  ZodLiteral: () => ZodLiteral2,
+  ZodMap: () => ZodMap,
+  ZodNaN: () => ZodNaN,
+  ZodNativeEnum: () => ZodNativeEnum,
+  ZodNever: () => ZodNever2,
+  ZodNull: () => ZodNull2,
+  ZodNullable: () => ZodNullable2,
+  ZodNumber: () => ZodNumber2,
+  ZodObject: () => ZodObject2,
+  ZodOptional: () => ZodOptional2,
+  ZodParsedType: () => ZodParsedType,
+  ZodPipeline: () => ZodPipeline,
+  ZodPromise: () => ZodPromise,
+  ZodReadonly: () => ZodReadonly2,
+  ZodRecord: () => ZodRecord2,
+  ZodSchema: () => ZodType2,
+  ZodSet: () => ZodSet,
+  ZodString: () => ZodString2,
+  ZodSymbol: () => ZodSymbol,
+  ZodTransformer: () => ZodEffects,
+  ZodTuple: () => ZodTuple,
+  ZodType: () => ZodType2,
+  ZodUndefined: () => ZodUndefined,
+  ZodUnion: () => ZodUnion2,
+  ZodUnknown: () => ZodUnknown2,
+  ZodVoid: () => ZodVoid,
+  addIssueToContext: () => addIssueToContext,
+  any: () => anyType,
+  array: () => arrayType,
+  bigint: () => bigIntType,
+  boolean: () => booleanType,
+  coerce: () => coerce,
+  custom: () => custom2,
+  date: () => dateType,
+  datetimeRegex: () => datetimeRegex,
+  defaultErrorMap: () => en_default2,
+  discriminatedUnion: () => discriminatedUnionType,
+  effect: () => effectsType,
+  enum: () => enumType,
+  function: () => functionType,
+  getErrorMap: () => getErrorMap,
+  getParsedType: () => getParsedType2,
+  instanceof: () => instanceOfType,
+  intersection: () => intersectionType,
+  isAborted: () => isAborted,
+  isAsync: () => isAsync,
+  isDirty: () => isDirty,
+  isValid: () => isValid,
+  late: () => late,
+  lazy: () => lazyType,
+  literal: () => literalType,
+  makeIssue: () => makeIssue,
+  map: () => mapType,
+  nan: () => nanType,
+  nativeEnum: () => nativeEnumType,
+  never: () => neverType,
+  null: () => nullType,
+  nullable: () => nullableType,
+  number: () => numberType,
+  object: () => objectType,
+  objectUtil: () => objectUtil,
+  oboolean: () => oboolean,
+  onumber: () => onumber,
+  optional: () => optionalType,
+  ostring: () => ostring,
+  pipeline: () => pipelineType,
+  preprocess: () => preprocessType,
+  promise: () => promiseType,
+  quotelessJson: () => quotelessJson,
+  record: () => recordType,
+  set: () => setType,
+  setErrorMap: () => setErrorMap,
+  strictObject: () => strictObjectType,
+  string: () => stringType,
+  symbol: () => symbolType,
+  transformer: () => effectsType,
+  tuple: () => tupleType,
+  undefined: () => undefinedType,
+  union: () => unionType,
+  unknown: () => unknownType,
+  util: () => util,
+  void: () => voidType
+});
 
-// packages/core/src/fingerprint.js
-import fs3 from "node:fs";
-import path3 from "node:path";
-import crypto3 from "node:crypto";
-var FP_VERSION = 1;
-var FP_MARK_V4 = "<!-- ledger-memory-fp:";
-var FP_MARK_V3 = "<!-- dsh-ledger-fp:";
-var KIND_RE = /^[a-z][a-z0-9_-]*$/;
-var PROJ_RE = /^[0-9a-f]{16}$/;
-var SHA8_RE = /^[0-9a-f]{8}$/;
-var FP_FIELDS_PATTERN = "v=(\\d+)\\s+kind=([a-z][a-z0-9_-]*)\\s+project=([0-9a-f]{16})\\s+key=(\\S+?)\\s+check=([0-9a-f]{8})\\s+seal=([0-9a-f]{8})";
-var FP_COMMENT_RE = new RegExp(`<!--\\s*(ledger-memory-fp|dsh-ledger-fp):\\s*${FP_FIELDS_PATTERN}\\s*-->`);
-var FP_FRONT_RE = new RegExp(`^(ledger-fp-front|dsh-fp-front):\\s*${FP_FIELDS_PATTERN}\\s*$`, "m");
-var FP_LINK_RE = new RegExp(
-  `^\\s*\\[(ledger-fp-link|dsh-fp-link)\\]:\\s*(ledger-memory-fp|dsh-ledger-fp)\\s+${FP_FIELDS_PATTERN}\\s*$`,
-  "m"
-);
-var FP_LEGACY_RE = /<!--\s*(?:ledger-memory-fp|dsh-ledger-fp):\s*v=(\d+)\s+kind=([a-z][a-z0-9_-]*)\s+project=([0-9a-f]{16})\s+key=(\S+?)\s+sha8=([0-9a-f]{8})\s*-->/;
-var INLINE_RE = /<!--(ledger-id|dsh-id):([0-9a-f]{16}):([^\s<>]+?)-->/;
-var INLINE_RE_GLOBAL = /\s*<!--(?:ledger-id|dsh-id):[0-9a-f]{16}:[^\s<>]+?-->/g;
-function sha8Of(text) {
-  return crypto3.createHash("sha256").update(String(text ?? ""), "utf8").digest("hex").slice(0, 8);
-}
-function identityCheck(v, kind, project, key) {
-  return sha8Of(`${v}|${kind}|${project}|${key}`);
-}
-function encodeKey(raw) {
-  let s = String(raw ?? "");
-  s = s.replace(/%/g, "%25");
-  s = s.replace(/ /g, "%20").replace(/</g, "%3C").replace(/>/g, "%3E");
-  s = s.replace(/[\u0000-\u001f\u007f]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0"));
-  return s;
-}
-function decodeKey(enc) {
-  return String(enc ?? "").replace(/%([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
-}
-function keyIsSafe(key) {
-  return typeof key === "string" && key !== "" && !/[\s<>]|-->|[\u0000-\u001f\u007f]/.test(key);
-}
-function resolveBrand(brand) {
-  return brand === "v3" || brand === "dsh" ? "v3" : "v4";
-}
-function isFingerprintLine(line) {
-  if (typeof line !== "string") return false;
-  return line.includes(FP_MARK_V4) || line.includes(FP_MARK_V3) || /^\s*(?:ledger-fp-front|dsh-fp-front):\s*v=\d+/.test(line) || /^\s*\[(?:ledger-fp-link|dsh-fp-link)\]:\s*(?:ledger-memory-fp|dsh-ledger-fp)\s/.test(line);
-}
-function isFingerprintLinkLine(line) {
-  return typeof line === "string" && /^\s*\[(?:ledger-fp-link|dsh-fp-link)\]:\s*(?:ledger-memory-fp|dsh-ledger-fp)\s/.test(line);
-}
-function stripFingerprints(rawText) {
-  let text = String(rawText ?? "").replace(/^\uFEFF/, "");
-  const fmMatch = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
-  if (fmMatch && FP_FRONT_RE.test(fmMatch[1])) {
-    const restLines = fmMatch[1].split(/\r?\n/).filter((l) => !/^\s*(?:ledger-fp-front|dsh-fp-front):\s*/.test(l));
-    const after = text.slice(fmMatch[0].length);
-    if (restLines.length === 0) {
-      text = after;
-    } else {
-      text = `---
-${restLines.join("\n")}
----
-${after}`;
-    }
-  }
-  const lines = text.split(/\r?\n/);
-  const cleaned = [];
-  for (const line of lines) {
-    if (FP_COMMENT_RE.test(line) || FP_LEGACY_RE.test(line) || isFingerprintLinkLine(line)) {
-      continue;
-    }
-    cleaned.push(line.replace(INLINE_RE_GLOBAL, ""));
-  }
-  return cleaned.join("\n").replace(/\n+$/, "\n").replace(/^\n+/, "");
-}
-function renderFingerprintLine(f) {
-  const v = Number.isFinite(f?.v) ? f.v : FP_VERSION;
-  const kind = String(f?.kind ?? "");
-  const project = String(f?.project ?? "");
-  const key = String(f?.key ?? "-") || "-";
-  const brand = resolveBrand(f?.brand);
-  if (!KIND_RE.test(kind)) throw new Error(`\u6307\u7EB9 kind \u975E\u6CD5: ${kind}`);
-  if (!PROJ_RE.test(project)) throw new Error(`\u6307\u7EB9 project \u975E\u6CD5: ${project}`);
-  if (!keyIsSafe(key)) throw new Error(`\u6307\u7EB9 key \u975E\u6CD5: ${key}`);
-  const check2 = identityCheck(v, kind, project, key);
-  const seal = SHA8_RE.test(String(f?.seal ?? "")) ? String(f.seal) : sha8Of("");
-  const tag = brand === "v3" ? "dsh-ledger-fp" : "ledger-memory-fp";
-  return `<!-- ${tag}: v=${v} kind=${kind} project=${project} key=${key} check=${check2} seal=${seal} -->`;
-}
-function stampFingerprint(rawText, meta) {
-  const v = Number.isFinite(meta?.v) ? meta.v : FP_VERSION;
-  const kind = String(meta?.kind ?? "");
-  const project = String(meta?.project ?? "");
-  const encodedKey = encodeKey(meta?.key ?? "-");
-  const brand = resolveBrand(meta?.brand);
-  if (!KIND_RE.test(kind)) throw new Error(`\u6307\u7EB9 kind \u975E\u6CD5: ${kind}`);
-  if (!PROJ_RE.test(project)) throw new Error(`\u6307\u7EB9 project \u975E\u6CD5: ${project}`);
-  if (!keyIsSafe(encodedKey)) throw new Error(`\u6307\u7EB9 key \u975E\u6CD5: ${encodedKey}`);
-  const body = stripFingerprints(rawText);
-  const check2 = identityCheck(v, kind, project, encodedKey);
-  const seal = sha8Of(body);
-  const fields = `v=${v} kind=${kind} project=${project} key=${encodedKey} check=${check2} seal=${seal}`;
-  const inlinePrefix = brand === "v3" ? "dsh-id" : "ledger-id";
-  const frontKey = brand === "v3" ? "dsh-fp-front" : "ledger-fp-front";
-  const linkKey = brand === "v3" ? "dsh-fp-link" : "ledger-fp-link";
-  const linkTag = brand === "v3" ? "dsh-ledger-fp" : "ledger-memory-fp";
-  const bodyLines = body.split("\n");
-  let beaconPlaced = false;
-  for (let i = 0; i < bodyLines.length; i++) {
-    if (bodyLines[i].trim() !== "" && !bodyLines[i].startsWith("---")) {
-      bodyLines[i] = `${bodyLines[i]} <!--${inlinePrefix}:${project}:${encodedKey}-->`;
-      beaconPlaced = true;
-      break;
-    }
-  }
-  const bodyWithBeacon = bodyLines.join("\n").replace(/\n+$/, "");
-  const frontmatter = `---
-${frontKey}: ${fields}
----`;
-  const linkLine = `[${linkKey}]: ${linkTag} ${fields}`;
-  if (!beaconPlaced) {
-    return `${frontmatter}
-${renderFingerprintLine({ v, kind, project, key: encodedKey, seal, brand })}
-
-${linkLine}
-`;
-  }
-  return `${frontmatter}
-${bodyWithBeacon}
-
-${linkLine}
-`;
-}
-function parseMatchedFields(m, offset, source, brandToken) {
-  const v = Number(m[offset]);
-  const kind = m[offset + 1];
-  const project = m[offset + 2];
-  const encodedKey = m[offset + 3];
-  const check2 = m[offset + 4];
-  const seal = m[offset + 5];
-  const expectedCheck = identityCheck(v, kind, project, encodedKey);
-  const brand = String(brandToken || "").startsWith("dsh") ? "v3" : "v4";
-  return {
-    v,
-    kind,
-    project,
-    key: decodeKey(encodedKey),
-    encodedKey,
-    check: check2,
-    seal,
-    brand,
-    valid: check2 === expectedCheck,
-    source
+// node_modules/zod/v3/helpers/util.js
+var util;
+(function(util2) {
+  util2.assertEqual = (_) => {
   };
-}
-function extractFingerprint(rawText) {
-  const text = String(rawText ?? "");
-  const body = stripFingerprints(text);
-  const actualSeal = sha8Of(body);
-  const candidates = [];
-  const fmMatch = text.match(FP_FRONT_RE);
-  if (fmMatch) candidates.push(parseMatchedFields(fmMatch, 2, "frontmatter", fmMatch[1]));
-  const linkMatch = text.match(FP_LINK_RE);
-  if (linkMatch) candidates.push(parseMatchedFields(linkMatch, 3, "link", linkMatch[1]));
-  const commentMatch = text.match(FP_COMMENT_RE);
-  if (commentMatch) candidates.push(parseMatchedFields(commentMatch, 2, "comment", commentMatch[1]));
-  const validFull = candidates.find((c) => c.valid);
-  if (validFull) {
-    return {
-      ...validFull,
-      sealMatches: validFull.seal === actualSeal,
-      carriersFound: candidates.length + (INLINE_RE.test(text) ? 1 : 0)
-    };
+  function assertIs2(_arg) {
   }
-  if (candidates.length > 0) {
-    return {
-      ...candidates[0],
-      valid: false,
-      tampered: true,
-      sealMatches: false,
-      carriersFound: candidates.length
-    };
+  util2.assertIs = assertIs2;
+  function assertNever2(_x) {
+    throw new Error();
   }
-  const legacyMatch = text.match(FP_LEGACY_RE);
-  if (legacyMatch) {
-    return {
-      v: Number(legacyMatch[1]),
-      kind: legacyMatch[2],
-      project: legacyMatch[3],
-      key: decodeKey(legacyMatch[4]),
-      encodedKey: legacyMatch[4],
-      check: null,
-      seal: legacyMatch[5],
-      brand: text.includes("ledger-memory-fp") ? "v4" : "v3",
-      valid: true,
-      legacy: true,
-      sealMatches: legacyMatch[5] === actualSeal,
-      source: "legacy-comment",
-      carriersFound: 1
-    };
-  }
-  const inlineMatch = text.match(INLINE_RE);
-  if (inlineMatch) {
-    return {
-      v: FP_VERSION,
-      kind: "unknown",
-      project: inlineMatch[2],
-      key: decodeKey(inlineMatch[3]),
-      encodedKey: inlineMatch[3],
-      check: null,
-      seal: null,
-      brand: inlineMatch[1] === "dsh-id" ? "v3" : "v4",
-      valid: true,
-      partial: true,
-      sealMatches: null,
-      source: "inline-beacon",
-      carriersFound: 1
-    };
-  }
-  return null;
-}
-function scanFingerprints(scanRoot, expectedProjectId = null) {
-  const results = [];
-  const rejected = [];
-  function walk(dir) {
-    let entries;
-    try {
-      entries = fs3.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
+  util2.assertNever = assertNever2;
+  util2.arrayToEnum = (items) => {
+    const obj = {};
+    for (const item of items) {
+      obj[item] = item;
     }
-    for (const ent of entries) {
-      if (ent.name === ".git" || ent.name === "node_modules") continue;
-      const full = path3.join(dir, ent.name);
-      if (!isUnderReal(scanRoot, full)) continue;
-      if (ent.isDirectory()) {
-        walk(full);
-      } else if (ent.isFile()) {
-        try {
-          const stat = fs3.statSync(full);
-          if (stat.size > 2 * 1024 * 1024) continue;
-          const text = fs3.readFileSync(full, "utf8");
-          const fp = extractFingerprint(text);
-          if (!fp) continue;
-          const rel = path3.relative(scanRoot, full).replace(/\\/g, "/");
-          if (!fp.valid) {
-            rejected.push({ path: rel, reason: "check_mismatch", fp });
-            continue;
-          }
-          if (expectedProjectId && fp.project !== expectedProjectId) {
-            rejected.push({ path: rel, reason: "project_mismatch", fp });
-            continue;
-          }
-          results.push({ path: rel, absPath: full, fp });
-        } catch {
-        }
-      }
-    }
-  }
-  walk(scanRoot);
-  return { found: results, rejected };
-}
-
-// packages/core/src/memory-role-guard.js
-import fs4 from "node:fs";
-import path4 from "node:path";
-var CORE_ROLES = ["active", "decisions", "journal", "goals", "lessons", "principles"];
-function roleTargetsOf(memoryRoot, manifest) {
-  return {
-    active: { file: manifest?.active || "LEDGER.md", dir: null },
-    journal: { file: manifest?.journal || "JOURNAL.md", dir: null },
-    principles: { file: manifest?.principles || "PRINCIPLES.md", dir: null },
-    decisions: { file: manifest?.decisions || null, dir: manifest?.decisionsDir || "decisions" },
-    goals: { file: manifest?.goals || null, dir: manifest?.goalsDir || "goals" },
-    lessons: { file: manifest?.lessons || null, dir: manifest?.lessonsDir || "lessons" }
+    return obj;
   };
-}
-function refuseMemoryRoleCollision(memoryRoot, manifest, targetKind, targetAbs, { writing = false } = {}) {
-  if (!isUnderReal(memoryRoot, targetAbs)) {
-    return { ok: false, status: 403, reason: "\u5B89\u5168\u62D2\u7EDD\uFF1A\u76EE\u6807\u8D85\u51FA\u8BB0\u5FC6\u76EE\u5F55\u8FB9\u754C\u3002" };
-  }
-  try {
-    if (fs4.lstatSync(targetAbs).isSymbolicLink()) {
-      return { ok: false, status: 403, reason: "\u5B89\u5168\u62D2\u7EDD\uFF1A\u4E0D\u5141\u8BB8\u901A\u8FC7\u7B26\u53F7\u94FE\u63A5\u8BFB\u5199\u8BB0\u5FC6\u6587\u4EF6\u3002" };
+  util2.getValidEnumValues = (obj) => {
+    const validKeys = util2.objectKeys(obj).filter((k) => typeof obj[obj[k]] !== "number");
+    const filtered = {};
+    for (const k of validKeys) {
+      filtered[k] = obj[k];
     }
-  } catch (err) {
-    if (err?.code !== "ENOENT") {
-      return { ok: false, status: 403, reason: `\u5B89\u5168\u62D2\u7EDD\uFF1A\u65E0\u6CD5\u6821\u9A8C\u76EE\u6807\u8DEF\u5F84\u7C7B\u578B\uFF08${err?.code || "ERR"}\uFF09\u3002` };
-    }
-  }
-  const targetKey = normalizePathKey(targetAbs);
-  const targets = roleTargetsOf(memoryRoot, manifest);
-  for (const role of CORE_ROLES) {
-    if (role === targetKind) continue;
-    const spec = targets[role];
-    if (spec.dir) {
-      const otherDirAbs = resolveRealSafe(path4.join(memoryRoot, spec.dir));
-      if (isUnderReal(otherDirAbs, targetAbs) && normalizePathKey(otherDirAbs) !== normalizePathKey(memoryRoot)) {
-        return {
-          ok: false,
-          status: 409,
-          reason: `\u89D2\u8272\u9632\u6DF7\u7528\u62D2\u7EDD\uFF1A\u76EE\u6807\u843D\u5165\u53E6\u4E00\u8BB0\u5FC6\u7C7B\u522B ${role} \u7684\u5361\u7247\u76EE\u5F55 (${spec.dir})\u3002`
-        };
+    return util2.objectValues(filtered);
+  };
+  util2.objectValues = (obj) => {
+    return util2.objectKeys(obj).map(function(e) {
+      return obj[e];
+    });
+  };
+  util2.objectKeys = typeof Object.keys === "function" ? (obj) => Object.keys(obj) : (object2) => {
+    const keys = [];
+    for (const key in object2) {
+      if (Object.prototype.hasOwnProperty.call(object2, key)) {
+        keys.push(key);
       }
     }
-    if (spec.file) {
-      const otherFileAbs = resolveRealSafe(path4.join(memoryRoot, spec.file));
-      if (normalizePathKey(otherFileAbs) === targetKey) {
-        return {
-          ok: false,
-          status: 409,
-          reason: `\u89D2\u8272\u9632\u6DF7\u7528\u62D2\u7EDD\uFF1A\u76EE\u6807\u6587\u4EF6\u540C\u65F6\u767B\u8BB0\u4E3A ${targetKind} \u4E0E ${role}\u3002`
-        };
-      }
+    return keys;
+  };
+  util2.find = (arr, checker) => {
+    for (const item of arr) {
+      if (checker(item))
+        return item;
     }
+    return void 0;
+  };
+  util2.isInteger = typeof Number.isInteger === "function" ? (val) => Number.isInteger(val) : (val) => typeof val === "number" && Number.isFinite(val) && Math.floor(val) === val;
+  function joinValues2(array2, separator = " | ") {
+    return array2.map((val) => typeof val === "string" ? `'${val}'` : val).join(separator);
   }
-  const conventionalPrinciples = path4.join(memoryRoot, "PRINCIPLES.md");
-  let principlesPresent = false;
-  try {
-    fs4.lstatSync(conventionalPrinciples);
-    principlesPresent = true;
-  } catch {
-    principlesPresent = false;
-  }
-  if (targetKind !== "principles" && (principlesPresent || writing) && normalizePathKey(conventionalPrinciples) === targetKey) {
-    return { ok: false, status: 403, reason: "\u5B89\u5168\u62D2\u7EDD\uFF1A\u6839\u672C\u539F\u5219\u6587\u4EF6 PRINCIPLES.md \u4E0D\u80FD\u4F5C\u4E3A\u666E\u901A\u8BB0\u5FC6\u7F16\u8F91\u3002" };
-  }
-  if (writing && targetKind === "principles") {
-    return { ok: false, status: 403, reason: "\u4FDD\u62A4\u8FB9\u754C\uFF1A\u6839\u672C\u539F\u5219\u5728\u901A\u7528\u7F16\u8F91\u8DEF\u5F84\u4E2D\u53EA\u8BFB\uFF0C\u8BF7\u8D70\u63D0\u6848\u5BA1\u6279\u6216\u9650\u65F6\u6388\u6743\u6D41\u7A0B\u3002" };
-  }
-  return { ok: true };
-}
-
-// packages/core/src/principle-guard.js
-import path8 from "node:path";
-
-// packages/core/src/project.js
-import fs6 from "node:fs";
-import path7 from "node:path";
-import os3 from "node:os";
-
-// packages/core/src/settings.js
-import path5 from "node:path";
-var PRECEDENCE_PANEL = "panel";
-var PRECEDENCE_PROJECT = "project";
-var MODE_SURGICAL = "surgical";
-var LEGACY_KEY_ALIASES = {
-  compactThresholdRatio: "highFidelityCompactRatio",
-  capsuleMaxUserQuotes: "capsuleUserMsgMax",
-  capsuleMaxErrors: "capsuleErrorMax",
-  triageKeepCumulativeMax: "triageKeepTotalMax",
-  enableDeltaCompact: "incrementalCompact"
-};
-var PROJECT_SCOPED_KEYS = /* @__PURE__ */ new Set([
-  "mode",
-  "blockInjection",
-  "fileAnchor",
-  "maxActiveLines",
-  "changeRegisterMax",
-  "logLevels"
+  util2.joinValues = joinValues2;
+  util2.jsonStringifyReplacer = (_, value) => {
+    if (typeof value === "bigint") {
+      return value.toString();
+    }
+    return value;
+  };
+})(util || (util = {}));
+var objectUtil;
+(function(objectUtil2) {
+  objectUtil2.mergeShapes = (first, second) => {
+    return {
+      ...first,
+      ...second
+      // second overwrites first
+    };
+  };
+})(objectUtil || (objectUtil = {}));
+var ZodParsedType = util.arrayToEnum([
+  "string",
+  "nan",
+  "number",
+  "integer",
+  "float",
+  "boolean",
+  "date",
+  "bigint",
+  "symbol",
+  "function",
+  "undefined",
+  "null",
+  "array",
+  "object",
+  "unknown",
+  "promise",
+  "void",
+  "never",
+  "map",
+  "set"
 ]);
-var ALL_AGENT_PLATFORMS = ["dsh", "antigravity", "codex", "pi", "opencode"];
-var PLATFORM_DEFAULT_OVERRIDES = {
-  antigravity: {
-    highFidelityCompactRatio: 0.9,
-    pressureTiers: [0.3, 0.5, 0.9]
+var getParsedType2 = (data) => {
+  const t = typeof data;
+  switch (t) {
+    case "undefined":
+      return ZodParsedType.undefined;
+    case "string":
+      return ZodParsedType.string;
+    case "number":
+      return Number.isNaN(data) ? ZodParsedType.nan : ZodParsedType.number;
+    case "boolean":
+      return ZodParsedType.boolean;
+    case "function":
+      return ZodParsedType.function;
+    case "bigint":
+      return ZodParsedType.bigint;
+    case "symbol":
+      return ZodParsedType.symbol;
+    case "object":
+      if (Array.isArray(data)) {
+        return ZodParsedType.array;
+      }
+      if (data === null) {
+        return ZodParsedType.null;
+      }
+      if (data.then && typeof data.then === "function" && data.catch && typeof data.catch === "function") {
+        return ZodParsedType.promise;
+      }
+      if (typeof Map !== "undefined" && data instanceof Map) {
+        return ZodParsedType.map;
+      }
+      if (typeof Set !== "undefined" && data instanceof Set) {
+        return ZodParsedType.set;
+      }
+      if (typeof Date !== "undefined" && data instanceof Date) {
+        return ZodParsedType.date;
+      }
+      return ZodParsedType.object;
+    default:
+      return ZodParsedType.unknown;
   }
 };
-var SETTING_SPECS = [
-  // ══════════════════════════════════════════════════════════════════════
-  // 一、跨平台通用核心项（默认值 100% 对齐 DSH settingDefaults()）
-  // ══════════════════════════════════════════════════════════════════════
-  {
-    key: "settingPrecedence",
-    page: "general",
-    group: "priority",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "choice",
-    label: "\u914D\u7F6E\u6765\u6E90\u7684\u4F18\u5148\u7EA7",
-    default: PRECEDENCE_PANEL,
-    options: [
-      { value: PRECEDENCE_PANEL, label: "\u4EE5\u8BBE\u7F6E\u9762\u677F\u4E3A\u51C6\uFF08\u9ED8\u8BA4\uFF09" },
-      { value: PRECEDENCE_PROJECT, label: "\u4EE5\u9879\u76EE\u6E05\u5355\u4E3A\u51C6" }
-    ],
-    hint: "\u4EC5\u5F71\u54CD 6 \u9879\uFF08\u538B\u7F29\u65B9\u5F0F\u3001\u533A\u5757\u7EA7\u6CE8\u5165\u3001\u6587\u4EF6\u951A\u5B9A\u3001\u6D3B\u8DC3\u53F0\u8D26\u884C\u6570\u4E0A\u9650\u3001\u53D8\u66F4\u767B\u8BB0\u6761\u6570\u3001\u65E5\u5FD7\u5404\u6863\uFF09\uFF1B\u5176\u4F59\u9879\u6052\u4EE5\u9762\u677F\u4E3A\u51C6\u3002"
-  },
-  {
-    key: "mode",
-    page: "general",
-    group: "compact",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "choice",
-    label: "\u538B\u7F29\u65B9\u5F0F",
-    default: MODE_SURGICAL,
-    options: [
-      { value: MODE_SURGICAL, label: "\u5206\u6D41\u540E\u538B\u7F29\uFF08\u552F\u4E00\u65B9\u5F0F\uFF09" },
-      { value: "steady", label: "\u7A33\u6001\u517C\u5BB9\u503C (steady)" }
-    ],
-    hint: "\u5206\u6D41\u4E3A\u6BCF\u6B21\u538B\u7F29\u7684\u6807\u51C6\u6B65\u9AA4\uFF1B\u4FDD\u7559 steady \u517C\u5BB9\u65E2\u6709 DSH \u9879\u76EE\u6E05\u5355\u3002"
-  },
-  {
-    key: "highFidelityCompact",
-    page: "general",
-    group: "compact",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "boolean",
-    label: "\u9AD8\u4FDD\u771F\u538B\u7F29\u4E0E\u9010\u5B57\u80F6\u56CA",
-    default: true,
-    hint: "DSH \u9ED8\u8BA4\u5F00\u542F\uFF1A\u5728\u538B\u7F29\u524D\u56FA\u5316\u9010\u5B57\u80F6\u56CA\u6210\u54C1\uFF08\u7528\u6237\u539F\u8BDD/\u62A5\u9519/\u53D8\u66F4\u6587\u4EF6\uFF09\uFF0C\u538B\u7F29\u6216\u65B0\u4F1A\u8BDD\u65F6\u6CE8\u56DE\u3002"
-  },
-  {
-    key: "requireFlushBeforeCompact",
-    page: "general",
-    group: "compact",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "boolean",
-    label: "\u538B\u7F29\u524D\u5FC5\u987B\u5148\u8BB0\u53F0\u8D26",
-    default: true,
-    hint: "DSH \u9ED8\u8BA4\u5F00\u542F\uFF1A\u94C1\u5F8B\u300C\u5148\u8BB0\u53F0\u8D26\u518D\u538B\u7F29\u300D\uFF0C\u9632\u6B62\u672A\u843D\u76D8\u8FDB\u5C55\u4E22\u5931\u3002"
-  },
-  {
-    key: "hardMaintenanceGate",
-    page: "general",
-    group: "compact",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "boolean",
-    label: "\u6536\u5C3E\u7EF4\u62A4\u786C\u95E8\uFF08\u4E0D\u843D\u76D8\u5219\u4E0D\u538B\u7F29\uFF09",
-    default: true,
-    hint: "DSH \u9ED8\u8BA4\u5F00\u542F\uFF1A\u672A\u5B8C\u6210\u53F0\u8D26\u843D\u76D8\u4E0E\u5206\u6D41\u65F6\u62D2\u7EDD\u6267\u884C\u9AD8\u4FDD\u771F\u538B\u7F29\u3002"
-  },
-  {
-    key: "autoCompact",
-    page: "general",
-    group: "compact",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "boolean",
-    label: "\u5141\u8BB8\u63D2\u4EF6\u81EA\u52A8\u538B\u7F29 / \u6C34\u4F4D\u8FBE\u6807\u9884\u56FA\u5316",
-    default: true,
-    hint: "DSH \u9ED8\u8BA4\u5F00\u542F\uFF1ADSH \u4E0B\u81EA\u52A8\u6392\u961F\u9AD8\u4FDD\u771F\u538B\u7F29\uFF1BHook \u5E73\u53F0\u4E0B\u5728\u8FBE\u8B66\u6212\u6C34\u4F4D\u65F6\u63D0\u9192\u843D\u76D8\u5E76\u9884\u56FA\u5316\u4FDD\u9669\u80F6\u56CA\u3002"
-  },
-  {
-    key: "highFidelityCompactRatio",
-    page: "general",
-    group: "compact",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u5168\u91CF\u538B\u7F29\u89E6\u53D1 / \u8B66\u6212\u6C34\u4F4D",
-    default: 0.7,
-    min: 0.2,
-    max: 0.98,
-    step: 0.05,
-    hint: "DSH \u9ED8\u8BA4 0.70\uFF0870%\uFF09\u3002\u5404\u5E73\u53F0\u53EF\u6309\u81EA\u8EAB\u6A21\u578B\u7A97\u53E3\u72EC\u7ACB\u8C03\u6574\uFF08\u5982 Antigravity \u53EF\u6309\u9700\u8C03\u9AD8\u5230 0.90\uFF09\u3002"
-  },
-  {
-    key: "nudgeMinRatio",
-    page: "general",
-    group: "compact",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u6C34\u4F4D\u8F7B\u63A8\u63D0\u9192\u6700\u4F4E\u95E8\u69DB",
-    default: 0.7,
-    min: 0.05,
-    max: 0.9,
-    step: 0.05,
-    hint: "\u5F53\u524D\u73B0\u884C\u9ED8\u8BA4 0.70\uFF0870%\uFF09\uFF1A\u4E0A\u4E0B\u6587\u6C34\u4F4D\u4F4E\u4E8E\u8BE5\u6BD4\u4F8B\u65F6\u4E0D\u89E6\u53D1\u4EFB\u4F55\u6C34\u4F4D\u8F7B\u63A8\u63D0\u9192\u3002"
-  },
-  {
-    key: "pressureTiers",
-    page: "general",
-    group: "compact",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "tiers",
-    label: "\u6C34\u4F4D\u63D0\u9192\u6863\u4F4D",
-    default: [0.3, 0.5, 0.7],
-    hint: "DSH \u9ED8\u8BA4 0.3, 0.5, 0.7\uFF0830% / 50% / 70%\uFF09\u3002\u9017\u53F7\u5206\u9694\u5C0F\u6570\u6216\u767E\u5206\u6570\u3002"
-  },
-  {
-    key: "triageKeepMax",
-    page: "general",
-    group: "triage",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u5355\u6B21\u5206\u6D41\u4FDD\u7559\u4E0A\u9650",
-    default: 12,
-    min: 1,
-    max: 100,
-    step: 1,
-    unit: "\u6761",
-    hint: "DSH \u9ED8\u8BA4 12 \u6761\uFF1A\u5355\u6B21 ledger_triage \u7684 keep \u6E05\u5355\u6761\u76EE\u4E0A\u9650\uFF0C\u8D85\u51FA\u5F3A\u5236\u622A\u65AD\u3002"
-  },
-  {
-    key: "triageKeepTotalMax",
-    page: "general",
-    group: "triage",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u5206\u6D41\u4FDD\u7559\u7D2F\u79EF\u4E0A\u9650",
-    default: 40,
-    min: 5,
-    max: 200,
-    step: 5,
-    unit: "\u6761",
-    hint: "DSH \u9ED8\u8BA4 40 \u6761\uFF1A\u8DE8\u591A\u8F6E\u7D2F\u79EF\u4FDD\u7559\u5728\u5185\u5B58\u91CC\u7684\u5206\u6D41\u6761\u76EE\u603B\u4E0A\u9650\u3002"
-  },
-  {
-    key: "triageOwedMaxAgeMs",
-    page: "general",
-    group: "triage",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u5206\u6D41\u4E49\u52A1\u6709\u6548\u671F",
-    default: 12e5,
-    min: 6e4,
-    max: 864e5,
-    step: 6e4,
-    unit: "\u6BEB\u79D2",
-    hint: "DSH \u9ED8\u8BA4 1200000ms\uFF0820 \u5206\u949F\uFF09\uFF1A\u8D85\u51FA\u6709\u6548\u671F\u540E\u9648\u65E7\u6536\u5C3E\u63D0\u9192\u81EA\u52A8\u8FC7\u671F\u3002"
-  },
-  {
-    key: "maxActiveLines",
-    page: "general",
-    group: "ledger",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u6D3B\u8DC3\u53F0\u8D26\u884C\u6570\u4E0A\u9650",
-    default: 400,
-    min: 80,
-    max: 1500,
-    step: 10,
-    unit: "\u884C",
-    hint: "\u5F53\u524D\u73B0\u884C\u9ED8\u8BA4 400 \u884C\uFF1A\u8D85\u8FC7\u8BE5\u884C\u6570\u65F6\u63D0\u9192\u5F52\u6863\u65E7\u6761\u76EE\u4EE5\u4FDD\u6301\u6D3B\u8DC3\u53F0\u8D26\u7CBE\u70BC\u3002"
-  },
-  {
-    key: "changeRegisterMax",
-    page: "general",
-    group: "ledger",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u53D8\u66F4\u767B\u8BB0\u4FDD\u7559\u6761\u6570",
-    default: 12,
-    min: 3,
-    max: 100,
-    step: 1,
-    unit: "\u6761",
-    hint: "DSH \u9ED8\u8BA4 12 \u6761\uFF1A\u6D3B\u8DC3\u53F0\u8D26\u5C3E\u90E8\u53D8\u66F4\u767B\u8BB0\u533A\u4FDD\u7559\u7684\u6700\u8FD1\u6761\u76EE\u6570\u3002"
-  },
-  {
-    key: "maxArchiveList",
-    page: "general",
-    group: "ledger",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u5F52\u6863\u5217\u8868\u6761\u76EE\u4E0A\u9650",
-    default: 200,
-    min: 10,
-    max: 2e3,
-    step: 10,
-    unit: "\u6761",
-    hint: "DSH \u9ED8\u8BA4 200 \u6761\uFF1A\u5F52\u6863\u6D4F\u89C8\u5217\u8868\u8FD4\u56DE\u7684\u6700\u5927\u6761\u76EE\u6570\u3002"
-  },
-  {
-    key: "autoGitAdd",
-    page: "general",
-    group: "ledger",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "boolean",
-    label: "\u81EA\u52A8 git add \u8BB0\u5FC6\u53D8\u66F4",
-    default: false,
-    hint: "\u9ED8\u8BA4\u5173\u95ED\uFF08V3/V4 \u8BB0\u5FC6\u76EE\u5F55\u9694\u79BB\u4E0D\u5165\u516C\u5F00\u4EE3\u7801\u5E93\uFF09\u3002"
-  },
-  {
-    key: "autoStampFingerprint",
-    page: "general",
-    group: "ledger",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "boolean",
-    label: "\u81EA\u52A8\u5199\u5165\u4E09\u5904\u6587\u4EF6\u6307\u7EB9",
-    default: true,
-    hint: "\u5F00\u542F\u540E\u5199\u5165\u8BB0\u5FC6\u76EE\u5F55\u6587\u4EF6\u65F6\u81EA\u52A8\u7B7E\u540D\u4E09\u5904\u9632\u4E22\u5931\u6307\u7EB9\uFF08V4 ledger-fp-* / V3 dsh-fp-*\uFF09\u3002"
-  },
-  {
-    key: "principleAuthWindowMinutes",
-    page: "general",
-    group: "security",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u539F\u5219\u4FEE\u6539\u9650\u65F6\u6388\u6743\u7A97\u53E3",
-    default: 10,
-    min: 1,
-    max: 60,
-    step: 1,
-    unit: "\u5206\u949F",
-    hint: "\u4F7F\u7528\u8005\u4EB2\u81EA\u5F00\u542F\u539F\u5219\u6388\u6743\u7A97\u53E3\u540E\u7684\u9ED8\u8BA4\u6709\u6548\u65F6\u957F\u3002"
-  },
-  // ── 注入与权重（默认值 100% 对齐 DSH） ─────────────────────────────
-  {
-    key: "blockInjection",
-    page: "injection",
-    group: "inject",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "boolean",
-    label: "\u533A\u5757\u7EA7\u6CE8\u5165\uFF08\u5FC5\u6CE8\u6B63\u6587 + \u76EE\u5F55\uFF09",
-    default: true,
-    hint: "\u5F53\u524D\u73B0\u884C\u9ED8\u8BA4\u5F00\u542F\uFF1A\u6309 0\u2013100 \u533A\u5757\u7EDD\u5BF9\u5206\u6570\u6A21\u578B\u8F93\u51FA\u9AD8\u5206\u6B63\u6587\u4E0E\u6298\u53E0 TOC\u3002"
-  },
-  {
-    key: "fileAnchor",
-    page: "injection",
-    group: "inject",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "boolean",
-    label: "\u6587\u4EF6\u951A\u5B9A\uFF08\u8BB0\u5FC6\u9762\u6750\u6599\u5730\u56FE\u4E0E\u9605\u8BFB\u987A\u5E8F\uFF09",
-    default: true,
-    hint: "\u5F53\u524D\u73B0\u884C\u9ED8\u8BA4\u5F00\u542F\uFF1A\u4EE5\u516D\u7EF4\u76F8\u5BF9\u79E9\u8F93\u51FA\u8BB0\u5FC6\u9762\u6750\u6599\u5730\u56FE\u4E0E\u63A8\u8350\u9605\u8BFB\u987A\u5E8F\u3002"
-  },
-  {
-    key: "epilogueHook",
-    page: "injection",
-    group: "inject",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "boolean",
-    label: "\u5C3E\u7F6E\u81EA\u68C0\u94A9\u5B50\uFF08\u4EC5\u547D\u4E2D\u9AD8\u5371\u56DE\u5408\u51FA\u73B0\uFF09",
-    default: true,
-    hint: "DSH \u9ED8\u8BA4\u5F00\u542F\uFF1A\u76D1\u542C\u8D28\u7591/\u67E5\u5386\u53F2/\u6539\u67B6\u6784/\u6536\u5C3E\u4FE1\u53F7\uFF0C\u672C\u56DE\u5408\u672A\u67E5\u8FC7\u8BB0\u5FC6\u624D\u5C3E\u7F6E <=420 \u5B57\u63D0\u9192\u3002"
-  },
-  {
-    key: "weightMustInject",
-    page: "injection",
-    group: "weight",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u5FC5\u6CE8\u5206\u9608\u503C",
-    default: 50,
-    min: 0,
-    max: 100,
-    step: 5,
-    unit: "\u5206",
-    hint: "DSH \u9ED8\u8BA4 50 \u5206\uFF1A\u533A\u5757\u5F97\u5206\u8FBE\u5230\u8BE5\u9608\u503C\u65F6\u76F4\u63A5\u6CE8\u5165\u6B63\u6587\uFF0C\u4F4E\u4E8E\u5219\u6298\u53E0\u8FDB\u76EE\u5F55\u3002"
-  },
-  {
-    key: "weightPrincipleScore",
-    page: "injection",
-    group: "weight",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u539F\u5219\u4E0E\u5E95\u7EBF\u7684\u4FDD\u5E95\u5206",
-    default: 95,
-    min: 50,
-    max: 100,
-    step: 5,
-    unit: "\u5206",
-    hint: "DSH \u9ED8\u8BA4 95 \u5206\uFF1A\u603B\u7EB2/\u7EA2\u7EBF/\u539F\u5219\u533A\u5757\u7684\u6700\u4F4E\u4FDD\u5E95\u6743\u91CD\u3002"
-  },
-  {
-    key: "weightDoneCap",
-    page: "injection",
-    group: "weight",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u5DF2\u5B8C\u6210\u6761\u76EE\u7684\u5C01\u9876\u5206",
-    default: 20,
-    min: 0,
-    max: 80,
-    step: 5,
-    unit: "\u5206",
-    hint: "DSH \u9ED8\u8BA4 20 \u5206\uFF1A\u5DF2\u52FE\u9009\u5B8C\u6210\u533A\u5757\u7684\u5F97\u5206\u4E0A\u9650\uFF0C\u9632\u6B62\u6324\u5360\u5F53\u524D\u8FDB\u884C\u4E2D\u5DE5\u4F5C\u3002"
-  },
-  {
-    key: "shadowedIndexMax",
-    page: "injection",
-    group: "inject",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u88AB\u538B\u7F29\u6BB5\u7D22\u5F15\u6761\u76EE\u4E0A\u9650",
-    default: 60,
-    min: 3,
-    max: 200,
-    step: 5,
-    unit: "\u6761",
-    hint: "DSH \u9ED8\u8BA4 60 \u6761\uFF1A\u5B58\u50A8\u4FA7\u6C38\u4E45\u53EA\u8FFD\u52A0\uFF0C\u6CE8\u5165\u4FA7\u6709\u754C\u6E32\u67D3\u5E76\u5982\u5B9E\u62A5\u544A\u6298\u53E0\u6BB5\u6570\u3002"
-  },
-  {
-    key: "maxReadChars",
-    page: "injection",
-    group: "inject",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u5355\u6B21\u6CE8\u5165\u53F0\u8D26\u5B57\u7B26\u4E0A\u9650",
-    default: 6e4,
-    min: 4e3,
-    max: 2e5,
-    step: 2e3,
-    unit: "\u5B57\u7B26",
-    hint: "DSH \u9ED8\u8BA4 60000 \u5B57\u7B26\uFF1A\u9632\u6B62\u6781\u7AEF\u8D85\u5927\u53F0\u8D26\u6491\u7206\u5355\u6B21\u4E0A\u4E0B\u6587\u6CE8\u5165\u3002"
-  },
-  {
-    key: "blockHistoryMax",
-    page: "injection",
-    group: "weight",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u533A\u5757\u53D8\u66F4\u53F2\u6761\u76EE\u4E0A\u9650",
-    default: 2e3,
-    min: 50,
-    max: 1e4,
-    step: 50,
-    unit: "\u6761",
-    hint: "DSH \u9ED8\u8BA4 2000 \u6761\uFF1A\u7528\u4E8E\u533A\u5757\u6D3B\u8DC3\u5EA6\u4E0E\u9891\u6B21\u6253\u5206\u7684\u5386\u53F2\u53D8\u66F4\u7A97\u53E3\u3002"
-  },
-  {
-    key: "injectRecentWorkOnCompact",
-    page: "injection",
-    group: "inject",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "boolean",
-    label: "\u538B\u7F29/\u5F00\u5C40\u81EA\u52A8\u6CE8\u5165\u300C\u6700\u8FD1\u7684\u5DE5\u4F5C\u300D",
-    default: true,
-    hint: "\u4ECE L1 \u56DE\u5408\u5C0F\u7ED3\u62BD\u53D6\u6700\u8FD1\u5DE5\u4F5C\u8FDB\u5C55\u968F\u5F00\u5C40\u4E0E\u538B\u540E\u91CD\u6CE8\u63A8\u884C\u7ED9\u6A21\u578B\u3002"
-  },
-  {
-    key: "recentWorkMaxItems",
-    page: "injection",
-    group: "inject",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u300C\u6700\u8FD1\u7684\u5DE5\u4F5C\u300D\u6CE8\u5165\u6761\u6570",
-    default: 6,
-    min: 1,
-    max: 30,
-    step: 1,
-    unit: "\u6761",
-    hint: "\u5F00\u5C40\u6216\u538B\u540E\u91CD\u6CE8\u65F6\u62BD\u53D6\u7684\u6700\u8FD1 L1 \u6761\u6570\u3002"
-  },
-  {
-    key: "injectSettingsSnapshot",
-    page: "injection",
-    group: "inject",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "boolean",
-    label: "\u6CE8\u5165\u5F53\u524D\u751F\u6548\u8BBE\u7F6E\u5FEB\u7167\uFF08D208\uFF09",
-    default: true,
-    hint: "\u5728\u5F00\u5C40\u548C\u538B\u540E\u91CD\u6CE8\u5C3E\u90E8\u9644\u5E26\u4E00\u884C\u751F\u6548\u8BBE\u7F6E\u6458\u8981\uFF0C\u907F\u514D\u6A21\u578B\u6309\u8FC7\u65F6\u9ED8\u8BA4\u503C\u8BEF\u5224\u3002"
-  },
-  // ── 日志与胶囊（默认值 100% 对齐 DSH） ─────────────────────────────
-  {
-    key: "enableExtensions",
-    page: "extensions",
-    group: "extensions",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "boolean",
-    label: "\u542F\u7528\u81EA\u5B9A\u4E49\u6269\u5C55\u8BB0\u5FC6\uFF086 \u79CD\u6A21\u5F0F\uFF09",
-    default: true,
-    hint: "\u5F00\u542F\u540E\u652F\u6301 ledger_extension \u6302\u8F7D\u81EA\u5B9A\u4E49\u9879\u76EE\u8BB0\u5FC6\u5E76\u7EB3\u5165\u5168\u8BB0\u5FC6\u9762\u68C0\u7D22\u3002"
-  },
-  {
-    key: "logLevels",
-    page: "extensions",
-    group: "logs",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "logLevels",
-    label: "\u6D3B\u52A8\u65E5\u5FD7\u5404\u6863\u5F00\u5173\uFF08L0\u2013L4\uFF09",
-    default: { L0: true, L1: true, L2: true, L3: false, L4: true },
-    hint: "DSH \u9ED8\u8BA4 L0/L1/L2/L4 \u5F00\u3001L3 \u5173\u3002\u65E5\u5FD7\u53EA\u8FFD\u52A0\u6C38\u4E0D\u81EA\u52A8\u6CE8\u5165\u4E0A\u4E0B\u6587\u3002"
-  },
-  {
-    key: "logDefaultLimit",
-    page: "extensions",
-    group: "logs",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u65E5\u5FD7\u67E5\u8BE2\u9ED8\u8BA4\u6761\u6570",
-    default: 200,
-    min: 10,
-    max: 500,
-    step: 10,
-    unit: "\u6761",
-    hint: "DSH \u9ED8\u8BA4 200 \u6761\uFF1Aledger_log \u672A\u663E\u5F0F\u4F20 limit \u65F6\u7684\u9ED8\u8BA4\u8FD4\u56DE\u6761\u6570\u3002"
-  },
-  {
-    key: "logBriefChars",
-    page: "extensions",
-    group: "logs",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u65E5\u5FD7\u6458\u8981\u5355\u884C\u622A\u65AD\u957F\u5EA6",
-    default: 50,
-    min: 30,
-    max: 500,
-    step: 10,
-    unit: "\u5B57\u7B26",
-    hint: "DSH \u9ED8\u8BA4 50 \u5B57\u7B26\uFF1A\u65E5\u5FD7\u5355\u884C\u6458\u8981\u7684\u622A\u65AD\u9608\u503C\u3002"
-  },
-  {
-    key: "userMsgMaxChars",
-    page: "extensions",
-    group: "logs",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "L4 \u5355\u6761\u7528\u6237\u539F\u8BDD\u4E0A\u9650",
-    default: 2e4,
-    min: 200,
-    max: 5e4,
-    step: 500,
-    unit: "\u5B57\u7B26",
-    hint: "DSH \u9ED8\u8BA4 20000 \u5B57\u7B26\uFF1AL4 \u9010\u5B57\u539F\u8BDD\u5B58\u6863\u7684\u5355\u6761\u6700\u5927\u957F\u5EA6\u3002"
-  },
-  {
-    key: "capsuleMaxChars",
-    page: "extensions",
-    group: "capsule",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u9010\u5B57\u80F6\u56CA\u957F\u5EA6\u4E0A\u9650",
-    default: 16e3,
-    min: 2e3,
-    max: 6e4,
-    step: 1e3,
-    unit: "\u5B57\u7B26",
-    hint: "DSH \u9ED8\u8BA4 16000 \u5B57\u7B26\uFF1A\u538B\u540E\u6CE8\u56DE\u7684\u9AD8\u4FDD\u771F\u80F6\u56CA\u6E32\u67D3\u5B57\u7B26\u4E0A\u9650\u3002"
-  },
-  {
-    key: "recallMaxChars",
-    page: "extensions",
-    group: "capsule",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u56DE\u8BFB\u539F\u6587\u5355\u6B21\u4E0A\u9650",
-    default: 24e3,
-    min: 2e3,
-    max: 8e4,
-    step: 1e3,
-    unit: "\u5B57\u7B26",
-    hint: "DSH \u9ED8\u8BA4 24000 \u5B57\u7B26\uFF1Aledger_recall \u4E24\u6BB5\u5F0F\u56DE\u8BFB\u539F\u6587\u7684\u6700\u5927\u8FD4\u56DE\u5B57\u7B26\u6570\u3002"
-  },
-  {
-    key: "capsuleUserMsgMax",
-    page: "extensions",
-    group: "capsule",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u80F6\u56CA\uFF1A\u7528\u6237\u539F\u8BDD\u6761\u6570",
-    default: 40,
-    min: 5,
-    max: 120,
-    step: 5,
-    unit: "\u6761",
-    hint: "DSH \u9ED8\u8BA4 40 \u6761\u3002"
-  },
-  {
-    key: "capsuleUserMsgChars",
-    page: "extensions",
-    group: "capsule",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u80F6\u56CA\uFF1A\u5355\u6761\u539F\u8BDD\u622A\u65AD\u957F\u5EA6",
-    default: 1200,
-    min: 120,
-    max: 4e3,
-    step: 100,
-    unit: "\u5B57\u7B26",
-    hint: "DSH \u9ED8\u8BA4 1200 \u5B57\u7B26\u3002"
-  },
-  {
-    key: "capsuleErrorMax",
-    page: "extensions",
-    group: "capsule",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u80F6\u56CA\uFF1A\u62A5\u9519\u6761\u6570",
-    default: 20,
-    min: 3,
-    max: 80,
-    step: 2,
-    unit: "\u6761",
-    hint: "DSH \u9ED8\u8BA4 20 \u6761\u3002"
-  },
-  {
-    key: "capsuleErrorChars",
-    page: "extensions",
-    group: "capsule",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u80F6\u56CA\uFF1A\u5355\u6761\u62A5\u9519\u622A\u65AD\u957F\u5EA6",
-    default: 300,
-    min: 100,
-    max: 2e3,
-    step: 50,
-    unit: "\u5B57\u7B26",
-    hint: "DSH \u9ED8\u8BA4 300 \u5B57\u7B26\u3002"
-  },
-  {
-    key: "capsuleArtifactMax",
-    page: "extensions",
-    group: "capsule",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u80F6\u56CA\uFF1A\u5668\u7269/\u53D8\u66F4\u6587\u4EF6\u6761\u6570",
-    default: 60,
-    min: 5,
-    max: 200,
-    step: 5,
-    unit: "\u6761",
-    hint: "DSH \u9ED8\u8BA4 60 \u6761\u3002"
-  },
-  {
-    key: "capsuleStoreSessions",
-    page: "extensions",
-    group: "capsule",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "number",
-    label: "\u80F6\u56CA\u843D\u76D8\u4FDD\u7559\u4F1A\u8BDD\u6570",
-    default: 60,
-    min: 5,
-    max: 200,
-    step: 5,
-    unit: "\u4E2A",
-    hint: "DSH \u9ED8\u8BA4 60 \u4E2A\u4F1A\u8BDD\u3002"
-  },
-  {
-    key: "diagFile",
-    page: "advanced",
-    group: "diag",
-    platforms: ALL_AGENT_PLATFORMS,
-    kind: "boolean",
-    label: "\u8F93\u51FA\u8BCA\u65AD\u65E5\u5FD7\uFF08\u6392\u67E5\u7528\uFF09",
-    default: true,
-    hint: "\u5F53\u524D\u73B0\u884C\u9ED8\u8BA4\u5F00\u542F\uFF1A\u8BB0\u5F55\u538B\u7F29/\u94A9\u5B50\u5224\u5B9A\u8FC7\u7A0B\u4F9B\u6392\u67E5\u3002"
-  },
-  // ══════════════════════════════════════════════════════════════════════
-  // 二、DSH 深度 Cordis 改造专属项（仅 DSH 平台可见并生效）
-  // ══════════════════════════════════════════════════════════════════════
-  {
-    key: "incrementalCompact",
-    page: "exclusive",
-    group: "dsh-compact",
-    platforms: ["dsh"],
-    exclusive: true,
-    kind: "boolean",
-    label: "\u589E\u91CF\uFF08\u5206\u6BB5\uFF09\u538B\u7F29",
-    default: false,
-    hint: "\u3010DSH \u4E13\u5C5E\u3011Cordis \u8FDB\u7A0B\u5185\u5206\u6BB5\u589E\u91CF\u538B\u7F29\uFF0C\u6BCF\u4E0A\u6DA8\u82E5\u5E72\u70B9\u5206\u5C42\u7B5B\u9664\u65E7\u6D88\u606F\uFF081M \u7528\u51FA 2M\uFF09\u3002"
-  },
-  {
-    key: "deltaTriggerPoints",
-    page: "exclusive",
-    group: "dsh-compact",
-    platforms: ["dsh"],
-    exclusive: true,
-    kind: "number",
-    label: "\u8F7B\u63A8\uFF1A\u4E0A\u6DA8\u591A\u5C11\u70B9\u63D0\u9192\u4E00\u6B21",
-    default: 20,
-    min: 5,
-    max: 50,
-    step: 1,
-    unit: "\u70B9",
-    hint: "\u3010DSH \u4E13\u5C5E\u3011DSH \u9ED8\u8BA4 20 \u70B9\u3002"
-  },
-  {
-    key: "deltaRemovePoints",
-    page: "exclusive",
-    group: "dsh-compact",
-    platforms: ["dsh"],
-    exclusive: true,
-    kind: "number",
-    label: "\u5355\u6B21\u53EF\u538B\u7F29\u7684\u70B9\u6570\u4E0A\u9650",
-    default: 30,
-    min: 5,
-    max: 60,
-    step: 1,
-    unit: "\u70B9",
-    hint: "\u3010DSH \u4E13\u5C5E\u3011DSH \u9ED8\u8BA4 30 \u70B9\u3002"
-  },
-  {
-    key: "minCompressPoints",
-    page: "exclusive",
-    group: "dsh-compact",
-    platforms: ["dsh"],
-    exclusive: true,
-    kind: "number",
-    label: "\u538B\u7F29\u7684\u6700\u5C0F\u4F53\u91CF\u95E8\u69DB",
-    default: 1,
-    min: 1,
-    max: 30,
-    step: 1,
-    unit: "\u70B9",
-    hint: "\u3010DSH \u4E13\u5C5E\u3011DSH \u9ED8\u8BA4 1 \u70B9\u3002"
-  },
-  {
-    key: "midTurnCompact",
-    page: "exclusive",
-    group: "dsh-compact",
-    platforms: ["dsh"],
-    exclusive: true,
-    kind: "boolean",
-    label: "\u957F\u56DE\u5408\u4E2D\u9014\u81EA\u52A8\u538B\u7F29\uFF08\u56DE\u5408\u5185\uFF09",
-    default: true,
-    hint: "\u3010DSH \u4E13\u5C5E\u3011\u5F53\u524D\u73B0\u884C\u9ED8\u8BA4\u5F00\u542F\uFF1A\u957F\u56DE\u5408\u4E2D\u9014\u65E0\u9700\u7B49\u5F85\u56DE\u5408\u7ED3\u675F\u5373\u53EF\u539F\u5730\u89E6\u53D1 Cordis \u538B\u7F29\u3002"
-  },
-  {
-    key: "turnEndOffer",
-    page: "exclusive",
-    group: "dsh-ui",
-    platforms: ["dsh"],
-    exclusive: true,
-    kind: "boolean",
-    label: "\u56DE\u5408\u672B\u5F39\u51FA\u56DB\u9009\u4E00\u4EA4\u4E92\u5361\u7247",
-    default: false,
-    hint: "\u3010DSH \u4E13\u5C5E\u3011DSH \u9ED8\u8BA4\u5173\u95ED\uFF1A\u901A\u8FC7 Cordis \u4EA4\u4E92\u5361\u7247\u5728\u56DE\u5408\u672B\u5F39\u51FA\u8BB0\u53F0\u8D26/\u538B\u7F29/\u4EA4\u63A5\u9009\u9879\u3002"
-  },
-  {
-    key: "turnEndPull",
-    page: "exclusive",
-    group: "dsh-ui",
-    platforms: ["dsh"],
-    exclusive: true,
-    kind: "number",
-    label: "\u56DE\u5408\u672B\u4E49\u52A1\u68C0\u67E5\u5524\u9192\u6B21\u6570 (steer)",
-    default: 1,
-    min: 0,
-    max: 5,
-    step: 1,
-    unit: "\u6B21",
-    hint: "\u3010DSH \u4E13\u5C5E\u3011DSH \u9ED8\u8BA4 1 \u6B21\uFF080 = \u4E0D\u5524\u9192\uFF09\uFF1A\u901A\u8FC7 Cordis steer \u5728\u56DE\u5408\u672B\u8FFD\u56DE\u6F0F\u843D\u76D8\u53F0\u8D26\u3002"
-  },
-  {
-    key: "dshDaemonBridgeSync",
-    page: "exclusive",
-    group: "dsh-daemon",
-    platforms: ["dsh"],
-    exclusive: true,
-    kind: "boolean",
-    label: "\u5F02\u6B65\u540C\u6B65\u6D3B\u8DC3\u9879\u76EE\u81F3\u672C\u5730 Daemon",
-    default: true,
-    hint: "\u3010DSH \u4E13\u5C5E\u3011\u8282\u6D41\uFF08>=3s\uFF09\u5F02\u6B65\u540C\u6B65\u9879\u76EE\u6CE8\u518C\u8868\u7ED9\u8BB0\u5FC6\u67A2\u7EBD\uFF0C\u79BB\u7EBF\u9759\u9ED8\u964D\u7EA7\u3001\u96F6\u963B\u585E\u3002"
-  },
-  // ══════════════════════════════════════════════════════════════════════
-  // 三、Antigravity（Hook 注入 + 外部压缩器）专属项
-  // ══════════════════════════════════════════════════════════════════════
-  {
-    key: "compactionLimitTokens",
-    page: "exclusive",
-    group: "agy-hook",
-    platforms: ["antigravity"],
-    exclusive: true,
-    kind: "number",
-    label: "\u5BA2\u6237\u7AEF\u5B98\u65B9\u538B\u7F29\u7EBF Token \u4E0A\u9650\uFF080 = \u81EA\u52A8\u63A2\u6D4B\uFF09",
-    default: 0,
-    min: 0,
-    max: 2e6,
-    step: 1e4,
-    unit: "tok",
-    hint: "\u3010Antigravity \u4E13\u5C5E\u30110 \u8868\u793A\u81EA\u52A8\u4ECE transcript \u5B9E\u6D4B\u538B\u7F29\u7EBF\u4E0E\u8865\u4E01\u6E05\u5355\u52A8\u6001\u63A2\u6D4B\uFF1B\u4E5F\u53EF\u624B\u52A8\u586B\u56FA\u5B9A\u503C\u3002"
-  },
-  {
-    key: "estimatedContextChars",
-    page: "exclusive",
-    group: "agy-hook",
-    platforms: ["antigravity"],
-    exclusive: true,
-    kind: "number",
-    label: "\u515C\u5E95\u4E0A\u4E0B\u6587\u4F30\u7B97\u5B57\u7B26\u57FA\u7EBF",
-    default: 4e5,
-    min: 5e4,
-    max: 4e6,
-    step: 5e4,
-    unit: "\u5B57\u7B26",
-    hint: "\u3010Antigravity \u4E13\u5C5E\u3011\u5F53\u4F1A\u8BDD\u65E5\u5FD7\u5C1A\u65E0\u7CBE\u786E Token \u7528\u91CF\u65F6\uFF0C\u7528\u4E8E\u4F30\u7B97\u6C34\u4F4D\u7684\u5B57\u7B26\u57FA\u7EBF\u3002"
-  },
-  {
-    key: "reinjectMaxChars",
-    page: "exclusive",
-    group: "agy-hook",
-    platforms: ["antigravity"],
-    exclusive: true,
-    kind: "number",
-    label: "\u538B\u7F29\u540E\u91CD\u6CE8\u603B\u5B57\u7B26\u4E0A\u9650\uFF080 = \u6309\u7A97\u53E3\u81EA\u9002\u5E94\uFF09",
-    default: 0,
-    min: 0,
-    max: 6e4,
-    step: 1e3,
-    unit: "\u5B57\u7B26",
-    hint: "\u3010Antigravity \u4E13\u5C5E\u30110 \u65F6\u6309\u538B\u7F29\u7EBF\u81EA\u9002\u5E94\uFF08256k \u9650 6k\u3001512k \u9650 10k\u3001734k \u9650 14k\uFF09\u3002"
-  },
-  {
-    key: "stopRecoveryGate",
-    page: "exclusive",
-    group: "agy-hook",
-    platforms: ["antigravity", "codex"],
-    exclusive: true,
-    kind: "boolean",
-    label: "Stop Hook \u6536\u5C3E\u9632\u6F0F\u5F3A\u8FFD\u56DE",
-    default: true,
-    hint: "\u3010Hook \u5E73\u53F0\u4E13\u5C5E\u3011\u672C\u56DE\u5408\u6539\u8FC7\u4EE3\u7801\u6587\u4EF6\u5374\u672A\u843D\u76D8\u53F0\u8D26\u65F6\uFF0C\u7531 Stop \u94A9\u5B50\u81EA\u52A8\u8FFD\u56DE\u4E00\u6B21\u5B8C\u6210\u540C\u6B65\u3002"
-  },
-  {
-    key: "enableTailFocus",
-    page: "exclusive",
-    group: "tail-focus",
-    platforms: ["antigravity", "codex", "pi", "opencode"],
-    exclusive: true,
-    kind: "choice",
-    label: "\u538B\u540E\u672B\u5C3E\u7126\u70B9\u9632\u5931\u5FC6\u5DE5\u5177\u7BB1\uFF08tail-focus\uFF09",
-    default: "on",
-    options: [
-      { value: "on", label: "\u5F00\u542F\uFF08\u672B\u5C3E 16% / 48% \u9EC4\u91D1\u9884\u7559 + \u56DB\u95EE\u4E0D\u6253\u65AD\uFF09" },
-      { value: "auto", label: "\u6309\u5E73\u53F0\u81EA\u52A8" },
-      { value: "off", label: "\u5173\u95ED" }
-    ],
-    hint: "\u3010\u9ED1\u76D2\u538B\u7F29\u5BBF\u4E3B\u4E13\u5C5E\u3011\u4E13\u6CBB\u5BBF\u4E3B\u9ED1\u76D2\u6458\u8981\u5BFC\u81F4\u7684\u538B\u540E\u7126\u70B9\u504F\u79FB\u4E0E\u5931\u5FC6\uFF1BDSH \u539F\u751F\u4E0D\u9700\u8981\u6B64\u9879\u3002"
-  },
-  {
-    key: "agyExternalCompactor",
-    page: "exclusive",
-    group: "agy-hook",
-    platforms: ["antigravity"],
-    exclusive: true,
-    kind: "boolean",
-    label: "\u542F\u7528\u5916\u90E8\u9AD8\u4FDD\u771F\u63A5\u529B\u538B\u7F29\u5668",
-    default: true,
-    hint: "\u3010Antigravity \u4E13\u5C5E\u3011\u652F\u6301\u901A\u8FC7\u5B98\u65B9 ConversationService \u8DE8\u4F1A\u8BDD\u65E0\u635F\u63A5\u529B\u6216 /compact \u4F34\u751F\u805A\u7126\u3002"
-  },
-  // ══════════════════════════════════════════════════════════════════════
-  // 四、Codex CLI 专属项
-  // ══════════════════════════════════════════════════════════════════════
-  {
-    key: "codexBlockPrinciplesExit2",
-    page: "exclusive",
-    group: "codex-hook",
-    platforms: ["codex"],
-    exclusive: true,
-    kind: "boolean",
-    label: "PreToolUse \u7269\u7406\u963B\u65AD\u5199 PRINCIPLES.md (exit code 2)",
-    default: true,
-    hint: "\u3010Codex \u4E13\u5C5E\u3011\u68C0\u6D4B\u5230\u6539\u5199 PRINCIPLES.md \u65F6\u8F93\u51FA stderr \u5E76\u4EE5\u9000\u51FA\u7801 2 \u5F3A\u5236\u963B\u65AD\u3002"
-  },
-  {
-    key: "codexPreCompactSolidify",
-    page: "exclusive",
-    group: "codex-hook",
-    platforms: ["codex"],
-    exclusive: true,
-    kind: "boolean",
-    label: "PreCompact \u538B\u7F29\u524D\u81EA\u52A8\u56FA\u5316\u9010\u5B57\u80F6\u56CA",
-    default: true,
-    hint: "\u3010Codex \u4E13\u5C5E\u3011\u5728 Codex \u89E6\u53D1\u538B\u7F29\u524D\u81EA\u52A8\u843D\u76D8 V4/V3 \u9010\u5B57\u80F6\u56CA\u4E0E\u88AB\u538B\u6BB5\u8DEF\u6807\u3002"
-  },
-  {
-    key: "codexPostCompactReinject",
-    page: "exclusive",
-    group: "codex-hook",
-    platforms: ["codex"],
-    exclusive: true,
-    kind: "boolean",
-    label: "PostCompact \u538B\u7F29\u540E\u81EA\u52A8\u9AD8\u4FDD\u771F\u91CD\u6CE8",
-    default: true,
-    hint: "\u3010Codex \u4E13\u5C5E\u3011\u5728 Codex \u538B\u7F29\u5B8C\u6210\u540E\u7ACB\u523B\u5C06\u53F0\u8D26\u4E0E\u672B\u5C3E\u7126\u70B9\u63A8\u56DE\u4E0A\u4E0B\u6587\u3002"
-  },
-  // ══════════════════════════════════════════════════════════════════════
-  // 五、Pi Coding Agent 专属项
-  // ══════════════════════════════════════════════════════════════════════
-  {
-    key: "piBlockPrinciplesToolCall",
-    page: "exclusive",
-    group: "pi-ext",
-    platforms: ["pi"],
-    exclusive: true,
-    kind: "boolean",
-    label: "tool_call \u7269\u7406\u963B\u65AD\u5199 PRINCIPLES.md",
-    default: true,
-    hint: "\u3010Pi \u4E13\u5C5E\u3011\u5728 Pi \u8FDB\u7A0B\u5185\u6269\u5C55\u62E6\u622A write/edit/ledger_write \u7BE1\u6539\u6839\u672C\u539F\u5219\u3002"
-  },
-  {
-    key: "piSyncSessionOnStart",
-    page: "exclusive",
-    group: "pi-ext",
-    platforms: ["pi"],
-    exclusive: true,
-    kind: "boolean",
-    label: "session_start \u81EA\u52A8\u540C\u6B65\u9879\u76EE\u5230\u8BB0\u5FC6\u67A2\u7EBD",
-    default: true,
-    hint: "\u3010Pi \u4E13\u5C5E\u3011\u5F00\u5C40\u81EA\u52A8\u540C\u6B65\u5F53\u524D\u9879\u76EE\u76EE\u5F55\u5230 ~/.ledger-memory/ \u5E76\u901A\u77E5\u672C\u5730 Daemon\u3002"
-  },
-  {
-    key: "piRegisterSlashLedger",
-    page: "exclusive",
-    group: "pi-ext",
-    platforms: ["pi"],
-    exclusive: true,
-    kind: "boolean",
-    label: "\u6CE8\u518C\u539F\u751F /ledger \u659C\u6760\u547D\u4EE4",
-    default: true,
-    hint: "\u3010Pi \u4E13\u5C5E\u3011\u5728 Pi TUI \u4E2D\u63D0\u4F9B /ledger \u72B6\u6001\u901F\u89C8\u4E0E\u8BB0\u5FC6\u67A2\u7EBD\u5F15\u5BFC\u547D\u4EE4\u3002"
-  },
-  // ══════════════════════════════════════════════════════════════════════
-  // 六、OpenCode 专属项（Phase 2 预留）
-  // ══════════════════════════════════════════════════════════════════════
-  {
-    key: "opencodeToolExecuteGuard",
-    page: "exclusive",
-    group: "opencode-ext",
-    platforms: ["opencode"],
-    exclusive: true,
-    kind: "boolean",
-    label: "tool.execute.before \u539F\u5219\u7269\u7406\u9632\u7EBF",
-    default: true,
-    hint: "\u3010OpenCode \u4E13\u5C5E\u3011\u5728 JS \u63D2\u4EF6\u94A9\u5B50\u4E2D\u62E6\u622A\u5199 PRINCIPLES.md\u3002"
-  },
-  // ══════════════════════════════════════════════════════════════════════
-  // 七、记忆枢纽 · 本地 Daemon 公共基础设施项
-  // ══════════════════════════════════════════════════════════════════════
-  {
-    key: "daemonPort",
-    page: "exclusive",
-    group: "daemon",
-    platforms: ["daemon"],
-    exclusive: true,
-    kind: "number",
-    label: "\u672C\u5730 Daemon \u4F18\u5148\u76D1\u542C\u7AEF\u53E3",
-    default: 39471,
-    min: 1024,
-    max: 65500,
-    step: 1,
-    hint: "\u4EC5\u7ED1\u5B9A 127.0.0.1\uFF0C\u51B2\u7A81\u81EA\u52A8\u987A\u5EF6\u5E76\u5199\u5165 ~/.ledger-memory/daemon.json\u3002"
-  },
-  {
-    key: "daemonIdleExitMinutes",
-    page: "exclusive",
-    group: "daemon",
-    platforms: ["daemon"],
-    exclusive: true,
-    kind: "number",
-    label: "Daemon \u7A7A\u95F2\u81EA\u52A8\u9000\u51FA\u65F6\u957F",
-    default: 0,
-    min: 0,
-    max: 1440,
-    step: 5,
-    unit: "\u5206\u949F",
-    hint: "0 \u8868\u793A\u540E\u53F0\u5E38\u9A7B\u4E0D\u81EA\u52A8\u9000\u51FA\uFF1B\u5927\u4E8E 0 \u65F6\u65E0\u8BF7\u6C42\u6EE1\u6307\u5B9A\u5206\u949F\u81EA\u52A8\u9000\u51FA\u3002"
-  }
-];
-function settingsDirPath() {
-  const dir = path5.join(getPluginDataDir(), "settings");
-  ensureDir(dir);
-  return dir;
-}
-function legacyGlobalSettingsPath() {
-  return path5.join(getPluginDataDir(), "panel-settings.json");
-}
-function platformSettingsFilePath(platform = "antigravity") {
-  const safe = String(platform || "antigravity").toLowerCase().replace(/[^a-z0-9_-]/g, "");
-  return path5.join(settingsDirPath(), `${safe || "antigravity"}.json`);
-}
-function getBroadcastPath(platform = null) {
-  if (!platform) return path5.join(getPluginDataDir(), "settings-broadcast.json");
-  const safe = String(platform).toLowerCase().replace(/[^a-z0-9_-]/g, "");
-  return path5.join(settingsDirPath(), `broadcast-${safe}.json`);
-}
-function getSettingSpecsForPlatform(platform = "dsh") {
-  const p = String(platform || "dsh").toLowerCase();
-  return SETTING_SPECS.filter((s) => Array.isArray(s.platforms) && s.platforms.includes(p));
-}
-function normalizePressureTiers(rawVal, fallback = [0.3, 0.5, 0.7]) {
-  let list = [];
-  if (Array.isArray(rawVal)) {
-    list = rawVal.map((x) => Number(x));
-  } else if (typeof rawVal === "string") {
-    list = rawVal.split(/[,，\s/]+/).map((s) => s.trim()).filter(Boolean).map((s) => s.endsWith("%") ? Number(s.slice(0, -1)) / 100 : Number(s));
-  } else {
-    return [...fallback];
-  }
-  const clean = Array.from(
-    new Set(
-      list.filter((n) => Number.isFinite(n) && n > 0 && n <= 0.98).map((n) => n > 1 && n <= 98 ? Number((n / 100).toFixed(2)) : Number(n.toFixed(2)))
-    )
-  ).sort((a, b) => a - b);
-  return clean.length > 0 ? clean.slice(0, 6) : [...fallback];
-}
-function defaultValueOf(spec, platform = null) {
-  const p = platform ? String(platform).toLowerCase() : null;
-  const ov = p && PLATFORM_DEFAULT_OVERRIDES[p] && spec.key in PLATFORM_DEFAULT_OVERRIDES[p] ? PLATFORM_DEFAULT_OVERRIDES[p][spec.key] : spec.default;
-  if (Array.isArray(ov)) return [...ov];
-  if (typeof ov === "object" && ov !== null) return { ...ov };
-  return ov;
-}
-function migrateLegacySettingsInput(raw = {}) {
-  const src = raw && typeof raw === "object" ? { ...raw } : {};
-  for (const [oldKey, newKey] of Object.entries(LEGACY_KEY_ALIASES)) {
-    if (oldKey in src && !(newKey in src)) {
-      src[newKey] = src[oldKey];
-    }
-  }
-  if (!("pressureTiers" in src) && ("pressureTier1" in src || "pressureTier2" in src || "pressureTier3" in src)) {
-    const arr = [src.pressureTier1, src.pressureTier2, src.pressureTier3].filter((v) => v !== void 0 && v !== null);
-    if (arr.length > 0) src.pressureTiers = arr;
-  }
-  if (typeof src.turnEndPull === "boolean") {
-    src.turnEndPull = src.turnEndPull ? 1 : 0;
-  }
-  return src;
-}
-function normalizeSettings(raw = {}, platform = null) {
-  const specs = platform ? getSettingSpecsForPlatform(platform) : SETTING_SPECS;
-  const src = migrateLegacySettingsInput(raw);
-  const out = {};
-  for (const spec of specs) {
-    const val = src[spec.key];
-    const defVal = defaultValueOf(spec, platform);
-    if (val === void 0 || val === null) {
-      out[spec.key] = defVal;
-      continue;
-    }
-    if (spec.kind === "boolean") {
-      out[spec.key] = Boolean(val);
-    } else if (spec.kind === "number") {
-      const n = Number(val);
-      if (!Number.isFinite(n)) {
-        out[spec.key] = defVal;
-      } else {
-        const min = Number.isFinite(spec.min) ? spec.min : -Infinity;
-        const max = Number.isFinite(spec.max) ? spec.max : Infinity;
-        out[spec.key] = Math.min(max, Math.max(min, n));
-      }
-    } else if (spec.kind === "choice") {
-      const allowed = (spec.options || []).map((o) => o.value);
-      out[spec.key] = allowed.includes(val) ? val : defVal;
-    } else if (spec.kind === "tiers") {
-      out[spec.key] = normalizePressureTiers(val, defVal);
-    } else if (spec.kind === "logLevels") {
-      const base = { ...defVal };
-      if (val && typeof val === "object") {
-        for (const lv of ["L0", "L1", "L2", "L3", "L4"]) {
-          if (lv in val) base[lv] = Boolean(val[lv]);
-        }
-      }
-      out[spec.key] = base;
-    } else {
-      out[spec.key] = val;
-    }
-  }
-  return out;
-}
-function getSettingsBroadcast(platform = null) {
-  return readJsonSafe(getBroadcastPath(platform), {
-    seq: 0,
-    platform: platform || "global",
-    updatedAt: null,
-    changes: [],
-    forced: false
-  });
-}
-function loadPlatformSettings(platform = "antigravity") {
-  const p = String(platform || "antigravity").toLowerCase();
-  const perFile = platformSettingsFilePath(p);
-  const saved = readJsonSafe(perFile, null);
-  if (saved) return normalizeSettings(saved, p);
-  const legacy = readJsonSafe(legacyGlobalSettingsPath(), {});
-  return normalizeSettings(legacy, p);
-}
-function loadPanelSettings(platform = null) {
-  if (platform) return loadPlatformSettings(platform);
-  const daemonSaved = readJsonSafe(platformSettingsFilePath("daemon"), {});
-  const agySaved = readJsonSafe(platformSettingsFilePath("antigravity"), null);
-  const legacy = readJsonSafe(legacyGlobalSettingsPath(), {});
-  return normalizeSettings({ ...legacy, ...agySaved || {}, ...daemonSaved });
-}
-function resolveEffectiveSettings(manifest = null, panelSettings = null, platform = null) {
-  const panel = panelSettings ? normalizeSettings(panelSettings, platform) : platform ? loadPlatformSettings(platform) : loadPanelSettings();
-  if (!manifest || panel.settingPrecedence === PRECEDENCE_PANEL) {
-    return panel;
-  }
-  const effective = { ...panel };
-  for (const key of PROJECT_SCOPED_KEYS) {
-    if (key in manifest && manifest[key] !== void 0) {
-      effective[key] = manifest[key];
-    }
-  }
-  return normalizeSettings(effective, platform);
-}
 
-// packages/core/src/logs-capsule.js
-import fs5 from "node:fs";
-import os2 from "node:os";
-import path6 from "node:path";
-var LOG_LEVELS = ["L0", "L1", "L2", "L3", "L4"];
-var LOG_LEVEL_FILES = {
-  L0: "L0-milestones.md",
-  L0_AUDIT: "L0-ledger-changes.md",
-  L1: "L1-turns.md",
-  L2: "L2-files.md",
-  L3: "L3-tools.md",
-  L4: "L4-user-messages.md"
+// node_modules/zod/v3/ZodError.js
+var ZodIssueCode = util.arrayToEnum([
+  "invalid_type",
+  "invalid_literal",
+  "custom",
+  "invalid_union",
+  "invalid_union_discriminator",
+  "invalid_enum_value",
+  "unrecognized_keys",
+  "invalid_arguments",
+  "invalid_return_type",
+  "invalid_date",
+  "invalid_string",
+  "too_small",
+  "too_big",
+  "invalid_intersection_types",
+  "not_multiple_of",
+  "not_finite"
+]);
+var quotelessJson = (obj) => {
+  const json2 = JSON.stringify(obj, null, 2);
+  return json2.replace(/"([^"]+)":/g, "$1:");
 };
-var LOG_VIEWS = {
-  audit: { level: "L0", filePrefix: "L0-ledger-changes" },
-  milestones: { level: "L0", filePrefix: "L0-milestones" },
-  turns: { level: "L1", filePrefix: "L1-turns" },
-  files: { level: "L2", filePrefix: "L2-files" },
-  tools: { level: "L3", filePrefix: "L3-tools" },
-  users: { level: "L4", filePrefix: "L4-user-messages" }
-};
-var LOG_HEADERS = {
-  L0: "# L0 \u91CC\u7A0B\u7891\u4E0E\u80F6\u56CA\u4E8B\u4EF6 \xB7 _ledger-log\n",
-  L0_AUDIT: "# L0 \u53F0\u8D26\u53D8\u66F4\u5BA1\u8BA1 \xB7 _ledger-log\n",
-  L1: "# L1 \u56DE\u5408\u6458\u8981 \xB7 _ledger-log\n",
-  L2: "# L2 \u6587\u4EF6\u6D41\u5411 \xB7 _ledger-log\n",
-  L3: "# L3 \u5DE5\u5177\u8C03\u7528\u6D41\u6C34 \xB7 _ledger-log\n",
-  L4: "# L4 \u4F7F\u7528\u8005\u539F\u8BDD \xB7 _ledger-log\n"
-};
-var LOG_SHARD_MAX_BYTES = 128 * 1024;
-var LOG_SHARD_MAX_COUNT = 99;
-var LOG_ENTRY_RE = /^-\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+(?:\(([^)]*)\)\s*)?(.*)$/;
-function shardFileName(base, n) {
-  if (n <= 1) return base;
-  const idx = base.lastIndexOf(".");
-  const pad = String(n).padStart(3, "0");
-  return idx === -1 ? `${base}-${pad}` : `${base.slice(0, idx)}-${pad}${base.slice(idx)}`;
-}
-function flattenOneLine(text, maxChars = 0) {
-  const flat = String(text ?? "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/\n/g, "\\n").trim();
-  if (maxChars > 0 && flat.length > maxChars) {
-    return flat.slice(0, maxChars - 1) + "\u2026";
+var ZodError2 = class _ZodError extends Error {
+  get errors() {
+    return this.issues;
   }
-  return flat;
-}
-function resolveLogTargetFile(logDir, fileKey, now, weekMode = "month") {
-  const period = getArchiveSubdir(now, weekMode);
-  const periodDir = path6.join(logDir, period);
-  ensureDir(periodDir);
-  const base = LOG_LEVEL_FILES[fileKey] || LOG_LEVEL_FILES.L0;
-  for (let n = 1; n <= LOG_SHARD_MAX_COUNT; n++) {
-    const abs = path6.join(periodDir, shardFileName(base, n));
-    let size = 0;
-    try {
-      size = fs5.statSync(abs).size;
-    } catch {
-      size = 0;
-    }
-    if (size < LOG_SHARD_MAX_BYTES) return abs;
-  }
-  return path6.join(periodDir, shardFileName(base, LOG_SHARD_MAX_COUNT));
-}
-function formatDshLogLine(level, timeStr, record2 = {}, settings = {}) {
-  const shortSid = record2.conversationId ? String(record2.conversationId).slice(0, 8) : "";
-  const briefMax = Number(settings?.logBriefChars) || 160;
-  const userMax = Number(settings?.userMsgMaxChars) || 2e3;
-  if (level === "L1") {
-    const parts = [flattenOneLine(record2.summary || "")];
-    if (Array.isArray(record2.files) && record2.files.length > 0) {
-      parts.push(`\u6539\u4E86\uFF1A${record2.files.map((f) => flattenOneLine(f)).join(" \xB7 ")}`);
-    }
-    if (record2.nextStep) parts.push(`\u4E0B\u4E00\u6B65\uFF1A${flattenOneLine(record2.nextStep)}`);
-    const kindTag = shortSid ? `L1:${shortSid}` : "L1";
-    return `- ${timeStr} (${kindTag}) ${parts.filter(Boolean).join(" \uFF5C ")}`;
-  }
-  if (level === "L4") {
-    const tag2 = shortSid ? `user:${shortSid}` : "user";
-    return `- ${timeStr} (${tag2}) ${flattenOneLine(record2.userInput || record2.text || "", userMax)}`;
-  }
-  if (level === "L2") {
-    const op = record2.op || "access";
-    const tag2 = shortSid ? `${op}:${shortSid}` : op;
-    return `- ${timeStr} (${tag2}) ${flattenOneLine(`${record2.file || ""} [${record2.tool || ""}]`, briefMax)}`;
-  }
-  if (level === "L3") {
-    const tag2 = shortSid ? `tool:${shortSid}` : "tool";
-    const errPart = record2.error ? ` [ERR: ${record2.error}]` : "";
-    return `- ${timeStr} (${tag2}) ${flattenOneLine(`${record2.tool || ""}${errPart}`, briefMax)}`;
-  }
-  const act = record2.action || "L0";
-  const tag = shortSid ? `${act}:${shortSid}` : act;
-  const body = record2.summary ? `${flattenOneLine(record2.summary)}${record2.revision ? ` (rev ${record2.revision})` : ""}` : flattenOneLine(JSON.stringify(record2));
-  return `- ${timeStr} (${tag}) ${body}`;
-}
-function parseDshLogLine(level, rawLine, sourceFile = "") {
-  const m = LOG_ENTRY_RE.exec(rawLine);
-  if (!m) return null;
-  const time3 = m[1];
-  const kind = (m[2] || "").trim();
-  const text = (m[3] || "").trim();
-  const ts = Date.parse(time3.replace(" ", "T")) || 0;
-  const sidMatch = kind.match(/:([A-Za-z0-9_-]{4,})$/);
-  const conversationId = sidMatch ? sidMatch[1] : void 0;
-  let summary = text;
-  let nextStep = "";
-  if (level === "L1") {
-    const nextMatch = text.match(/[｜|]\s*下一步[：:]\s*([^｜|]+)$/);
-    if (nextMatch) {
-      nextStep = nextMatch[1].trim();
-      summary = text.slice(0, nextMatch.index).trim();
-    }
-  }
-  const subKind = sourceFile.toLowerCase().includes("ledger-changes") ? "audit" : level === "L0" ? "milestone" : void 0;
-  return { ts, time: time3, level, subKind, kind, conversationId, text, summary, nextStep, raw: rawLine };
-}
-function isAuditL0Action(record2 = {}) {
-  if (record2.audit === true) return true;
-  const act = String(record2.action || "").toLowerCase();
-  return act.startsWith("ledger_write") || act.startsWith("ledger_archive") || act.startsWith("ledger_handoff") || act.startsWith("ledger_triage") || act.startsWith("principles_") || act.startsWith("card_");
-}
-function appendActivityLog(projectRoot, level, record2 = {}) {
-  try {
-    if (!LOG_LEVELS.includes(level)) return { ok: false, skipped: "invalid_level" };
-    const manifest = readManifest(projectRoot);
-    if (!manifest) return { ok: false, skipped: "no_manifest" };
-    const settings = resolveEffectiveSettings(manifest);
-    if (!settings.logLevels?.[level]) return { ok: true, skipped: "level_disabled" };
-    const paths = resolveProjectPaths(projectRoot, manifest);
-    ensureDir(paths.logDir);
-    const now = /* @__PURE__ */ new Date();
-    const timeStr = formatLocalTime(now, true);
-    const fileKey = level === "L0" && isAuditL0Action(record2) ? "L0_AUDIT" : level;
-    const filePath = resolveLogTargetFile(paths.logDir, fileKey, now, manifest.archiveWeekMode || "month");
-    const line = formatDshLogLine(level, timeStr, record2, settings);
-    const needsHeader = !fs5.existsSync(filePath) || fs5.statSync(filePath).size === 0;
-    const prefix = needsHeader ? LOG_HEADERS[fileKey] || "" : "";
-    fs5.appendFileSync(filePath, `${prefix}${line}
-`, "utf8");
-    const entry = {
-      ts: now.getTime(),
-      time: timeStr,
-      level,
-      subKind: fileKey === "L0_AUDIT" ? "audit" : void 0,
-      ...record2,
-      line
+  constructor(issues) {
+    super();
+    this.issues = [];
+    this.addIssue = (sub) => {
+      this.issues = [...this.issues, sub];
     };
-    return { ok: true, filePath, entry };
-  } catch (err) {
-    return { ok: false, error: String(err?.message || err) };
-  }
-}
-function collectLogFilesRecursive(dir, targetLevels, filePrefixFilter = null) {
-  const out = [];
-  function walk(d) {
-    let entries;
-    try {
-      entries = fs5.readdirSync(d, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const ent of entries) {
-      const full = path6.join(d, ent.name);
-      if (ent.isDirectory()) {
-        if (ent.name === "capsules") continue;
-        walk(full);
-      } else if (ent.isFile()) {
-        const m = /^(L[0-4])-.*\.(md|jsonl)$/i.exec(ent.name);
-        if (m && targetLevels.includes(m[1].toUpperCase())) {
-          if (filePrefixFilter && !ent.name.toLowerCase().startsWith(filePrefixFilter.toLowerCase())) {
-            continue;
-          }
-          out.push({ abs: full, name: ent.name, level: m[1].toUpperCase(), ext: m[2].toLowerCase() });
-        }
-      }
-    }
-  }
-  walk(dir);
-  out.sort((a, b) => b.abs.localeCompare(a.abs));
-  return out;
-}
-function queryActivityLogs(projectRoot, { level = "all", view = null, limit = null, cursor = 0, query = "", conversationId = null } = {}) {
-  const manifest = readManifest(projectRoot);
-  if (!manifest) return { ok: false, items: [], error: "\u9879\u76EE\u5C1A\u672A\u521D\u59CB\u5316\u53F0\u8D26\u3002" };
-  const paths = resolveProjectPaths(projectRoot, manifest);
-  const settings = resolveEffectiveSettings(manifest);
-  if (!fs5.existsSync(paths.logDir)) {
-    return { ok: true, count: 0, totalMatched: 0, items: [], nextCursor: null, hasMore: false };
-  }
-  let targetLevels = level === "all" ? LOG_LEVELS : [String(level).toUpperCase()];
-  let filePrefixFilter = null;
-  if (view && LOG_VIEWS[view]) {
-    targetLevels = [LOG_VIEWS[view].level];
-    filePrefixFilter = LOG_VIEWS[view].filePrefix;
-  }
-  const files = collectLogFilesRecursive(paths.logDir, targetLevels, filePrefixFilter);
-  const items = [];
-  const q = String(query || "").trim().toLowerCase();
-  const shortCid = conversationId ? String(conversationId).slice(0, 8) : null;
-  const defaultLimit = Number(settings.logDefaultLimit) || 30;
-  const pageSize = Math.max(1, Math.min(200, Number(limit) || defaultLimit));
-  const offset = Math.max(0, Number(cursor) || 0);
-  const scanCap = Math.min(4e3, offset + pageSize * 3 + 200);
-  for (const file of files) {
-    const lines = fs5.readFileSync(file.abs, "utf8").split(/\r?\n/).filter(Boolean).reverse();
-    for (const line of lines) {
-      let obj = null;
-      if (file.ext === "jsonl") {
-        try {
-          obj = JSON.parse(line);
-        } catch {
-          continue;
-        }
-      } else {
-        if (!line.startsWith("- ")) continue;
-        obj = parseDshLogLine(file.level, line, file.name);
-      }
-      if (!obj) continue;
-      if (conversationId && obj.conversationId) {
-        if (obj.conversationId !== conversationId && obj.conversationId !== shortCid) continue;
-      }
-      if (q && !JSON.stringify(obj).toLowerCase().includes(q)) continue;
-      items.push(obj);
-      if (items.length >= scanCap) break;
-    }
-    if (items.length >= scanCap) break;
-  }
-  items.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-  const sliced = items.slice(offset, offset + pageSize);
-  const hasMore = offset + sliced.length < items.length;
-  const nextCursor = hasMore ? offset + sliced.length : null;
-  return {
-    ok: true,
-    view: view || null,
-    level: view ? LOG_VIEWS[view]?.level : level,
-    count: sliced.length,
-    totalMatched: items.length,
-    cursor: offset,
-    nextCursor,
-    hasMore,
-    items: sliced
-  };
-}
-function renderRecentWorkSection(projectRoot, maxItems = 6) {
-  const res = queryActivityLogs(projectRoot, { level: "L1", limit: maxItems });
-  if (!res.ok || res.items.length === 0) return "";
-  const now = Date.now();
-  const lines = [
-    "### \u6700\u8FD1\u7684\u5DE5\u4F5C\uFF08\u5DF2\u7ECF\u505A\u8FC7\u4E86\uFF0C\u4E0D\u8981\u91CD\u505A\uFF09",
-    '> \u53D6\u81EA L1 \u56DE\u5408\u5C0F\u7ED3\uFF08\u5012\u5E8F\uFF0C\u6700\u8FD1\u5728\u6700\u4E0A\uFF09\uFF1B\u5982\u9700\u66F4\u65E9\u8BB0\u5F55\u8BF7\u8C03\u7528 `ledger_log({view:"turns"})`\u3002'
-  ];
-  for (const item of res.items.slice(0, maxItems)) {
-    const ago = item.ts ? formatTimeAgo(item.ts, now) : "";
-    const nextPart = item.nextStep ? ` \u2192 \u4E0B\u4E00\u6B65\uFF1A${item.nextStep}` : "";
-    lines.push(`- **${item.time || ""}\uFF08${ago}\uFF09**\uFF1A${item.summary || ""}${nextPart}`);
-  }
-  return lines.join("\n");
-}
-function getLatestActivityTimestampMs(projectRoot) {
-  try {
-    const res = queryActivityLogs(projectRoot, { level: "L1", limit: 1 });
-    return res?.ok && res.items?.[0]?.ts ? Number(res.items[0].ts) || 0 : 0;
-  } catch {
-    return 0;
-  }
-}
-function capsuleDir() {
-  const dir = path6.join(getPluginDataDir(), "capsules");
-  ensureDir(dir);
-  return dir;
-}
-function capsuleFilePath(conversationId) {
-  const safeId = String(conversationId || "default").replace(/[^a-zA-Z0-9_-]/g, "_");
-  return path6.join(capsuleDir(), `${safeId}.json`);
-}
-function pruneCapsuleStoreSessions(maxSessions = 40) {
-  const limit = Math.max(1, Number(maxSessions) || 40);
-  try {
-    const dir = capsuleDir();
-    const files = fs5.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith(".json")).map((e) => {
-      const abs = path6.join(dir, e.name);
-      return { abs, mtimeMs: fs5.statSync(abs).mtimeMs };
-    }).sort((a, b) => b.mtimeMs - a.mtimeMs);
-    if (files.length > limit) {
-      for (const stale of files.slice(limit)) {
-        try {
-          fs5.unlinkSync(stale.abs);
-        } catch {
-        }
-      }
-    }
-  } catch {
-  }
-}
-function loadCapsule(conversationId) {
-  return readJsonSafe(capsuleFilePath(conversationId), {
-    conversationId,
-    userQuotes: [],
-    errors: [],
-    changedFiles: [],
-    transcriptPath: null,
-    lastSeq: 0,
-    updatedAt: null
-  });
-}
-function recordCapsuleMatter(conversationId, { userQuote, errorText, changedFile, transcriptPath, seq } = {}, settings = null) {
-  if (!conversationId) return null;
-  const cap = loadCapsule(conversationId);
-  const now = formatLocalTime(/* @__PURE__ */ new Date(), true);
-  const maxUserChars = Number(settings?.capsuleUserMsgChars) || 1200;
-  const maxErrChars = Number(settings?.capsuleErrorChars) || 1200;
-  const maxArtifacts = Math.max(20, Number(settings?.capsuleArtifactMax) || 100);
-  const maxQuotesStore = Math.max(60, (Number(settings?.capsuleUserMsgMax) || 12) * 3);
-  const maxErrorsStore = Math.max(40, (Number(settings?.capsuleErrorMax) || 8) * 3);
-  if (transcriptPath) cap.transcriptPath = transcriptPath;
-  if (Number.isFinite(seq) && seq > (cap.lastSeq || 0)) cap.lastSeq = seq;
-  if (userQuote && String(userQuote).trim()) {
-    const text = String(userQuote).trim();
-    const last = cap.userQuotes[cap.userQuotes.length - 1];
-    if (!last || last.text !== text.slice(0, maxUserChars)) {
-      cap.userQuotes.push({ time: now, seq: seq ?? cap.lastSeq, text: text.slice(0, maxUserChars) });
-      if (cap.userQuotes.length > maxQuotesStore) cap.userQuotes = cap.userQuotes.slice(-maxQuotesStore);
-    }
-  }
-  if (errorText && String(errorText).trim()) {
-    const text = String(errorText).trim();
-    cap.errors.push({ time: now, seq: seq ?? cap.lastSeq, text: text.slice(0, maxErrChars) });
-    if (cap.errors.length > maxErrorsStore) cap.errors = cap.errors.slice(-maxErrorsStore);
-  }
-  if (changedFile && String(changedFile).trim()) {
-    const fp = String(changedFile).trim();
-    if (!cap.changedFiles.includes(fp)) {
-      cap.changedFiles.push(fp);
-      if (cap.changedFiles.length > maxArtifacts) cap.changedFiles = cap.changedFiles.slice(-maxArtifacts);
-    }
-  }
-  cap.updatedAt = now;
-  writeJsonAtomic(capsuleFilePath(conversationId), cap);
-  if (settings?.capsuleStoreSessions) {
-    pruneCapsuleStoreSessions(settings.capsuleStoreSessions);
-  }
-  return cap;
-}
-function renderCapsuleText(conversationId, settings, { nowMs = Date.now(), cycleCutoffMs = 0 } = {}) {
-  const cap = loadCapsule(conversationId);
-  const maxQuotes = Number(settings?.capsuleUserMsgMax ?? settings?.capsuleMaxUserQuotes) || 12;
-  const maxUserChars = Number(settings?.capsuleUserMsgChars) || 600;
-  const maxErrors = Number(settings?.capsuleErrorMax ?? settings?.capsuleMaxErrors) || 8;
-  const maxErrChars = Number(settings?.capsuleErrorChars) || 600;
-  const maxArtifacts = Number(settings?.capsuleArtifactMax) || 20;
-  const maxChars = Number(settings?.capsuleMaxChars) || 12e3;
-  const parseTs = (t) => {
-    const ms = Date.parse(String(t || "").replace(" ", "T"));
-    return Number.isFinite(ms) ? ms : 0;
-  };
-  const lines = ["### \u9AD8\u4FDD\u771F\u9010\u5B57\u80F6\u56CA\uFF08\u538B\u7F29/\u63A5\u529B\u4FDD\u5E95\u6307\u9488 \xB7 \u5168\u5E26\u771F\u5B9E\u65F6\u95F4\u6233\uFF09"];
-  if (cap.transcriptPath) {
-    lines.push(`- \u539F\u59CB\u8F68\u8FF9\u91CD\u8BFB\u5165\u53E3\uFF1A\`ledger_recall\`\uFF08\u5DF2\u8BB0\u5F55\u81F3 seq ${cap.lastSeq || 0}\uFF1B\u5168\u91CF\u539F\u8BDD\u89C1 L4 \u4E0E\u672C\u4F1A\u8BDD\u78C1\u76D8\u80F6\u56CA\u539F\u4EF6\uFF09`);
-  }
-  if (cap.changedFiles.length > 0) {
-    lines.push(`- \u672C\u4F1A\u8BDD\u53D8\u66F4\u6587\u4EF6\uFF08${cap.changedFiles.length}\uFF09\uFF1A${cap.changedFiles.slice(-maxArtifacts).join(" \xB7 ")}`);
-  }
-  const quotes = cap.userQuotes.slice(-maxQuotes);
-  if (quotes.length > 0) {
-    lines.push("- **\u7528\u6237\u539F\u8BDD\u6458\u5F55**\uFF08\u4FDD\u7559\u8DE8\u5929\u4E0A\u4E0B\u6587\uFF1B\u65F6\u95F4\u8D8A\u8FD1\u6743\u91CD\u8D8A\u9AD8\uFF0C\u5386\u53F2\u8BDD\u8BED\u4E0D\u8986\u76D6\u5F53\u524D\u6307\u4EE4\uFF09\uFF1A");
-    for (const q of [...quotes].reverse()) {
-      const txt = String(q.text || "").replace(/\r?\n/g, " ");
-      const clipped = txt.length > maxUserChars ? txt.slice(0, maxUserChars - 1) + "\u2026" : txt;
-      const qTs = parseTs(q.time);
-      const age = qTs ? formatTimeAgo(qTs, nowMs) : "";
-      const isOlder = cycleCutoffMs > 0 && qTs > 0 && qTs < cycleCutoffMs;
-      const prefix = isOlder ? "\u{1F570}\uFE0F \u8F83\u65E9" : "\u{1F525} \u8FD1\u671F";
-      lines.push(`  - [${prefix} \xB7 ${q.time}${age ? `\uFF08${age}\uFF09` : ""} #${q.seq}] ${clipped}`);
-    }
-  }
-  const errs = cap.errors.slice(-maxErrors);
-  if (errs.length > 0) {
-    lines.push("- **\u62A5\u9519\u539F\u6587\u6458\u5F55**\uFF08\u5E26\u65F6\u95F4\u6233\uFF1B\u8F83\u65E9\u62A5\u9519\u8BF7\u5148\u6838\u5B9E\u662F\u5426\u5DF2\u4FEE\u901A\uFF0C\u52FF\u8BEF\u5F53\u73B0\u884C\u963B\u585E\uFF09\uFF1A");
-    for (const e of [...errs].reverse()) {
-      const txt = String(e.text || "").replace(/\r?\n/g, " ");
-      const clipped = txt.length > maxErrChars ? txt.slice(0, maxErrChars - 1) + "\u2026" : txt;
-      const eTs = parseTs(e.time);
-      const age = eTs ? formatTimeAgo(eTs, nowMs) : "";
-      const isOldErr = cycleCutoffMs > 0 && eTs > 0 && eTs < cycleCutoffMs;
-      const errTag = isOldErr ? "\u26A0\uFE0F \u4E0A\u5468\u671F\u8F83\u65E9\u62A5\u9519 \xB7 \u8BF7\u5148\u6838\u5B9E" : "\u672C\u5468\u671F\u62A5\u9519";
-      lines.push(`  - [${errTag} \xB7 ${e.time}${age ? `\uFF08${age}\uFF09` : ""} #${e.seq}] ${clipped}`);
-    }
-  }
-  let out = lines.join("\n");
-  if (out.length > maxChars) {
-    out = out.slice(0, maxChars - 36) + "\n\u2026\uFF08\u5DF2\u6309\u9884\u7B97\u622A\u65AD\uFF1B\u5B8C\u6574\u539F\u4EF6\u5728 L4/\u80F6\u56CA\u6587\u4EF6\uFF09";
-  }
-  return out;
-}
-function isPrecededByManualCompact(parsedEvents, idx) {
-  const start = Math.max(0, idx - 5);
-  for (let j = idx - 1; j >= start; j--) {
-    const ev = parsedEvents[j];
-    if (!ev) continue;
-    const src = String(ev.source || "").toUpperCase();
-    const t = String(ev.type || "").toUpperCase();
-    if (t === "CHECKPOINT" || t === "PLANNER_RESPONSE") return false;
-    if (src === "USER_EXPLICIT" || t === "USER_INPUT") {
-      const body = String(ev.content || "");
-      const m = body.match(/<USER_REQUEST>\s*([\s\S]*?)\s*<\/USER_REQUEST>/i);
-      const userLine = (m ? m[1] : body).trim();
-      return /^\/compact\b/i.test(userLine);
-    }
-  }
-  return false;
-}
-function resolveTranscriptPath(conversationId = null, explicitPath = null) {
-  if (explicitPath && fs5.existsSync(explicitPath)) return explicitPath;
-  if (conversationId) {
-    const cap = loadCapsule(conversationId);
-    if (cap?.transcriptPath && fs5.existsSync(cap.transcriptPath)) {
-      return cap.transcriptPath;
-    }
-    const candidate = path6.join(
-      os2.homedir(),
-      ".gemini",
-      "antigravity",
-      "brain",
-      String(conversationId),
-      ".system_generated",
-      "logs",
-      "transcript.jsonl"
-    );
-    if (fs5.existsSync(candidate)) return candidate;
-  }
-  const brainDir = path6.join(os2.homedir(), ".gemini", "antigravity", "brain");
-  if (!fs5.existsSync(brainDir)) return null;
-  try {
-    let bestPath = null;
-    let bestMtime = 0;
-    for (const ent of fs5.readdirSync(brainDir, { withFileTypes: true })) {
-      if (!ent.isDirectory()) continue;
-      const p = path6.join(brainDir, ent.name, ".system_generated", "logs", "transcript.jsonl");
-      if (!fs5.existsSync(p)) continue;
-      const mtime = fs5.statSync(p).mtimeMs;
-      if (mtime > bestMtime) {
-        bestMtime = mtime;
-        bestPath = p;
-      }
-    }
-    return bestPath;
-  } catch {
-    return null;
-  }
-}
-function detectActualCompactionLimit({ modelWindowTokens = 1e6 } = {}) {
-  const brainDir = path6.join(os2.homedir(), ".gemini", "antigravity", "brain");
-  let binaryMtime = 0;
-  let binarySize = 0;
-  try {
-    const lsPath = path6.join(
-      process.env.LOCALAPPDATA || path6.join(os2.homedir(), "AppData", "Local"),
-      "Programs",
-      "antigravity",
-      "resources",
-      "bin",
-      "language_server.exe"
-    );
-    if (fs5.existsSync(lsPath)) {
-      const st = fs5.statSync(lsPath);
-      binaryMtime = st.mtimeMs;
-      binarySize = st.size;
-    }
-  } catch {
-  }
-  let patchManifestLimit = 0;
-  try {
-    const patchesDir = path6.join(os2.homedir(), ".gemini", "agy-patches");
-    if (binarySize > 0 && fs5.existsSync(patchesDir)) {
-      const files = fs5.readdirSync(patchesDir, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith(".json") && e.name.toLowerCase().includes("language_server")).map((e) => {
-        const full = path6.join(patchesDir, e.name);
-        return { full, mtime: fs5.statSync(full).mtimeMs };
-      }).sort((a, b) => b.mtime - a.mtime);
-      for (const f of files) {
-        const m = readJsonSafe(f.full, null);
-        const lim = Number(m?.context_limit);
-        const pSize = Number(m?.patched_size);
-        if (Number.isFinite(lim) && lim > 0 && pSize === binarySize) {
-          patchManifestLimit = lim;
-          break;
-        }
-      }
-    }
-  } catch {
-  }
-  let observedAutoCheckpointLimit = 0;
-  let maxObservedTokens = 0;
-  if (fs5.existsSync(brainDir)) {
-    try {
-      for (const ent of fs5.readdirSync(brainDir, { withFileTypes: true })) {
-        if (!ent.isDirectory()) continue;
-        const p = path6.join(brainDir, ent.name, ".system_generated", "logs", "transcript.jsonl");
-        if (!fs5.existsSync(p)) continue;
-        const stat = fs5.statSync(p);
-        if (binaryMtime > 0 && stat.mtimeMs < binaryMtime) continue;
-        const parsed = [];
-        for (const line of fs5.readFileSync(p, "utf8").split(/\r?\n/)) {
-          if (!line) continue;
-          try {
-            parsed.push(JSON.parse(line));
-          } catch {
-          }
-        }
-        let lastCtx = 0;
-        for (let i = 0; i < parsed.length; i++) {
-          const obj = parsed[i];
-          const inTok = Number(obj.input_tokens) || 0;
-          const cacheTok = Number(obj.cache_read_tokens) || 0;
-          const typeStr = String(obj.type || "").toLowerCase();
-          const isCp = typeStr.includes("compact") || typeStr === "checkpoint" || obj.source === "SYSTEM" && String(obj.content || "").includes("Conversation compacted");
-          if (!isCp && (inTok > 0 || cacheTok > 0)) {
-            lastCtx = inTok + cacheTok;
-            if (lastCtx > maxObservedTokens) maxObservedTokens = lastCtx;
-          }
-          if (isCp) {
-            const isManual = isPrecededByManualCompact(parsed, i);
-            const isBrowserSubagentCp = String(obj.content || "").startsWith("# Browser Session Checkpoint");
-            const cpTok = inTok + cacheTok || lastCtx;
-            if (!isManual && !isBrowserSubagentCp && cpTok > 0) {
-              observedAutoCheckpointLimit = Math.max(observedAutoCheckpointLimit, cpTok);
-            }
-          }
-        }
-      }
-    } catch {
-    }
-  }
-  if (patchManifestLimit > 0) {
-    return {
-      limitTokens: patchManifestLimit,
-      source: "patch-manifest",
-      maxObservedTokens
+    this.addIssues = (subs = []) => {
+      this.issues = [...this.issues, ...subs];
     };
-  }
-  if (observedAutoCheckpointLimit > 0) {
-    return {
-      limitTokens: observedAutoCheckpointLimit,
-      source: "measured-checkpoint",
-      maxObservedTokens
-    };
-  }
-  return {
-    limitTokens: Math.max(modelWindowTokens, maxObservedTokens),
-    source: maxObservedTokens > 0 ? "model-window-unclamped" : "model-window-default",
-    maxObservedTokens
-  };
-}
-function estimateTranscriptPressure(transcriptPath, estimatedContextChars = 4e5, { compactionLimitTokens = null, modelWindowTokens = 1e6 } = {}) {
-  if (!transcriptPath || !fs5.existsSync(transcriptPath)) {
-    return { available: false, totalChars: 0, stepCount: 0, ratio: 0 };
-  }
-  try {
-    const stat = fs5.statSync(transcriptPath);
-    const raw = fs5.readFileSync(transcriptPath, "utf8");
-    const lines = raw.split(/\r?\n/).filter(Boolean);
-    const parsed = [];
-    for (const line of lines) {
-      try {
-        parsed.push(JSON.parse(line));
-      } catch {
-      }
+    const actualProto = new.target.prototype;
+    if (Object.setPrototypeOf) {
+      Object.setPrototypeOf(this, actualProto);
+    } else {
+      this.__proto__ = actualProto;
     }
-    let compactDetected = false;
-    let compactCount = 0;
-    let manualCompactCount = 0;
-    let autoCompactCount = 0;
-    let lastCompactKind = null;
-    let lastCompactStepIndex = null;
-    let lastStepIdx = 0;
-    let lastModel = null;
-    let lastInputTokens = 0;
-    let lastCacheReadTokens = 0;
-    let lastOutputTokens = 0;
-    let lastTurnStepIndex = null;
-    let cumulativeInputTokens = 0;
-    let cumulativeOutputTokens = 0;
-    let cumulativeCacheReadTokens = 0;
-    let hasTokenMetrics = false;
-    for (let i = 0; i < parsed.length; i++) {
-      const obj = parsed[i];
-      if (Number.isFinite(obj.step_index)) lastStepIdx = Math.max(lastStepIdx, obj.step_index);
-      const typeStr = String(obj.type || "").toLowerCase();
-      const isCp = typeStr.includes("compact") || typeStr === "checkpoint" || obj.source === "SYSTEM" && String(obj.content || "").includes("Conversation compacted");
-      if (isCp) {
-        compactDetected = true;
-        compactCount += 1;
-        const isManual = isPrecededByManualCompact(parsed, i);
-        if (isManual) {
-          manualCompactCount += 1;
-          lastCompactKind = "manual";
+    this.name = "ZodError";
+    this.issues = issues;
+  }
+  format(_mapper) {
+    const mapper = _mapper || function(issue2) {
+      return issue2.message;
+    };
+    const fieldErrors = { _errors: [] };
+    const processError = (error2) => {
+      for (const issue2 of error2.issues) {
+        if (issue2.code === "invalid_union") {
+          issue2.unionErrors.map(processError);
+        } else if (issue2.code === "invalid_return_type") {
+          processError(issue2.returnTypeError);
+        } else if (issue2.code === "invalid_arguments") {
+          processError(issue2.argumentsError);
+        } else if (issue2.path.length === 0) {
+          fieldErrors._errors.push(mapper(issue2));
         } else {
-          autoCompactCount += 1;
-          lastCompactKind = "auto";
-        }
-        lastCompactStepIndex = Number.isFinite(obj.step_index) ? obj.step_index : lastStepIdx;
-      }
-      const inTok = Number(obj.input_tokens);
-      const cacheTok = Number(obj.cache_read_tokens);
-      const outTok = Number(obj.output_tokens);
-      if (Number.isFinite(inTok) || Number.isFinite(cacheTok) || Number.isFinite(outTok)) {
-        hasTokenMetrics = true;
-        const validIn = Number.isFinite(inTok) ? inTok : 0;
-        const validCache = Number.isFinite(cacheTok) ? cacheTok : 0;
-        const validOut = Number.isFinite(outTok) ? outTok : 0;
-        cumulativeInputTokens += validIn;
-        cumulativeOutputTokens += validOut;
-        cumulativeCacheReadTokens += validCache;
-        if (!isCp && (validIn > 0 || validCache > 0)) {
-          lastInputTokens = validIn;
-          lastCacheReadTokens = validCache;
-          lastOutputTokens = validOut;
-          lastTurnStepIndex = Number.isFinite(obj.step_index) ? obj.step_index : lastStepIdx;
-          if (obj.model) lastModel = String(obj.model);
+          let curr = fieldErrors;
+          let i = 0;
+          while (i < issue2.path.length) {
+            const el = issue2.path[i];
+            const terminal = i === issue2.path.length - 1;
+            if (!terminal) {
+              curr[el] = curr[el] || { _errors: [] };
+            } else {
+              curr[el] = curr[el] || { _errors: [] };
+              curr[el]._errors.push(mapper(issue2));
+            }
+            curr = curr[el];
+            i++;
+          }
         }
       }
+    };
+    processError(this);
+    return fieldErrors;
+  }
+  static assert(value) {
+    if (!(value instanceof _ZodError)) {
+      throw new Error(`Not a ZodError: ${value}`);
     }
-    const totalChars = stat.size;
-    const activeContextTokens = lastCacheReadTokens + lastInputTokens;
-    const nextTurnEstimatedTokens = activeContextTokens + lastOutputTokens;
-    if (hasTokenMetrics && activeContextTokens > 0) {
-      const win = Math.max(5e4, Number(modelWindowTokens) || 1e6);
-      const detected = Number.isFinite(Number(compactionLimitTokens)) && Number(compactionLimitTokens) > 0 ? { limitTokens: Number(compactionLimitTokens), source: "configured", maxObservedTokens: activeContextTokens } : detectActualCompactionLimit({ modelWindowTokens: win });
-      const limit = Math.max(activeContextTokens, Math.max(5e4, detected.limitTokens));
-      const ratio2 = Math.min(1, activeContextTokens / limit);
-      const cacheHitRate = Number((lastCacheReadTokens / activeContextTokens).toFixed(4));
-      return {
-        available: true,
-        mode: "tokens",
-        transcriptPath,
-        model: lastModel,
-        totalChars,
-        stepCount: lines.length,
-        lastStepIdx,
-        lastTurnStepIndex,
-        activeContextTokens,
-        nextTurnEstimatedTokens,
-        inputTokens: lastInputTokens,
-        cacheReadTokens: lastCacheReadTokens,
-        outputTokens: lastOutputTokens,
-        cacheHitRate,
-        cacheHitPercent: Math.round(cacheHitRate * 100),
-        compactionLimitTokens: limit,
-        compactionLimitSource: detected.source,
-        maxObservedTokens: detected.maxObservedTokens || activeContextTokens,
-        remainingToCompactionTokens: Math.max(0, limit - activeContextTokens),
-        modelWindowTokens: win,
-        modelWindowPercent: Number((activeContextTokens / win * 100).toFixed(1)),
-        cumulativeInputTokens,
-        cumulativeOutputTokens,
-        cumulativeCacheReadTokens,
-        ratio: Number(ratio2.toFixed(4)),
-        percent: Math.round(ratio2 * 100),
-        compactDetected,
-        compactCount,
-        manualCompactCount,
-        autoCompactCount,
-        lastCompactKind,
-        lastCompactStepIndex
-      };
+  }
+  toString() {
+    return this.message;
+  }
+  get message() {
+    return JSON.stringify(this.issues, util.jsonStringifyReplacer, 2);
+  }
+  get isEmpty() {
+    return this.issues.length === 0;
+  }
+  flatten(mapper = (issue2) => issue2.message) {
+    const fieldErrors = {};
+    const formErrors = [];
+    for (const sub of this.issues) {
+      if (sub.path.length > 0) {
+        const firstEl = sub.path[0];
+        fieldErrors[firstEl] = fieldErrors[firstEl] || [];
+        fieldErrors[firstEl].push(mapper(sub));
+      } else {
+        formErrors.push(mapper(sub));
+      }
     }
-    const ratio = Math.min(1, totalChars / Math.max(5e4, estimatedContextChars));
+    return { formErrors, fieldErrors };
+  }
+  get formErrors() {
+    return this.flatten();
+  }
+};
+ZodError2.create = (issues) => {
+  const error2 = new ZodError2(issues);
+  return error2;
+};
+
+// node_modules/zod/v3/locales/en.js
+var errorMap = (issue2, _ctx) => {
+  let message;
+  switch (issue2.code) {
+    case ZodIssueCode.invalid_type:
+      if (issue2.received === ZodParsedType.undefined) {
+        message = "Required";
+      } else {
+        message = `Expected ${issue2.expected}, received ${issue2.received}`;
+      }
+      break;
+    case ZodIssueCode.invalid_literal:
+      message = `Invalid literal value, expected ${JSON.stringify(issue2.expected, util.jsonStringifyReplacer)}`;
+      break;
+    case ZodIssueCode.unrecognized_keys:
+      message = `Unrecognized key(s) in object: ${util.joinValues(issue2.keys, ", ")}`;
+      break;
+    case ZodIssueCode.invalid_union:
+      message = `Invalid input`;
+      break;
+    case ZodIssueCode.invalid_union_discriminator:
+      message = `Invalid discriminator value. Expected ${util.joinValues(issue2.options)}`;
+      break;
+    case ZodIssueCode.invalid_enum_value:
+      message = `Invalid enum value. Expected ${util.joinValues(issue2.options)}, received '${issue2.received}'`;
+      break;
+    case ZodIssueCode.invalid_arguments:
+      message = `Invalid function arguments`;
+      break;
+    case ZodIssueCode.invalid_return_type:
+      message = `Invalid function return type`;
+      break;
+    case ZodIssueCode.invalid_date:
+      message = `Invalid date`;
+      break;
+    case ZodIssueCode.invalid_string:
+      if (typeof issue2.validation === "object") {
+        if ("includes" in issue2.validation) {
+          message = `Invalid input: must include "${issue2.validation.includes}"`;
+          if (typeof issue2.validation.position === "number") {
+            message = `${message} at one or more positions greater than or equal to ${issue2.validation.position}`;
+          }
+        } else if ("startsWith" in issue2.validation) {
+          message = `Invalid input: must start with "${issue2.validation.startsWith}"`;
+        } else if ("endsWith" in issue2.validation) {
+          message = `Invalid input: must end with "${issue2.validation.endsWith}"`;
+        } else {
+          util.assertNever(issue2.validation);
+        }
+      } else if (issue2.validation !== "regex") {
+        message = `Invalid ${issue2.validation}`;
+      } else {
+        message = "Invalid";
+      }
+      break;
+    case ZodIssueCode.too_small:
+      if (issue2.type === "array")
+        message = `Array must contain ${issue2.exact ? "exactly" : issue2.inclusive ? `at least` : `more than`} ${issue2.minimum} element(s)`;
+      else if (issue2.type === "string")
+        message = `String must contain ${issue2.exact ? "exactly" : issue2.inclusive ? `at least` : `over`} ${issue2.minimum} character(s)`;
+      else if (issue2.type === "number")
+        message = `Number must be ${issue2.exact ? `exactly equal to ` : issue2.inclusive ? `greater than or equal to ` : `greater than `}${issue2.minimum}`;
+      else if (issue2.type === "bigint")
+        message = `Number must be ${issue2.exact ? `exactly equal to ` : issue2.inclusive ? `greater than or equal to ` : `greater than `}${issue2.minimum}`;
+      else if (issue2.type === "date")
+        message = `Date must be ${issue2.exact ? `exactly equal to ` : issue2.inclusive ? `greater than or equal to ` : `greater than `}${new Date(Number(issue2.minimum))}`;
+      else
+        message = "Invalid input";
+      break;
+    case ZodIssueCode.too_big:
+      if (issue2.type === "array")
+        message = `Array must contain ${issue2.exact ? `exactly` : issue2.inclusive ? `at most` : `less than`} ${issue2.maximum} element(s)`;
+      else if (issue2.type === "string")
+        message = `String must contain ${issue2.exact ? `exactly` : issue2.inclusive ? `at most` : `under`} ${issue2.maximum} character(s)`;
+      else if (issue2.type === "number")
+        message = `Number must be ${issue2.exact ? `exactly` : issue2.inclusive ? `less than or equal to` : `less than`} ${issue2.maximum}`;
+      else if (issue2.type === "bigint")
+        message = `BigInt must be ${issue2.exact ? `exactly` : issue2.inclusive ? `less than or equal to` : `less than`} ${issue2.maximum}`;
+      else if (issue2.type === "date")
+        message = `Date must be ${issue2.exact ? `exactly` : issue2.inclusive ? `smaller than or equal to` : `smaller than`} ${new Date(Number(issue2.maximum))}`;
+      else
+        message = "Invalid input";
+      break;
+    case ZodIssueCode.custom:
+      message = `Invalid input`;
+      break;
+    case ZodIssueCode.invalid_intersection_types:
+      message = `Intersection results could not be merged`;
+      break;
+    case ZodIssueCode.not_multiple_of:
+      message = `Number must be a multiple of ${issue2.multipleOf}`;
+      break;
+    case ZodIssueCode.not_finite:
+      message = "Number must be finite";
+      break;
+    default:
+      message = _ctx.defaultError;
+      util.assertNever(issue2);
+  }
+  return { message };
+};
+var en_default2 = errorMap;
+
+// node_modules/zod/v3/errors.js
+var overrideErrorMap = en_default2;
+function setErrorMap(map) {
+  overrideErrorMap = map;
+}
+function getErrorMap() {
+  return overrideErrorMap;
+}
+
+// node_modules/zod/v3/helpers/parseUtil.js
+var makeIssue = (params) => {
+  const { data, path: path29, errorMaps, issueData } = params;
+  const fullPath = [...path29, ...issueData.path || []];
+  const fullIssue = {
+    ...issueData,
+    path: fullPath
+  };
+  if (issueData.message !== void 0) {
     return {
-      available: true,
-      mode: "chars",
-      transcriptPath,
-      model: lastModel,
-      totalChars,
-      stepCount: lines.length,
-      lastStepIdx,
-      ratio: Number(ratio.toFixed(4)),
-      percent: Math.round(ratio * 100),
-      compactDetected,
-      compactCount,
-      manualCompactCount,
-      autoCompactCount,
-      lastCompactKind,
-      lastCompactStepIndex
-    };
-  } catch {
-    return { available: false, totalChars: 0, stepCount: 0, ratio: 0 };
-  }
-}
-
-// packages/core/src/project.js
-function locksFilePath() {
-  return path7.join(getPluginDataDir(), "locks.json");
-}
-function registryFilePath() {
-  return path7.join(getPluginDataDir(), "projects.json");
-}
-function sessionContextFilePath() {
-  return path7.join(getPluginDataDir(), "session-context.json");
-}
-function isPluginInstallDir(dirPath) {
-  if (!dirPath) return false;
-  try {
-    const norm = normalizePathKey(dirPath);
-    const defaultInstall = normalizePathKey(
-      path7.join(os3.homedir(), ".gemini", "config", "plugins", "agy-ledger-memory")
-    );
-    if (norm === defaultInstall) return true;
-    const pj = path7.join(dirPath, "plugin.json");
-    if (fs6.existsSync(pj)) {
-      const m = readJsonSafe(pj, null);
-      if (m?.name === "agy-ledger-memory") return true;
-    }
-  } catch {
-  }
-  return false;
-}
-function recordSessionContext(conversationId, { cwd = null, workspacePaths = [], transcriptPath = null, platform = null } = {}) {
-  try {
-    return withFileLock("session-context", () => {
-      const store = readJsonSafe(sessionContextFilePath(), { sessions: {}, lastActive: null });
-      const cleanWs = (Array.isArray(workspacePaths) ? workspacePaths : []).filter((p) => typeof p === "string" && p.trim() && !isPluginInstallDir(p) && fs6.existsSync(p)).map((p) => resolveRealSafe(p));
-      const cleanCwd = cwd && !isPluginInstallDir(cwd) && fs6.existsSync(cwd) ? resolveRealSafe(cwd) : cleanWs[0] || null;
-      const now = Date.now();
-      const rawCid = conversationId || "default";
-      const key = normalizeSessionKey(rawCid, platform);
-      const prev = store.sessions?.[key] || store.sessions?.[rawCid] || {};
-      const entry = {
-        conversationId: rawCid,
-        sessionKey: key,
-        platform: platform || prev.platform || null,
-        cwd: cleanCwd || prev.cwd || null,
-        workspacePaths: cleanWs.length > 0 ? cleanWs : prev.workspacePaths || [],
-        transcriptPath: transcriptPath || prev.transcriptPath || null,
-        updatedAt: now
-      };
-      store.sessions = store.sessions || {};
-      store.sessions[key] = entry;
-      const entries = Object.entries(store.sessions).sort((a, b) => (b[1]?.updatedAt || 0) - (a[1]?.updatedAt || 0)).slice(0, 80);
-      store.sessions = Object.fromEntries(entries);
-      if (entry.cwd || entry.workspacePaths.length > 0) {
-        store.lastActive = entry;
-      }
-      writeJsonAtomic(sessionContextFilePath(), store);
-      return entry;
-    });
-  } catch {
-    return null;
-  }
-}
-function getSessionContext(conversationId = null, platform = null) {
-  const store = readJsonSafe(sessionContextFilePath(), { sessions: {}, lastActive: null });
-  if (conversationId) {
-    const key = normalizeSessionKey(conversationId, platform);
-    if (store.sessions?.[key]) return store.sessions[key];
-    if (store.sessions?.[conversationId]) return store.sessions[conversationId];
-  }
-  return store.lastActive || null;
-}
-function loadLocks() {
-  return readJsonSafe(locksFilePath(), {});
-}
-function getSessionLock(conversationId) {
-  if (!conversationId) return null;
-  const locks = loadLocks();
-  const entry = locks[conversationId];
-  if (!entry || !entry.projectRoot) return null;
-  if (!fs6.existsSync(entry.projectRoot)) {
-    delete locks[conversationId];
-    writeJsonAtomic(locksFilePath(), locks);
-    return null;
-  }
-  return entry;
-}
-function registerKnownProject(projectRoot) {
-  if (!projectRoot || !fs6.existsSync(projectRoot)) return;
-  const realRoot = resolveRealSafe(projectRoot);
-  const found = findManifestFile(realRoot);
-  if (!found) return;
-  const manifest = readJsonSafe(found.absPath, null);
-  withFileLock("projects", () => {
-    const list = readJsonSafe(registryFilePath(), []);
-    const key = normalizePathKey(realRoot);
-    const now = formatLocalTime(/* @__PURE__ */ new Date(), true);
-    const item = {
-      projectRoot: realRoot,
-      name: path7.basename(realRoot),
-      projectId: manifest?.projectId || null,
-      protocolVersion: protocolVersionOf(manifest, found.fileName),
-      manifestFile: found.fileName,
-      lastSeenAt: now
-    };
-    const next = list.filter((p) => normalizePathKey(p.projectRoot) !== key);
-    next.unshift(item);
-    writeJsonAtomic(registryFilePath(), next.slice(0, 120));
-  });
-}
-function resolveProjectRoot({ projectRoot, cwd, conversationId, platform } = {}) {
-  const ctx = getSessionContext(conversationId, platform);
-  const rawCwd = cwd || process.cwd();
-  const effectiveCwd = isPluginInstallDir(rawCwd) ? ctx?.cwd || ctx?.workspacePaths?.[0] || rawCwd : rawCwd;
-  if (projectRoot) {
-    const abs = isAbsoluteAnywhere(projectRoot) ? resolveRealSafe(projectRoot) : resolveRealSafe(path7.join(effectiveCwd, projectRoot));
-    return { projectRoot: abs, source: "explicit" };
-  }
-  const baseCwd = resolveRealSafe(effectiveCwd);
-  if (!isPluginInstallDir(baseCwd) && hasAnyManifest(baseCwd)) {
-    return { projectRoot: baseCwd, source: "cwd" };
-  }
-  const targetCid = conversationId || ctx?.conversationId;
-  if (targetCid) {
-    const lock = getSessionLock(normalizeSessionKey(targetCid, platform)) || getSessionLock(targetCid);
-    if (lock?.projectRoot) {
-      return { projectRoot: resolveRealSafe(lock.projectRoot), source: "lock" };
-    }
-  }
-  if (ctx?.cwd && !isPluginInstallDir(ctx.cwd)) {
-    const ctxRoot = resolveRealSafe(ctx.cwd);
-    if (hasAnyManifest(ctxRoot)) {
-      return { projectRoot: ctxRoot, source: "hook-context" };
-    }
-    return { projectRoot: ctxRoot, source: "hook-context-uninitialized" };
-  }
-  return { projectRoot: baseCwd, source: "cwd-uninitialized" };
-}
-function readManifest(projectRoot) {
-  const found = findManifestFile(projectRoot);
-  if (!found) return null;
-  const manifest = readJsonSafe(found.absPath, null);
-  if (!manifest) return null;
-  Object.defineProperty(manifest, "_manifestFile", {
-    value: found.fileName,
-    enumerable: false,
-    configurable: true,
-    writable: true
-  });
-  registerKnownProject(projectRoot);
-  return manifest;
-}
-function resolveProjectPaths(projectRoot, manifest) {
-  const root = resolveRealSafe(projectRoot);
-  const isV3 = Boolean(manifest?.memoryRoot);
-  const memoryRoot = isV3 ? path7.join(root, manifest.memoryRoot) : root;
-  if (!isUnderReal(root, memoryRoot)) {
-    throw new Error(`\u5B89\u5168\u62D2\u7EDD\uFF1AmemoryRoot \u8D8A\u754C (${manifest.memoryRoot})`);
-  }
-  const safeJoin = (rel) => {
-    if (!rel) return null;
-    if (isAbsoluteAnywhere(rel)) {
-      throw new Error(`\u5B89\u5168\u62D2\u7EDD\uFF1A\u6E05\u5355\u4E2D\u4E0D\u5141\u8BB8\u7EDD\u5BF9\u8DEF\u5F84 (${rel})`);
-    }
-    const target = path7.join(memoryRoot, rel);
-    if (!isUnderReal(memoryRoot, target)) {
-      throw new Error(`\u5B89\u5168\u62D2\u7EDD\uFF1A\u8BB0\u5FC6\u8DEF\u5F84\u8D8A\u754C (${rel})`);
-    }
-    return target;
-  };
-  const manifestFile = manifestFileNameOf(manifest, root);
-  const protoVer = protocolVersionOf(manifest, manifestFile);
-  return {
-    projectRoot: root,
-    manifestFile,
-    manifestPath: path7.join(root, manifestFile),
-    memoryRoot,
-    isV3,
-    isV4: protoVer >= PROTOCOL_V4,
-    protocolVersion: protoVer,
-    activePath: safeJoin(manifest?.active || "LEDGER.md"),
-    journalPath: safeJoin(manifest?.journal || "JOURNAL.md"),
-    principlesPath: safeJoin(manifest?.principles || "PRINCIPLES.md"),
-    decisionsDir: manifest?.decisionsDir ? safeJoin(manifest.decisionsDir) : null,
-    decisionsFile: manifest?.decisions ? safeJoin(manifest.decisions) : null,
-    goalsDir: manifest?.goalsDir ? safeJoin(manifest.goalsDir) : null,
-    lessonsDir: manifest?.lessonsDir ? safeJoin(manifest.lessonsDir) : null,
-    archiveDir: safeJoin(manifest?.archiveDir || "_ledger-archive"),
-    logDir: manifest?.logDir ? safeJoin(manifest.logDir) : safeJoin("_ledger-log"),
-    stashDir: safeJoin(manifest?.stashDir || "_stash"),
-    handoffDir: safeJoin(manifest?.handoffDir || "_handoff"),
-    extensionsDir: safeJoin("extensions"),
-    backupDir: safeJoin("_backup"),
-    securityPath: safeJoin("SECURITY.md")
-  };
-}
-function discoverSubprojects(workspaceRoot) {
-  const found = [];
-  try {
-    for (const ent of fs6.readdirSync(workspaceRoot, { withFileTypes: true })) {
-      if (!ent.isDirectory() || ent.name.startsWith(".") || ent.name === "node_modules") continue;
-      const full = path7.join(workspaceRoot, ent.name);
-      if (hasAnyManifest(full)) {
-        found.push({ name: ent.name, path: full });
-      }
-    }
-  } catch {
-  }
-  return found;
-}
-function getProjectStatus(projectRoot, conversationId = null) {
-  const root = resolveRealSafe(projectRoot);
-  const manifest = readManifest(root);
-  const lock = conversationId ? getSessionLock(conversationId) : null;
-  if (!manifest) {
-    const subprojects = discoverSubprojects(root);
-    return {
-      initialized: false,
-      projectRoot: root,
-      lock,
-      subprojects,
-      message: subprojects.length > 0 ? `\u5F53\u524D\u76EE\u5F55\u672A\u5EFA\u7ACB\u53F0\u8D26\uFF0C\u4F46\u68C0\u6D4B\u5230 ${subprojects.length} \u4E2A\u5DF2\u5EFA\u53F0\u8D26\u7684\u5B50\u9879\u76EE\uFF0C\u53EF\u7528 ledger_lock \u9501\u5B9A\u3002` : "\u5F53\u524D\u76EE\u5F55\u5C1A\u672A\u521D\u59CB\u5316\u9879\u76EE\u53F0\u8D26\uFF0C\u8BF7\u5F81\u5F97\u4F7F\u7528\u8005\u540C\u610F\u540E\u8C03\u7528 ledger_init\u3002"
+      ...issueData,
+      path: fullPath,
+      message: issueData.message
     };
   }
-  const paths = resolveProjectPaths(root, manifest);
-  const settings = resolveEffectiveSettings(manifest);
-  const activeText = readTextSafe(paths.activePath) || "";
-  const activeLines = countLines(activeText);
-  const countFiles = (dir) => {
-    if (!dir || !fs6.existsSync(dir)) return 0;
-    try {
-      return fs6.readdirSync(dir).filter((f) => f.endsWith(".md")).length;
-    } catch {
-      return 0;
-    }
+  let errorMessage = "";
+  const maps = errorMaps.filter((m) => !!m).slice().reverse();
+  for (const map of maps) {
+    errorMessage = map(fullIssue, { data, defaultError: errorMessage }).message;
+  }
+  return {
+    ...issueData,
+    path: fullPath,
+    message: errorMessage
   };
-  const transcriptPath = resolveTranscriptPath(conversationId);
-  const contextPressure = estimateTranscriptPressure(transcriptPath, settings.estimatedContextChars, {
-    compactionLimitTokens: settings.compactionLimitTokens || null
+};
+var EMPTY_PATH = [];
+function addIssueToContext(ctx, issueData) {
+  const overrideMap = getErrorMap();
+  const issue2 = makeIssue({
+    issueData,
+    data: ctx.data,
+    path: ctx.path,
+    errorMaps: [
+      ctx.common.contextualErrorMap,
+      // contextual error map is first priority
+      ctx.schemaErrorMap,
+      // then schema-bound map if available
+      overrideMap,
+      // then global override map
+      overrideMap === en_default2 ? void 0 : en_default2
+      // then global default map
+    ].filter((x) => !!x)
   });
-  return {
-    initialized: true,
-    projectRoot: root,
-    protocolVersion: protocolVersionOf(manifest, paths.manifestFile),
-    manifestFile: paths.manifestFile,
-    projectId: manifest.projectId || null,
-    memoryRoot: paths.memoryRoot,
-    revision: manifest.revision || 1,
-    activeFile: path7.relative(root, paths.activePath).replace(/\\/g, "/"),
-    activeLines,
-    maxActiveLines: settings.maxActiveLines,
-    overLineLimit: activeLines > settings.maxActiveLines,
-    counts: {
-      decisions: countFiles(paths.decisionsDir),
-      goals: countFiles(paths.goalsDir),
-      lessons: countFiles(paths.lessonsDir),
-      handoffs: countFiles(paths.handoffDir)
-    },
-    logLevels: settings.logLevels,
-    settingPrecedence: settings.settingPrecedence,
-    blockInjection: settings.blockInjection,
-    contextPressure,
-    lock,
-    manifest
-  };
+  ctx.common.issues.push(issue2);
 }
-function locateRelocatedMemoryFile(memoryRoot, projectId, kind, key) {
-  if (!memoryRoot || !fs6.existsSync(memoryRoot)) return null;
-  const scanned = scanFingerprints(memoryRoot, projectId || null);
-  const hit = scanned.found.find(
-    (item) => item.fp?.kind === kind && (item.fp?.key === key || !key && item.fp?.key)
-  );
-  if (!hit) return null;
-  return {
-    relocated: true,
-    absPath: hit.absPath,
-    relPath: hit.path,
-    fp: hit.fp,
-    warning: `\u6587\u4EF6\u5DF2\u88AB\u6539\u540D\u6216\u642C\u5BB6\uFF1A\u9884\u671F\u4F4D\u7F6E\u672A\u627E\u5230 ${kind}/${key}\uFF0C\u4F46\u901A\u8FC7\u6307\u7EB9\u673A\u68B0\u5BFB\u56DE\u4E8E \`${hit.path}\`\u3002`
-  };
-}
+var ParseStatus = class _ParseStatus {
+  constructor() {
+    this.value = "valid";
+  }
+  dirty() {
+    if (this.value === "valid")
+      this.value = "dirty";
+  }
+  abort() {
+    if (this.value !== "aborted")
+      this.value = "aborted";
+  }
+  static mergeArray(status, results) {
+    const arrayValue = [];
+    for (const s of results) {
+      if (s.status === "aborted")
+        return INVALID;
+      if (s.status === "dirty")
+        status.dirty();
+      arrayValue.push(s.value);
+    }
+    return { status: status.value, value: arrayValue };
+  }
+  static async mergeObjectAsync(status, pairs) {
+    const syncPairs = [];
+    for (const pair of pairs) {
+      const key = await pair.key;
+      const value = await pair.value;
+      syncPairs.push({
+        key,
+        value
+      });
+    }
+    return _ParseStatus.mergeObjectSync(status, syncPairs);
+  }
+  static mergeObjectSync(status, pairs) {
+    const finalObject = {};
+    for (const pair of pairs) {
+      const { key, value } = pair;
+      if (key.status === "aborted")
+        return INVALID;
+      if (value.status === "aborted")
+        return INVALID;
+      if (key.status === "dirty")
+        status.dirty();
+      if (value.status === "dirty")
+        status.dirty();
+      if (key.value !== "__proto__" && (typeof value.value !== "undefined" || pair.alwaysSet)) {
+        finalObject[key.value] = value.value;
+      }
+    }
+    return { status: status.value, value: finalObject };
+  }
+};
+var INVALID = Object.freeze({
+  status: "aborted"
+});
+var DIRTY = (value) => ({ status: "dirty", value });
+var OK = (value) => ({ status: "valid", value });
+var isAborted = (x) => x.status === "aborted";
+var isDirty = (x) => x.status === "dirty";
+var isValid = (x) => x.status === "valid";
+var isAsync = (x) => typeof Promise !== "undefined" && x instanceof Promise;
 
-// packages/core/src/principle-guard.js
-var FILE_MUTATION_TOOL_RE = /(write|edit|replace|create|modify|save|delete|remove|rename|move|append|prepend|insert|upsert|patch_file)/i;
-var PATCH_TOOL_RE = /(apply_patch|apply_diff|patch)/i;
-var SHELL_TOOL_RE = /(^|_)(bash|sh|zsh|shell|run_command|exec|execute_command|terminal|powershell|pwsh|cmd)($|_)/i;
-var SHELL_MUTATION_OP_RE = /(>>?|<<|\btee\b|\bsed\s+-i\b|\bawk\b.*-i|\brm\b|\bdel\b|\berase\b|\bRemove-Item\b|\bSet-Content\b|\bAdd-Content\b|\bOut-File\b|\bmv\b|\bMove-Item\b|\bcp\b|\bCopy-Item\b|\btruncate\b|\bpython3?\b|\bnode\b|\bperl\b|\bruby\b)/i;
-function resolveProtectedTargets(projectRoot, cwd = "") {
-  const baseNames = /* @__PURE__ */ new Set(["PRINCIPLES.MD"]);
-  const absKeys = /* @__PURE__ */ new Set();
-  const root = projectRoot || cwd || "";
-  if (root) {
-    try {
-      const manifest = readManifest(root);
-      if (manifest) {
-        const paths = resolveProjectPaths(root, manifest);
-        if (paths?.principlesPath) {
-          absKeys.add(normalizePathKey(paths.principlesPath));
-          const bn = path8.basename(paths.principlesPath).toUpperCase();
-          if (bn) baseNames.add(bn);
-        }
-        if (manifest.principles) {
-          const bn = path8.basename(String(manifest.principles)).toUpperCase();
-          if (bn) baseNames.add(bn);
-        }
-      }
-    } catch {
-    }
-  }
-  return { baseNames, absKeys, root };
-}
-function matchesTargetPath(rawPath, targets) {
-  if (!rawPath || typeof rawPath !== "string") return null;
-  const cleaned = rawPath.trim().replace(/^["']|["']$/g, "");
-  if (!cleaned) return null;
-  const bn = path8.basename(cleaned.replace(/\\/g, "/")).toUpperCase();
-  if (targets.baseNames.has(bn)) return bn;
-  if (targets.root && targets.absKeys.size > 0) {
-    const resolved = path8.isAbsolute(cleaned) ? cleaned : path8.resolve(targets.root, cleaned);
-    if (targets.absKeys.has(normalizePathKey(resolved))) return bn || "PRINCIPLES.MD";
-  }
-  return null;
-}
-function collectCandidatePaths(args = {}) {
-  const list = [];
-  if (!args || typeof args !== "object") return list;
-  const singleKeys = [
-    "path",
-    "Path",
-    "filePath",
-    "file_path",
-    "TargetFile",
-    "targetFile",
-    "target_file",
-    "file",
-    "filename",
-    "destination",
-    "dest",
-    "target",
-    "old_path",
-    "new_path",
-    "from",
-    "to"
-  ];
-  for (const k of singleKeys) {
-    if (typeof args[k] === "string" && args[k].trim()) list.push(args[k]);
-  }
-  if (Array.isArray(args.paths)) {
-    for (const p of args.paths) {
-      if (typeof p === "string" && p.trim()) list.push(p);
-    }
-  }
-  if (Array.isArray(args.files)) {
-    for (const f of args.files) {
-      if (typeof f === "string" && f.trim()) list.push(f);
-      else if (f && typeof f === "object" && typeof (f.path || f.filePath) === "string") {
-        list.push(f.path || f.filePath);
-      }
-    }
-  }
-  return list;
-}
-function extractPatchTargets(args = {}) {
-  const texts = [];
-  for (const k of ["patch", "input", "diff", "content", "Patch", "patchText"]) {
-    if (typeof args?.[k] === "string" && args[k].trim()) texts.push(args[k]);
-  }
-  const found = [];
-  const headerRe = /^(?:\*{3}\s+(?:Update|Add|Delete)\s+File:\s*|\*{3}\s+Move\s+to:\s*|\+\+\+\s+(?:b\/)?|---\s+(?:a\/)?)(.+)$/gm;
-  for (const text of texts) {
-    let m;
-    while ((m = headerRe.exec(text)) !== null) {
-      const candidate = String(m[1] || "").trim().split(/\t/)[0];
-      if (candidate && candidate !== "/dev/null") found.push(candidate);
-    }
-  }
-  return found;
-}
-function extractShellCommand(args = {}) {
-  if (typeof args === "string") return args;
-  if (!args || typeof args !== "object") return "";
-  for (const k of ["command", "CommandLine", "cmd", "script", "input"]) {
-    if (typeof args[k] === "string" && args[k].trim()) return args[k];
-  }
-  if (Array.isArray(args.argv)) return args.argv.join(" ");
-  if (Array.isArray(args.args)) return args.args.join(" ");
-  return "";
-}
-function detectPrincipleMutation(projectRoot, toolName, args = {}, { cwd = "" } = {}) {
-  const tName = String(toolName || "").trim();
-  if (!tName) return { matched: false };
-  if (/^ledger_(propose_principle|principles_access|status|read|search|index|recall|log)$/i.test(tName)) {
-    return { matched: false };
-  }
-  const targets = resolveProtectedTargets(projectRoot, cwd);
-  if (PATCH_TOOL_RE.test(tName)) {
-    const patchPaths = [...collectCandidatePaths(args), ...extractPatchTargets(args)];
-    for (const p of patchPaths) {
-      const hit = matchesTargetPath(p, targets);
-      if (hit) {
-        return {
-          matched: true,
-          channel: "patch",
-          targetName: hit,
-          reason: `\u68C0\u6D4B\u5230\u901A\u8FC7\u8865\u4E01\u5DE5\u5177\uFF08${tName}\uFF09\u5C1D\u8BD5\u4FEE\u6539\u6839\u672C\u539F\u5219\u6587\u4EF6\uFF08${hit}\uFF09\uFF0C\u8BF7\u6539\u7528 ledger_propose_principle \u63D0\u8BAE\u6216\u5148\u901A\u8FC7 ledger_principles_access \u7533\u8BF7\u6388\u6743\u3002`
-        };
-      }
-    }
-  }
-  if (SHELL_TOOL_RE.test(tName)) {
-    const cmdText = extractShellCommand(args);
-    if (cmdText && SHELL_MUTATION_OP_RE.test(cmdText)) {
-      const upperCmd = cmdText.toUpperCase();
-      for (const bn of targets.baseNames) {
-        if (upperCmd.includes(bn)) {
-          return {
-            matched: true,
-            channel: "shell",
-            targetName: bn,
-            reason: `\u68C0\u6D4B\u5230\u901A\u8FC7\u7EC8\u7AEF\u547D\u4EE4\uFF08${tName}\uFF09\u5C1D\u8BD5\u6539\u5199\u6839\u672C\u539F\u5219\u6587\u4EF6\uFF08${bn}\uFF09\uFF0C\u8BF7\u6539\u7528 ledger_propose_principle \u63D0\u8BAE\u6216\u5148\u901A\u8FC7 ledger_principles_access \u7533\u8BF7\u6388\u6743\u3002`
-          };
-        }
-      }
-    }
-    return { matched: false };
-  }
-  if (FILE_MUTATION_TOOL_RE.test(tName)) {
-    for (const p of collectCandidatePaths(args)) {
-      const hit = matchesTargetPath(p, targets);
-      if (hit) {
-        return {
-          matched: true,
-          channel: "file",
-          targetName: hit,
-          reason: `\u68C0\u6D4B\u5230\u5C1D\u8BD5\u76F4\u63A5\u4FEE\u6539\u6839\u672C\u539F\u5219\u6587\u4EF6\uFF08${hit}\uFF09\uFF0C\u8BF7\u6539\u7528 ledger_propose_principle \u63D0\u8BAE\u6216\u5148\u901A\u8FC7 ledger_principles_access \u7533\u8BF7\u9650\u65F6\u6388\u6743\u3002`
-        };
-      }
-    }
-  }
-  return { matched: false };
-}
+// node_modules/zod/v3/helpers/errorUtil.js
+var errorUtil;
+(function(errorUtil2) {
+  errorUtil2.errToObj = (message) => typeof message === "string" ? { message } : message || {};
+  errorUtil2.toString = (message) => typeof message === "string" ? message : message?.message;
+})(errorUtil || (errorUtil = {}));
 
-// packages/core/src/cards.js
-import fs7 from "node:fs";
-import path9 from "node:path";
-function parseMarkdownSections(text) {
-  const src = String(text ?? "");
-  const lines = [...src.matchAll(/[^\n]*(?:\n|$)/g)].filter((m) => m[0] !== "");
-  const heads = [];
-  let fence = null;
-  for (const m of lines) {
-    const line = m[0].replace(/\r?\n$/, "");
-    const f = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
-    if (f) {
-      if (!fence) fence = { char: f[1][0], length: f[1].length };
-      else if (f[1][0] === fence.char && f[1].length >= fence.length && f[2].trim() === "") fence = null;
-      continue;
-    }
-    const h = /^(#{1,6})\s+(.+)$/.exec(line);
-    if (!fence && h) {
-      heads.push({ start: m.index, level: h[1].length, title: h[2].trim(), line });
-    }
+// node_modules/zod/v3/types.js
+var ParseInputLazyPath = class {
+  constructor(parent, value, path29, key) {
+    this._cachedPath = [];
+    this.parent = parent;
+    this.data = value;
+    this._path = path29;
+    this._key = key;
   }
-  return heads.map((h, i) => {
-    const nextSameOrHigher = heads.slice(i + 1).find((n) => n.level <= h.level);
-    const end = nextSameOrHigher ? nextSameOrHigher.start : src.length;
-    return {
-      ...h,
-      key: `section:${i + 1}`,
-      end,
-      text: src.slice(h.start, end)
-    };
-  });
-}
-function getCardDir(projectRoot, manifest, kind) {
-  const paths = resolveProjectPaths(projectRoot, manifest);
-  if (kind === "decisions") return paths.decisionsDir || path9.join(paths.memoryRoot, "decisions");
-  if (kind === "goals") return paths.goalsDir || path9.join(paths.memoryRoot, "goals");
-  if (kind === "lessons") return paths.lessonsDir || path9.join(paths.memoryRoot, "lessons");
-  throw new Error(`\u4E0D\u652F\u6301\u7684\u5361\u7247\u7C7B\u578B: ${kind}`);
-}
-function parseCardContent(rawText, fallbackKey = "") {
-  const clean = stripFingerprints(rawText || "").trim();
-  const lines = clean.split(/\r?\n/);
-  let title = fallbackKey;
-  let startIdx = 0;
-  const fields = {};
-  let matchedHeading = false;
-  for (let i = 0; i < lines.length; i++) {
-    const ln = lines[i];
-    const gm = ln.match(/^##\s*目标\s+([A-Za-z0-9._-]+)\s*(?:[·|]\s*(.*))?$/);
-    if (gm) {
-      title = gm[1];
-      if (gm[2] && gm[2].trim()) fields["\u72B6\u6001"] = gm[2].trim();
-      startIdx = i + 1;
-      matchedHeading = true;
-      break;
-    }
-    const lm = ln.match(/^##\s*(经验|教训)\s+(\S+)\s*(?:[·|]\s*(.*))?$/);
-    if (lm) {
-      fields["\u7C7B\u578B"] = lm[1];
-      if (lm[3] && lm[3].trim()) fields["\u5206\u7C7B"] = lm[3].trim();
-      title = lm[3]?.trim() || lm[2];
-      startIdx = i + 1;
-      matchedHeading = true;
-      break;
-    }
-    if (fallbackKey && new RegExp(`^##\\s+${fallbackKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![0-9A-Za-z])`).test(ln)) {
-      title = ln.replace(/^##\s+/, "").trim();
-      startIdx = i + 1;
-      matchedHeading = true;
-      break;
-    }
-  }
-  if (!matchedHeading) {
-    for (let i = 0; i < lines.length; i++) {
-      const m = lines[i].match(/^#{1,2}\s+(.+)$/);
-      if (m) {
-        title = m[1].trim();
-        startIdx = i + 1;
-        break;
+  get path() {
+    if (!this._cachedPath.length) {
+      if (Array.isArray(this._key)) {
+        this._cachedPath.push(...this._path, ...this._key);
+      } else {
+        this._cachedPath.push(...this._path, this._key);
       }
     }
+    return this._cachedPath;
   }
-  let bodyStart = startIdx;
-  for (let i = startIdx; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (line === "") {
-      bodyStart = i + 1;
-      continue;
-    }
-    const fmBold = line.match(/^-\s*\*\*([^*]+)\*\*[：:]\s*(.*)$/);
-    const fmPlain = !fmBold ? line.match(/^-\s*([^:：\n]{1,24})\s*[:：]\s*(.*)$/) : null;
-    const fm = fmBold || fmPlain;
-    if (fm) {
-      const k = fm[1].trim();
-      const v = fm[2].trim();
-      fields[k] = v;
-      if (k === "title" && v) title = v;
-      if (k === "\u6807\u9898" && v) title = v;
-      if (k === "parent") fields["\u7236\u76EE\u6807"] = v === "-" || v === "\u65E0" ? "" : v;
-      bodyStart = i + 1;
-    } else {
-      break;
-    }
-  }
-  const body = lines.slice(bodyStart).join("\n").trim();
-  const statusText = `${title} ${fields["\u72B6\u6001"] || ""} ${fields["status"] || ""}`;
-  const isDeprecated = /作废|deprecated|已废弃|已放弃|已取消/i.test(statusText);
-  const starFromField = typeof fields["\u661F\u7EA7"] === "string" ? (fields["\u661F\u7EA7"].match(/★/g) || []).length || Number(fields["\u661F\u7EA7"]) || 0 : Number(fields["\u661F\u7EA7"] || fields["stars"] || 0);
-  const starCount = (title.match(/★/g) || []).length || starFromField;
-  return {
-    key: fallbackKey,
-    title,
-    fields,
-    body,
-    isDeprecated,
-    stars: Math.min(5, Math.max(0, starCount)),
-    rawClean: clean
-  };
-}
-function listCards(projectRoot, kind) {
-  const manifest = readManifest(projectRoot);
-  if (!manifest) return [];
-  const dir = getCardDir(projectRoot, manifest, kind);
-  if (!fs7.existsSync(dir)) return [];
-  const entries = fs7.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith(".md") && !e.name.startsWith("_") && e.name.toUpperCase() !== "INDEX.MD").sort((a, b) => a.name.localeCompare(b.name, "zh-CN", { numeric: true }));
-  const cards = [];
-  for (const ent of entries) {
-    const key = ent.name.replace(/\.md$/i, "");
-    const absPath = path9.join(dir, ent.name);
-    const raw = readTextSafe(absPath) || "";
-    const stat = fs7.statSync(absPath);
-    const parsed = parseCardContent(raw, key);
-    cards.push({
-      kind,
-      key,
-      fileName: ent.name,
-      absPath,
-      etag: computeEtag(raw),
-      mtimeMs: stat.mtimeMs,
-      updatedAt: formatLocalTime(stat.mtimeMs, true),
-      ...parsed
-    });
-  }
-  return cards;
-}
-function renderGoalTree(projectRoot) {
-  const goals = listCards(projectRoot, "goals");
-  if (goals.length === 0) return { goals: [], markdown: "\uFF08\u5F53\u524D\u65E0\u76EE\u6807\u6811\u5361\u7247\uFF09" };
-  const byKey = new Map(goals.map((g) => [g.key, { ...g, children: [] }]));
-  const roots = [];
-  for (const node of byKey.values()) {
-    const parentKey = node.fields["\u7236\u76EE\u6807"] || node.fields["parent"] || "";
-    if (parentKey && byKey.has(parentKey)) {
-      byKey.get(parentKey).children.push(node);
-    } else {
-      roots.push(node);
-    }
-  }
-  const lines = [];
-  function walk(node, depth) {
-    const indent = "  ".repeat(depth);
-    const status = node.fields["\u72B6\u6001"] || node.fields["status"] || "\u8FDB\u884C\u4E2D";
-    const icon = /完成|done/i.test(status) ? "\u2705" : /作废|取消/i.test(status) ? "\u{1F6AB}" : /阻塞|blocked/i.test(status) ? "\u26D4" : "\u{1F3AF}";
-    lines.push(`${indent}- ${icon} **${node.key}** \xB7 ${node.title.replace(new RegExp(`^${node.key}\\s*[\xB7\\-:]\\s*`), "")}\uFF08${status}\uFF09`);
-    for (const child of node.children) walk(child, depth + 1);
-  }
-  for (const r of roots) walk(r, 0);
-  return { goals, markdown: lines.join("\n") };
-}
-
-// packages/core/src/ledger.js
-import fs8 from "node:fs";
-import path10 from "node:path";
-function principleStatePath() {
-  return path10.join(getPluginDataDir(), "principles-auth.json");
-}
-function triageStatePath() {
-  return path10.join(getPluginDataDir(), "triage-state.json");
-}
-function assertRoleSafe(memoryRoot, manifest, role, absPath, { writing = false } = {}) {
-  const check2 = refuseMemoryRoleCollision(memoryRoot, manifest, role, absPath, { writing });
-  if (!check2.ok) {
-    throw new Error(check2.reason || `\u89D2\u8272\u9632\u6DF7\u7528\u62D2\u7EDD: ${role}`);
-  }
-}
-function readCoreDocument(projectRoot, target = "active") {
-  const manifest = readManifest(projectRoot);
-  if (!manifest) throw new Error("\u9879\u76EE\u5C1A\u672A\u521D\u59CB\u5316\u53F0\u8D26\u3002");
-  const paths = resolveProjectPaths(projectRoot, manifest);
-  let filePath;
-  let canonicalKind;
-  let canonicalKey;
-  if (target === "active" || target === "ledger") {
-    filePath = paths.activePath;
-    canonicalKind = "active";
-    canonicalKey = "LEDGER.md";
-  } else if (target === "journal") {
-    filePath = paths.journalPath;
-    canonicalKind = "journal";
-    canonicalKey = "JOURNAL.md";
-  } else if (target === "principles") {
-    filePath = paths.principlesPath;
-    canonicalKind = "principles";
-    canonicalKey = "PRINCIPLES.md";
+};
+var handleResult = (ctx, result) => {
+  if (isValid(result)) {
+    return { success: true, data: result.value };
   } else {
-    throw new Error(`\u4E0D\u652F\u6301\u7684\u8BFB\u53D6\u76EE\u6807: ${target}`);
-  }
-  let relocated = false;
-  let actualRelPath = null;
-  let warning = null;
-  if (!fs8.existsSync(filePath)) {
-    const hit = locateRelocatedMemoryFile(paths.memoryRoot, manifest.projectId, canonicalKind, canonicalKey);
-    if (hit) {
-      filePath = hit.absPath;
-      relocated = true;
-      actualRelPath = hit.relPath;
-      warning = hit.warning;
+    if (!ctx.common.issues.length) {
+      throw new Error("Validation failed but no issues detected.");
     }
-  }
-  assertRoleSafe(paths.memoryRoot, manifest, canonicalKind, filePath, { writing: false });
-  const raw = readTextSafe(filePath) || "";
-  const clean = stripFingerprints(raw);
-  return {
-    target,
-    absPath: filePath,
-    revision: manifest.revision || 1,
-    etag: computeEtag(raw),
-    lines: countLines(clean),
-    content: clean,
-    raw,
-    relocated,
-    actualRelPath,
-    warning,
-    sections: parseMarkdownSections(clean)
-  };
-}
-function getLatestHandoff(projectRoot) {
-  const manifest = readManifest(projectRoot);
-  if (!manifest) return null;
-  const paths = resolveProjectPaths(projectRoot, manifest);
-  if (!fs8.existsSync(paths.handoffDir)) return null;
-  const files = fs8.readdirSync(paths.handoffDir).filter((f) => f.endsWith(".md")).sort().reverse();
-  if (files.length === 0) return null;
-  const fileName = files[0];
-  const absPath = path10.join(paths.handoffDir, fileName);
-  return {
-    fileName,
-    relPath: path10.relative(projectRoot, absPath).replace(/\\/g, "/"),
-    absPath,
-    preview: stripFingerprints(readTextSafe(absPath) || "").slice(0, 400)
-  };
-}
-var LONG_KEEP_RE = /^\[(?:长期|约束|底线|铁律|长期约束|长期底线|invariant|long)\]/i;
-var SHORT_KEEP_MAX_CYCLES = 2;
-var SHORT_KEEP_MAX_AGE_MS = 6 * 3600 * 1e3;
-function normalizeKeepEntry(raw, { defaultTier = "short", nowMs = Date.now(), cycleBorn = 0 } = {}) {
-  if (typeof raw === "string") {
-    const text = raw.trim();
-    if (!text) return null;
-    const detectedTier = LONG_KEEP_RE.test(text) ? "long" : defaultTier;
     return {
-      text,
-      tier: detectedTier,
-      createdAt: nowMs,
-      lastRefreshedAt: nowMs,
-      cycleBorn,
-      status: "active"
+      success: false,
+      get error() {
+        if (this._error)
+          return this._error;
+        const error2 = new ZodError2(ctx.common.issues);
+        this._error = error2;
+        return this._error;
+      }
     };
   }
-  if (raw && typeof raw === "object" && String(raw.text || "").trim()) {
-    const text = String(raw.text).trim();
-    const tier = raw.tier === "long" || LONG_KEEP_RE.test(text) ? "long" : "short";
-    return {
-      text,
-      tier,
-      createdAt: Number(raw.createdAt) || nowMs,
-      lastRefreshedAt: Number(raw.lastRefreshedAt) || Number(raw.createdAt) || nowMs,
-      cycleBorn: Number.isFinite(Number(raw.cycleBorn)) ? Number(raw.cycleBorn) : cycleBorn,
-      status: raw.status === "done" ? "done" : "active"
-    };
-  }
-  return null;
-}
-function archiveRemovedKeepsToStash(projectRoot, manifest, paths, settings, conversationId, removedItems, reasonLabel) {
-  if (!projectRoot || !manifest || !Array.isArray(removedItems) || removedItems.length === 0) {
-    return null;
-  }
-  try {
-    const subdir = getArchiveSubdir(/* @__PURE__ */ new Date(), manifest.archiveWeekMode || "month");
-    const targetDir = path10.join(paths.stashDir, subdir);
-    ensureDir(targetDir);
-    const now = formatLocalTime(/* @__PURE__ */ new Date(), true);
-    const fileName = `${now.slice(0, 10)}-expired-keep-stash.md`;
-    const filePath = path10.join(targetDir, fileName);
-    const prev = stripFingerprints(readTextSafe(filePath) || `# \u9000\u573A/\u8870\u51CF\u5206\u6D41\u7559\u5B58\uFF08\u53EF\u968F\u65F6\u6062\u590D\uFF09
-`).trimEnd();
-    const block = [
-      "",
-      `## \u6279\u6B21 ${now}\uFF08${reasonLabel} \xB7 \u4F1A\u8BDD ${String(conversationId).slice(0, 8)}\uFF09`,
-      ...removedItems.map(
-        (it) => `- [${it.tier === "long" ? "\u957F\u671F" : "\u77ED\u671F"}] ${it.text}\uFF08\u521B\u5EFA\uFF1A${formatLocalTime(it.createdAt || Date.now(), true)}\uFF09`
-      ),
-      ""
-    ].join("\n");
-    const nextClean = prev + block;
-    const finalRaw = settings.autoStampFingerprint && manifest.projectId ? stampFingerprint(nextClean, { kind: "stash", project: manifest.projectId, key: `${subdir}/${fileName}`, brand: fingerprintBrandOf(manifest) }) : nextClean;
-    writeFileAtomic(filePath, finalRaw);
-    appendActivityLog(projectRoot, "L0", {
-      conversationId,
-      audit: true,
-      action: "triage_keep_archived",
-      summary: `${reasonLabel}\uFF1A\u5C06 ${removedItems.length} \u6761 keep \u5F52\u6863\u81F3 _stash/${subdir}/${fileName}\uFF08\u53EF\u5B8C\u6574\u6062\u590D\uFF09`
-    });
-    return path10.relative(projectRoot, filePath).replace(/\\/g, "/");
-  } catch {
-    return null;
-  }
-}
-function decayExpiredTriageKeep(projectRoot, conversationId, { currentCycleCount = 0, nowMs = Date.now(), maxCycles = SHORT_KEEP_MAX_CYCLES, maxAgeMs = SHORT_KEEP_MAX_AGE_MS } = {}) {
-  if (!conversationId) return { archivedCount: 0, activeCount: 0 };
-  const state = readJsonSafe(triageStatePath(), {});
-  const sess = state[conversationId];
-  if (!sess || !Array.isArray(sess.keep) || sess.keep.length === 0) {
-    return { archivedCount: 0, activeCount: 0 };
-  }
-  const normalized = sess.keep.map((item) => normalizeKeepEntry(item, { defaultTier: "short", nowMs: Number(sess.lastTriageAt) || nowMs, cycleBorn: 0 })).filter(Boolean);
-  const active = [];
-  const expired = [];
-  for (const item of normalized) {
-    if (item.tier === "long") {
-      active.push(item);
-      continue;
-    }
-    const ageExceeded = nowMs - (item.lastRefreshedAt || item.createdAt || nowMs) > maxAgeMs;
-    const cycleExceeded = currentCycleCount - (item.cycleBorn || 0) >= maxCycles;
-    if (ageExceeded || cycleExceeded) {
-      expired.push(item);
-    } else {
-      active.push(item);
-    }
-  }
-  if (expired.length === 0) {
-    return { archivedCount: 0, activeCount: active.length };
-  }
-  let stashRel = null;
-  if (projectRoot) {
-    const manifest = readManifest(projectRoot);
-    if (manifest) {
-      const paths = resolveProjectPaths(projectRoot, manifest);
-      const settings = resolveEffectiveSettings(manifest);
-      stashRel = archiveRemovedKeepsToStash(
-        projectRoot,
-        manifest,
-        paths,
-        settings,
-        conversationId,
-        expired,
-        `\u5468\u671F\u8870\u51CF\u6DD8\u6C70\uFF08>${maxCycles}\u5468\u671F\u6216>${Math.round(maxAgeMs / 36e5)}h\uFF09`
-      );
-    }
-  }
-  state[conversationId] = {
-    ...sess,
-    keep: active
-  };
-  writeJsonAtomic(triageStatePath(), state);
-  return { archivedCount: expired.length, activeCount: active.length, stashRel };
-}
-function getTriageKeep(conversationId) {
-  if (!conversationId) return [];
-  const state = readJsonSafe(triageStatePath(), {});
-  const arr = state[conversationId]?.keep || [];
-  return arr.map((x) => typeof x === "string" ? x : String(x?.text || "")).filter(Boolean);
-}
-function getTriageKeepDetailed(conversationId, { nowMs = Date.now() } = {}) {
-  if (!conversationId) return { shortItems: [], longItems: [], all: [] };
-  const state = readJsonSafe(triageStatePath(), {});
-  const sess = state[conversationId];
-  const arr = Array.isArray(sess?.keep) ? sess.keep : [];
-  const fallbackTs = Number(sess?.lastTriageAt) || nowMs;
-  const entries = arr.map((x) => normalizeKeepEntry(x, { defaultTier: "short", nowMs: fallbackTs, cycleBorn: 0 })).filter(Boolean).map((e) => ({
-    ...e,
-    time: formatLocalTime(e.lastRefreshedAt || e.createdAt, true),
-    age: formatTimeAgo(e.lastRefreshedAt || e.createdAt, nowMs)
-  }));
-  return {
-    shortItems: entries.filter((e) => e.tier !== "long"),
-    longItems: entries.filter((e) => e.tier === "long"),
-    all: entries
-  };
-}
-function loadPrincipleState() {
-  return readJsonSafe(principleStatePath(), { proposals: [], authWindows: {} });
-}
-function getPrincipleAuthStatus(projectRoot) {
-  const state = loadPrincipleState();
-  const win = state.authWindows[projectRoot];
-  if (!win || win.remainingUses <= 0 || Date.now() > win.expiresAt) {
-    return { active: false };
-  }
-  return {
-    active: true,
-    grantedAt: win.grantedAt,
-    expiresAt: formatLocalTime(win.expiresAt, true),
-    remainingSeconds: Math.max(0, Math.floor((win.expiresAt - Date.now()) / 1e3)),
-    remainingUses: win.remainingUses
-  };
-}
-
-// packages/core/src/extensions.js
-import path11 from "node:path";
-var EXTENSION_MODES = /* @__PURE__ */ new Set([
-  "decisions",
-  "active",
-  "journal",
-  "goals",
-  "lessons",
-  "plain"
-]);
-var CARD_MODES = /* @__PURE__ */ new Set(["decisions", "goals", "lessons"]);
-function registryPath(projectRoot, manifest) {
-  const paths = resolveProjectPaths(projectRoot, manifest);
-  return path11.join(paths.extensionsDir, "registry.json");
-}
-function normalizeExtEntry(raw) {
-  if (!raw || typeof raw !== "object" || !raw.id) return null;
-  const mode = EXTENSION_MODES.has(raw.mode) ? raw.mode : "plain";
-  const inject = Boolean(raw.inject ?? raw.injectSummary ?? false);
-  return {
-    id: String(raw.id),
-    name: String(raw.name || raw.id),
-    description: String(raw.description || ""),
-    mode,
-    inject,
-    injectSummary: inject,
-    // 兼容内部前端读取
-    isCard: CARD_MODES.has(mode),
-    createdAt: String(raw.createdAt || ""),
-    updatedAt: String(raw.updatedAt || "")
-  };
-}
-function readRegistryRaw(regPath) {
-  const raw = readJsonSafe(regPath, null);
-  const arr = Array.isArray(raw?.extensions) ? raw.extensions : Array.isArray(raw?.items) ? raw.items : [];
-  return arr.map(normalizeExtEntry).filter(Boolean);
-}
-function listExtensions(projectRoot) {
-  const manifest = readManifest(projectRoot);
-  if (!manifest) return [];
-  return readRegistryRaw(registryPath(projectRoot, manifest));
-}
-
-// packages/core/src/file-anchor.js
-import fs9 from "node:fs";
-import path12 from "node:path";
-var FILE_ANCHOR_WEIGHTS = {
-  firsthand: 3,
-  recency: 2,
-  cited: 1.5,
-  generation: 2.5,
-  size: 0.5,
-  star: 1
 };
-var SIZE_BUDGET_BYTES = 125 * 1024;
-var MAX_SCAN_FILES = 300;
-function evidenceLevelOf(text) {
-  const src = String(text || "");
-  if (/\[(?:本地一手|官方一手|实测一手)\]/.test(src)) return 1;
-  if (/\[(?:二手|转述|待核实|未证实)\]/.test(src)) return 0.2;
-  return null;
-}
-function declaredDateMs(text, fallbackMtimeMs = 0) {
-  const src = String(text || "").slice(0, 4e3);
-  const matches = [...src.matchAll(/\b(20\d{2}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?\b/g)];
-  let best = 0;
-  for (const m of matches) {
-    const iso = m[2] ? `${m[1]}T${m[2].length === 5 ? `${m[2]}:00` : m[2]}` : `${m[1]}T00:00:00`;
-    const ts = Date.parse(iso);
-    if (Number.isFinite(ts) && ts > best) best = ts;
+function processCreateParams(params) {
+  if (!params)
+    return {};
+  const { errorMap: errorMap2, invalid_type_error, required_error, description } = params;
+  if (errorMap2 && (invalid_type_error || required_error)) {
+    throw new Error(`Can't use "invalid_type_error" or "required_error" in conjunction with custom error map.`);
   }
-  return best > 0 ? best : fallbackMtimeMs || 0;
-}
-function maxDecisionRefOf(text) {
-  const src = String(text || "");
-  let maxD = 0;
-  for (const m of src.matchAll(/(?:^|[^A-Za-z0-9])D(\d+)(?![A-Za-z0-9])/g)) {
-    const n = Number(m[1]);
-    if (Number.isFinite(n) && n > maxD) maxD = n;
-  }
-  return maxD > 0 ? maxD : null;
-}
-function starCountOf(text) {
-  const matches = String(text || "").match(/★/g);
-  return matches ? Math.min(5, matches.length) : 0;
-}
-function ranksOf(values) {
-  const indexed = [];
-  for (let i = 0; i < values.length; i++) {
-    const v = values[i];
-    if (v !== null && v !== void 0 && Number.isFinite(Number(v))) {
-      indexed.push({ i, v: Number(v) });
+  if (errorMap2)
+    return { errorMap: errorMap2, description };
+  const customMap = (iss, ctx) => {
+    const { message } = params;
+    if (iss.code === "invalid_enum_value") {
+      return { message: message ?? ctx.defaultError };
     }
-  }
-  const out = new Array(values.length).fill(null);
-  if (indexed.length === 0) return out;
-  if (indexed.length === 1) {
-    out[indexed[0].i] = 1;
-    return out;
-  }
-  indexed.sort((a, b) => a.v - b.v);
-  const denom = indexed.length - 1;
-  let k = 0;
-  while (k < indexed.length) {
-    let end = k;
-    while (end + 1 < indexed.length && indexed[end + 1].v === indexed[k].v) end++;
-    const avgRank = (k + end) / 2 / denom;
-    for (let j = k; j <= end; j++) {
-      out[indexed[j].i] = Number(avgRank.toFixed(4));
+    if (typeof ctx.data === "undefined") {
+      return { message: message ?? required_error ?? ctx.defaultError };
     }
-    k = end + 1;
-  }
-  return out;
+    if (iss.code !== "invalid_type")
+      return { message: ctx.defaultError };
+    return { message: message ?? invalid_type_error ?? ctx.defaultError };
+  };
+  return { errorMap: customMap, description };
 }
-function scanMemorySurface(projectRoot) {
-  const manifest = readManifest(projectRoot);
-  if (!manifest) return [];
-  const paths = resolveProjectPaths(projectRoot, manifest);
-  const roots = [
-    { area: "decisions", dir: paths.decisionsDir },
-    { area: "goals", dir: paths.goalsDir },
-    { area: "lessons", dir: paths.lessonsDir },
-    { area: "handoff", dir: paths.handoffDir },
-    { area: "extensions", dir: paths.extensionsDir },
-    { area: "stash", dir: paths.stashDir },
-    { area: "archive", dir: paths.archiveDir },
-    { area: "docs", dir: path12.join(paths.projectRoot, "docs") }
-  ].filter((r) => r.dir && fs9.existsSync(r.dir));
-  const files = [];
-  function walk(dir, area, depth = 0) {
-    if (files.length >= MAX_SCAN_FILES || depth > 5) return;
-    let entries;
-    try {
-      entries = fs9.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
+var ZodType2 = class {
+  get description() {
+    return this._def.description;
+  }
+  _getType(input) {
+    return getParsedType2(input.data);
+  }
+  _getOrReturnCtx(input, ctx) {
+    return ctx || {
+      common: input.parent.common,
+      data: input.data,
+      parsedType: getParsedType2(input.data),
+      schemaErrorMap: this._def.errorMap,
+      path: input.path,
+      parent: input.parent
+    };
+  }
+  _processInputParams(input) {
+    return {
+      status: new ParseStatus(),
+      ctx: {
+        common: input.parent.common,
+        data: input.data,
+        parsedType: getParsedType2(input.data),
+        schemaErrorMap: this._def.errorMap,
+        path: input.path,
+        parent: input.parent
+      }
+    };
+  }
+  _parseSync(input) {
+    const result = this._parse(input);
+    if (isAsync(result)) {
+      throw new Error("Synchronous parse encountered promise.");
     }
-    for (const ent of entries) {
-      if (files.length >= MAX_SCAN_FILES) break;
-      if (ent.name.startsWith(".") || ent.name === "node_modules") continue;
-      const full = path12.join(dir, ent.name);
-      if (ent.isDirectory()) {
-        walk(full, area, depth + 1);
-      } else if (ent.isFile() && /\.(md|txt)$/i.test(ent.name) && !ent.name.startsWith("_INDEX") && ent.name.toUpperCase() !== "INDEX.MD") {
-        try {
-          const stat = fs9.statSync(full);
-          if (stat.size > 2 * 1024 * 1024) continue;
-          const text = readTextSafe(full) || "";
-          const relPath = path12.relative(paths.projectRoot, full).replace(/\\/g, "/");
-          files.push({
-            area,
-            name: ent.name,
-            relPath,
-            absPath: full,
-            bytes: stat.size,
-            mtimeMs: stat.mtimeMs,
-            text
-          });
-        } catch {
+    return result;
+  }
+  _parseAsync(input) {
+    const result = this._parse(input);
+    return Promise.resolve(result);
+  }
+  parse(data, params) {
+    const result = this.safeParse(data, params);
+    if (result.success)
+      return result.data;
+    throw result.error;
+  }
+  safeParse(data, params) {
+    const ctx = {
+      common: {
+        issues: [],
+        async: params?.async ?? false,
+        contextualErrorMap: params?.errorMap
+      },
+      path: params?.path || [],
+      schemaErrorMap: this._def.errorMap,
+      parent: null,
+      data,
+      parsedType: getParsedType2(data)
+    };
+    const result = this._parseSync({ data, path: ctx.path, parent: ctx });
+    return handleResult(ctx, result);
+  }
+  "~validate"(data) {
+    const ctx = {
+      common: {
+        issues: [],
+        async: !!this["~standard"].async
+      },
+      path: [],
+      schemaErrorMap: this._def.errorMap,
+      parent: null,
+      data,
+      parsedType: getParsedType2(data)
+    };
+    if (!this["~standard"].async) {
+      try {
+        const result = this._parseSync({ data, path: [], parent: ctx });
+        return isValid(result) ? {
+          value: result.value
+        } : {
+          issues: ctx.common.issues
+        };
+      } catch (err) {
+        if (err?.message?.toLowerCase()?.includes("encountered")) {
+          this["~standard"].async = true;
         }
+        ctx.common = {
+          issues: [],
+          async: true
+        };
       }
     }
+    return this._parseAsync({ data, path: [], parent: ctx }).then((result) => isValid(result) ? {
+      value: result.value
+    } : {
+      issues: ctx.common.issues
+    });
   }
-  for (const r of roots) walk(r.dir, r.area, 0);
-  return files;
-}
-function fileAnchorDims(file, allTextsJoined = "") {
-  const baseNoExt = file.name.replace(/\.[^.]+$/, "");
-  let cited = 0;
-  if (allTextsJoined && baseNoExt.length >= 2) {
-    const escaped = baseNoExt.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const m = allTextsJoined.match(new RegExp(`(?:^|[^A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`, "g"));
-    cited = Math.max(0, (m ? m.length : 0) - 1);
+  async parseAsync(data, params) {
+    const result = await this.safeParseAsync(data, params);
+    if (result.success)
+      return result.data;
+    throw result.error;
   }
-  const sizeScore = file.bytes <= SIZE_BUDGET_BYTES ? 1 - file.bytes / (SIZE_BUDGET_BYTES * 2) : 0.1;
-  return {
-    firsthand: evidenceLevelOf(file.text),
-    recency: declaredDateMs(file.text, file.mtimeMs),
-    cited,
-    generation: maxDecisionRefOf(file.text),
-    size: Number(sizeScore.toFixed(4)),
-    star: starCountOf(file.text)
-  };
-}
-function anchorFiles(projectRoot, { focusFiles = [], limit = 12 } = {}) {
-  const items = scanMemorySurface(projectRoot);
-  if (items.length === 0) return [];
-  const corpus = items.map((f) => f.text.slice(0, 6e3)).join("\n");
-  const rawDims = items.map((f) => fileAnchorDims(f, corpus));
-  const dimKeys = Object.keys(FILE_ANCHOR_WEIGHTS);
-  const rankMap = {};
-  for (const dk of dimKeys) {
-    rankMap[dk] = ranksOf(rawDims.map((d) => d[dk]));
-  }
-  const focusNames = (focusFiles || []).map((f) => path12.basename(String(f || "")).toLowerCase()).filter(Boolean);
-  const ranked = items.map((f, idx) => {
-    let weightedSum = 0;
-    let weightTotal = 0;
-    const dimRanks = {};
-    for (const dk of dimKeys) {
-      const r = rankMap[dk][idx];
-      dimRanks[dk] = r;
-      if (r !== null) {
-        weightedSum += r * FILE_ANCHOR_WEIGHTS[dk];
-        weightTotal += FILE_ANCHOR_WEIGHTS[dk];
-      }
-    }
-    let score = weightTotal > 0 ? weightedSum / weightTotal : 0;
-    const lowPath = f.relPath.toLowerCase();
-    const lowText = f.text.slice(0, 4e3).toLowerCase();
-    const focusHit = focusNames.some((n) => lowPath.includes(n) || lowText.includes(n));
-    if (focusHit) score = Math.min(1, score + 0.15);
-    const firstHeading = (f.text.match(/^#{1,2}\s+(.+)$/m)?.[1] || f.name).trim().slice(0, 60);
-    return {
-      area: f.area,
-      relPath: f.relPath,
-      name: f.name,
-      title: firstHeading,
-      bytes: f.bytes,
-      score: Number((score * 100).toFixed(1)),
-      focusHit,
-      dims: rawDims[idx],
-      dimRanks
+  async safeParseAsync(data, params) {
+    const ctx = {
+      common: {
+        issues: [],
+        contextualErrorMap: params?.errorMap,
+        async: true
+      },
+      path: params?.path || [],
+      schemaErrorMap: this._def.errorMap,
+      parent: null,
+      data,
+      parsedType: getParsedType2(data)
     };
-  });
-  ranked.sort((a, b) => b.score - a.score);
-  return ranked.slice(0, Math.max(1, limit));
-}
-function renderSurfaceMap(projectRoot, { focusFiles = [], limit = 8 } = {}) {
-  const anchored = anchorFiles(projectRoot, { focusFiles, limit });
-  if (anchored.length === 0) return "";
-  const lines = [
-    "### \u6587\u4EF6\u951A\u5B9A \xB7 \u8BB0\u5FC6\u9762\u6750\u6599\u5730\u56FE\u4E0E\u5EFA\u8BAE\u9605\u8BFB\u987A\u5E8F\uFF08\u516D\u7EF4\u76F8\u5BF9\u79E9\uFF09",
-    "> \u6309\u4E00\u624B\u5EA6(3.0) \xB7 \u4EE3\u6B21(2.5) \xB7 \u65B0\u8FD1\u5EA6(2.0) \xB7 \u88AB\u5F15\u7528(1.5) \xB7 \u661F\u7EA7(1.0) \xB7 \u4F53\u91CF(0.5) \u878D\u5408\u6392\u5E8F\uFF08\u7F3A\u503C\u4E0D\u60E9\u7F5A\uFF09\uFF1A"
-  ];
-  for (let i = 0; i < anchored.length; i++) {
-    const a = anchored[i];
-    const tags = [];
-    if (a.dims.firsthand === 1) tags.push("\u4E00\u624B");
-    if (a.dims.generation) tags.push(`D${a.dims.generation}`);
-    if (a.dims.star > 0) tags.push("\u2605".repeat(a.dims.star));
-    if (a.focusHit) tags.push("\u5F53\u524D\u805A\u7126");
-    const tagPart = tags.length > 0 ? ` [${tags.join(" \xB7 ")}]` : "";
-    lines.push(`${i + 1}. \`${a.relPath}\`\uFF08${a.score} \u5206 \xB7 ${a.area}${tagPart}\uFF09\u2014 ${a.title}`);
+    const maybeAsyncResult = this._parse({ data, path: ctx.path, parent: ctx });
+    const result = await (isAsync(maybeAsyncResult) ? maybeAsyncResult : Promise.resolve(maybeAsyncResult));
+    return handleResult(ctx, result);
   }
-  return lines.join("\n");
-}
-
-// packages/core/src/epilogue.js
-var EPILOGUE_MAX_CHARS = 420;
-var MEMORY_QUERY_TOOLS = /* @__PURE__ */ new Set([
-  "ledger_search",
-  "ledger_read",
-  "ledger_recall",
-  "ledger_log",
-  "ledger_extension",
-  "ledger_goals",
-  "ledger_lessons",
-  "ledger_status"
-]);
-var EPILOGUE_TRIGGERS = {
-  correction: {
-    id: "correction",
-    label: "\u8D28\u7591/\u7EA0\u6B63",
-    re: /(?:不对|错了|搞错了|说错了|不是这样|你确定|核实|查证|再查一下|有误|偏差|改口|前后矛盾|凭印象|瞎猜|编造)/i,
-    hint: "\u7528\u6237\u8D28\u7591\u6216\u8981\u6C42\u6838\u5B9E\uFF1A\u5148\u7528 `ledger_search` / `ledger_read` \u8BFB\u539F\u4EF6\uFF0C\u4E0D\u8981\u51ED\u5370\u8C61\u8FA9\u89E3\u3002"
-  },
-  threshold: {
-    id: "threshold",
-    label: "\u9608\u503C/\u53E3\u5F84",
-    re: /(?:阈值|上限|下限|比例|水位|默认(?:值|配置)?|多少|几[个条次步页段]|限制|配额|预算|硬顶|封顶|保底|\d+(?:\.\d+)?%(?![A-Za-z0-9])|(?:^|[^A-Za-z0-9])(?:limit|ratio|threshold|max|cap|budget|timeout)(?![A-Za-z0-9]))/i,
-    hint: "\u6D89\u53CA\u6570\u5B57/\u9608\u503C\u53E3\u5F84\uFF1A\u5148\u67E5\u53F0\u8D26\u6216\u6E90\u7801\u539F\u4EF6\u6838\u5BF9\uFF0C\u672A\u6838\u5B9E\u6807\u6CE8\u300C\u672A\u77E5/\u9700\u590D\u6838\u300D\u3002"
-  },
-  precedent: {
-    id: "precedent",
-    label: "\u5386\u53F2\u51B3\u7B56/\u6539\u67B6\u6784",
-    re: /(?:为什么(?:当初|之前|原来|这么|这样)|当初|之前(?:怎么|决定|定过|改过|修过|讨论)|历史|决策(?:卡|记录)?|(?:^|[^A-Za-z0-9])D\d+(?![A-Za-z0-9])|之前.*(?:说过|做过|提过|拍板)|老版本|原版|改架构|重构)/i,
-    hint: "\u6D89\u53CA\u5386\u53F2\u51B3\u7B56\u6216\u67B6\u6784\u6F14\u8FDB\uFF1A\u5148\u67E5 `decisions/`\uFF08`ledger_search`\uFF09\u518D\u51B3\u5B9A\u662F\u5426\u6CBF\u7528\u6216\u63A8\u7FFB\u3002"
-  },
-  compaction: {
-    id: "compaction",
-    label: "\u538B\u540E\u9996\u62CD",
-    re: null,
-    hint: "\u521A\u7ECF\u5386\u538B\u7F29\uFF1A\u9047\u5230\u7EC6\u8282\u62FF\u4E0D\u51C6\u8BF7\u8C03 `ledger_recall` \u8BFB\u9010\u5B57\u539F\u4EF6\uFF0C\u7981\u6B62\u51ED\u6458\u8981\u8111\u8865\u3002"
+  refine(check2, message) {
+    const getIssueProperties = (val) => {
+      if (typeof message === "string" || typeof message === "undefined") {
+        return { message };
+      } else if (typeof message === "function") {
+        return message(val);
+      } else {
+        return message;
+      }
+    };
+    return this._refinement((val, ctx) => {
+      const result = check2(val);
+      const setError = () => ctx.addIssue({
+        code: ZodIssueCode.custom,
+        ...getIssueProperties(val)
+      });
+      if (typeof Promise !== "undefined" && result instanceof Promise) {
+        return result.then((data) => {
+          if (!data) {
+            setError();
+            return false;
+          } else {
+            return true;
+          }
+        });
+      }
+      if (!result) {
+        setError();
+        return false;
+      } else {
+        return true;
+      }
+    });
+  }
+  refinement(check2, refinementData) {
+    return this._refinement((val, ctx) => {
+      if (!check2(val)) {
+        ctx.addIssue(typeof refinementData === "function" ? refinementData(val, ctx) : refinementData);
+        return false;
+      } else {
+        return true;
+      }
+    });
+  }
+  _refinement(refinement) {
+    return new ZodEffects({
+      schema: this,
+      typeName: ZodFirstPartyTypeKind.ZodEffects,
+      effect: { type: "refinement", refinement }
+    });
+  }
+  superRefine(refinement) {
+    return this._refinement(refinement);
+  }
+  constructor(def) {
+    this.spa = this.safeParseAsync;
+    this._def = def;
+    this.parse = this.parse.bind(this);
+    this.safeParse = this.safeParse.bind(this);
+    this.parseAsync = this.parseAsync.bind(this);
+    this.safeParseAsync = this.safeParseAsync.bind(this);
+    this.spa = this.spa.bind(this);
+    this.refine = this.refine.bind(this);
+    this.refinement = this.refinement.bind(this);
+    this.superRefine = this.superRefine.bind(this);
+    this.optional = this.optional.bind(this);
+    this.nullable = this.nullable.bind(this);
+    this.nullish = this.nullish.bind(this);
+    this.array = this.array.bind(this);
+    this.promise = this.promise.bind(this);
+    this.or = this.or.bind(this);
+    this.and = this.and.bind(this);
+    this.transform = this.transform.bind(this);
+    this.brand = this.brand.bind(this);
+    this.default = this.default.bind(this);
+    this.catch = this.catch.bind(this);
+    this.describe = this.describe.bind(this);
+    this.pipe = this.pipe.bind(this);
+    this.readonly = this.readonly.bind(this);
+    this.isNullable = this.isNullable.bind(this);
+    this.isOptional = this.isOptional.bind(this);
+    this["~standard"] = {
+      version: 1,
+      vendor: "zod",
+      validate: (data) => this["~validate"](data)
+    };
+  }
+  optional() {
+    return ZodOptional2.create(this, this._def);
+  }
+  nullable() {
+    return ZodNullable2.create(this, this._def);
+  }
+  nullish() {
+    return this.nullable().optional();
+  }
+  array() {
+    return ZodArray2.create(this);
+  }
+  promise() {
+    return ZodPromise.create(this, this._def);
+  }
+  or(option) {
+    return ZodUnion2.create([this, option], this._def);
+  }
+  and(incoming) {
+    return ZodIntersection2.create(this, incoming, this._def);
+  }
+  transform(transform2) {
+    return new ZodEffects({
+      ...processCreateParams(this._def),
+      schema: this,
+      typeName: ZodFirstPartyTypeKind.ZodEffects,
+      effect: { type: "transform", transform: transform2 }
+    });
+  }
+  default(def) {
+    const defaultValueFunc = typeof def === "function" ? def : () => def;
+    return new ZodDefault2({
+      ...processCreateParams(this._def),
+      innerType: this,
+      defaultValue: defaultValueFunc,
+      typeName: ZodFirstPartyTypeKind.ZodDefault
+    });
+  }
+  brand() {
+    return new ZodBranded({
+      typeName: ZodFirstPartyTypeKind.ZodBranded,
+      type: this,
+      ...processCreateParams(this._def)
+    });
+  }
+  catch(def) {
+    const catchValueFunc = typeof def === "function" ? def : () => def;
+    return new ZodCatch2({
+      ...processCreateParams(this._def),
+      innerType: this,
+      catchValue: catchValueFunc,
+      typeName: ZodFirstPartyTypeKind.ZodCatch
+    });
+  }
+  describe(description) {
+    const This = this.constructor;
+    return new This({
+      ...this._def,
+      description
+    });
+  }
+  pipe(target) {
+    return ZodPipeline.create(this, target);
+  }
+  readonly() {
+    return ZodReadonly2.create(this);
+  }
+  isOptional() {
+    return this.safeParse(void 0).success;
+  }
+  isNullable() {
+    return this.safeParse(null).success;
   }
 };
-function isMemoryQueryTool(toolName = "") {
-  const n = String(toolName || "").trim();
-  if (!n) return false;
-  if (MEMORY_QUERY_TOOLS.has(n)) return true;
-  for (const base of MEMORY_QUERY_TOOLS) {
-    if (n.endsWith(`_${base}`) || n.endsWith(`/${base}`) || n === base) {
-      return true;
-    }
+var cuidRegex = /^c[^\s-]{8,}$/i;
+var cuid2Regex = /^[0-9a-z]+$/;
+var ulidRegex = /^[0-9A-HJKMNP-TV-Z]{26}$/i;
+var uuidRegex = /^[0-9a-fA-F]{8}\b-[0-9a-fA-F]{4}\b-[0-9a-fA-F]{4}\b-[0-9a-fA-F]{4}\b-[0-9a-fA-F]{12}$/i;
+var nanoidRegex = /^[a-z0-9_-]{21}$/i;
+var jwtRegex = /^[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+\.[A-Za-z0-9-_]*$/;
+var durationRegex = /^[-+]?P(?!$)(?:(?:[-+]?\d+Y)|(?:[-+]?\d+[.,]\d+Y$))?(?:(?:[-+]?\d+M)|(?:[-+]?\d+[.,]\d+M$))?(?:(?:[-+]?\d+W)|(?:[-+]?\d+[.,]\d+W$))?(?:(?:[-+]?\d+D)|(?:[-+]?\d+[.,]\d+D$))?(?:T(?=[\d+-])(?:(?:[-+]?\d+H)|(?:[-+]?\d+[.,]\d+H$))?(?:(?:[-+]?\d+M)|(?:[-+]?\d+[.,]\d+M$))?(?:[-+]?\d+(?:[.,]\d+)?S)?)??$/;
+var emailRegex = /^(?!\.)(?!.*\.\.)([A-Z0-9_'+\-\.]*)[A-Z0-9_+-]@([A-Z0-9][A-Z0-9\-]*\.)+[A-Z]{2,}$/i;
+var _emojiRegex = `^(\\p{Extended_Pictographic}|\\p{Emoji_Component})+$`;
+var emojiRegex;
+var ipv4Regex = /^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$/;
+var ipv4CidrRegex = /^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\/(3[0-2]|[12]?[0-9])$/;
+var ipv6Regex = /^(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}|::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9]))$/;
+var ipv6CidrRegex = /^(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}|::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9]))\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$/;
+var base64Regex = /^([0-9a-zA-Z+/]{4})*(([0-9a-zA-Z+/]{2}==)|([0-9a-zA-Z+/]{3}=))?$/;
+var base64urlRegex = /^([0-9a-zA-Z-_]{4})*(([0-9a-zA-Z-_]{2}(==)?)|([0-9a-zA-Z-_]{3}(=)?))?$/;
+var dateRegexSource = `((\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-((0[13578]|1[02])-(0[1-9]|[12]\\d|3[01])|(0[469]|11)-(0[1-9]|[12]\\d|30)|(02)-(0[1-9]|1\\d|2[0-8])))`;
+var dateRegex = new RegExp(`^${dateRegexSource}$`);
+function timeRegexSource(args) {
+  let secondsRegexSource = `[0-5]\\d`;
+  if (args.precision) {
+    secondsRegexSource = `${secondsRegexSource}\\.\\d{${args.precision}}`;
+  } else if (args.precision == null) {
+    secondsRegexSource = `${secondsRegexSource}(\\.\\d+)?`;
   }
-  return false;
+  const secondsQuantifier = args.precision ? "+" : "?";
+  return `([01]\\d|2[0-3]):[0-5]\\d(:${secondsRegexSource})${secondsQuantifier}`;
 }
-function detectEpilogueTriggers(userText = "", { justCompacted = false } = {}) {
-  const hits = [];
-  const text = String(userText || "").trim();
-  if (text) {
-    for (const key of ["correction", "threshold", "precedent"]) {
-      const spec = EPILOGUE_TRIGGERS[key];
-      if (spec.re && spec.re.test(text)) {
-        hits.push(spec);
-      }
-    }
+function timeRegex(args) {
+  return new RegExp(`^${timeRegexSource(args)}$`);
+}
+function datetimeRegex(args) {
+  let regex = `${dateRegexSource}T${timeRegexSource(args)}`;
+  const opts = [];
+  opts.push(args.local ? `Z?` : `Z`);
+  if (args.offset)
+    opts.push(`([+-]\\d{2}:?\\d{2})`);
+  regex = `${regex}(${opts.join("|")})`;
+  return new RegExp(`^${regex}$`);
+}
+function isValidIP(ip, version2) {
+  if ((version2 === "v4" || !version2) && ipv4Regex.test(ip)) {
+    return true;
   }
-  if (justCompacted) {
-    hits.push(EPILOGUE_TRIGGERS.compaction);
-  }
-  return hits;
-}
-function renderEpilogueHook({
-  userText = "",
-  enabled = true,
-  queriedMemoryThisTurn = false,
-  alreadySentThisTurn = false,
-  justCompacted = false
-} = {}) {
-  if (!enabled || queriedMemoryThisTurn || alreadySentThisTurn) return null;
-  const hits = detectEpilogueTriggers(userText, { justCompacted });
-  if (hits.length === 0) return null;
-  const labels = hits.map((h) => h.label).join(" \xB7 ");
-  const tips = hits.map((h) => `- ${h.hint}`).join("\n");
-  let out = `> \u{1F50D} **\u5C3E\u7F6E\u56DE\u67E5\u81EA\u68C0\uFF08\u547D\u4E2D\uFF1A${labels}\uFF09**
-${tips}`;
-  if (out.length > EPILOGUE_MAX_CHARS) {
-    out = out.slice(0, EPILOGUE_MAX_CHARS - 1) + "\u2026";
-  }
-  return {
-    text: out,
-    triggers: hits.map((h) => h.id)
-  };
-}
-
-// packages/core/src/tail-focus.js
-import fs10 from "node:fs";
-var TAIL_RATIO = 0.16;
-var TAIL_BUDGET_RATIO = 0.48;
-var SHORT_CONTINUE_RE = /^(?:继续(?:工作|推进|干活|吧|修|开发)?|开工(?:吧|了)?|开始(?:吧)?|好的?|可以|行|没问题|照办|按你说的(?:做|修|改|推进)?|下一步|接着(?:做|干|推进)?|go|ok|yes|continue|proceed|done)[。！!,.，\s]*$/i;
-function unwrapUserRequest(rawContent = "") {
-  const s = String(rawContent || "").trim();
-  const m = s.match(/<USER_REQUEST>\s*([\s\S]*?)\s*<\/USER_REQUEST>/i);
-  const inner = (m ? m[1] : s).trim();
-  return inner.replace(/\s+/g, " ").trim();
-}
-function parseEventTimeMs(ev) {
-  const raw = ev?.created_at;
-  if (raw) {
-    const ms = Date.parse(raw);
-    if (Number.isFinite(ms)) return ms;
-  }
-  return 0;
-}
-function isRealUserEvent(ev) {
-  if (!ev) return false;
-  const src = String(ev.source || "").toUpperCase();
-  const tp = String(ev.type || "").toUpperCase();
-  if (src === "USER_EXPLICIT" || tp === "USER_INPUT") {
-    const txt = unwrapUserRequest(ev.content);
-    if (!txt || /^\/compact\b/i.test(txt)) return false;
+  if ((version2 === "v6" || !version2) && ipv6Regex.test(ip)) {
     return true;
   }
   return false;
 }
-function isCheckpointEvent(ev) {
-  if (!ev) return false;
-  const tp = String(ev.type || "").toUpperCase();
-  return tp === "CHECKPOINT" || tp.includes("COMPACT") || ev.source === "SYSTEM" && String(ev.content || "").includes("Conversation compacted");
-}
-function extractCycleTailFocus(transcriptPath, { justCompacted = false, nowMs = Date.now(), tailRatio = TAIL_RATIO, touchedFiles = [] } = {}) {
-  if (!transcriptPath || !fs10.existsSync(transcriptPath)) {
-    return { available: false, substantiveRequests: [], tailUserRequests: [], recentFiles: touchedFiles.slice(-8) };
-  }
-  let raw = "";
+function isValidJWT2(jwt, alg) {
+  if (!jwtRegex.test(jwt))
+    return false;
   try {
-    raw = fs10.readFileSync(transcriptPath, "utf8");
+    const [header] = jwt.split(".");
+    if (!header)
+      return false;
+    const base642 = header.replace(/-/g, "+").replace(/_/g, "/").padEnd(header.length + (4 - header.length % 4) % 4, "=");
+    const decoded = JSON.parse(atob(base642));
+    if (typeof decoded !== "object" || decoded === null)
+      return false;
+    if ("typ" in decoded && decoded?.typ !== "JWT")
+      return false;
+    if (!decoded.alg)
+      return false;
+    if (alg && decoded.alg !== alg)
+      return false;
+    return true;
   } catch {
-    return { available: false, substantiveRequests: [], tailUserRequests: [], recentFiles: touchedFiles.slice(-8) };
+    return false;
   }
-  const events = [];
-  for (const line of raw.split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    try {
-      const obj = JSON.parse(line);
-      events.push(obj);
-    } catch {
-    }
-  }
-  if (events.length === 0) {
-    return { available: false, substantiveRequests: [], tailUserRequests: [], recentFiles: touchedFiles.slice(-8) };
-  }
-  const cpIndices = [];
-  for (let i = 0; i < events.length; i++) {
-    if (isCheckpointEvent(events[i]) && !String(events[i].content || "").startsWith("# Browser Session Checkpoint")) {
-      cpIndices.push(i);
-    }
-  }
-  let cycleStartIdx = 0;
-  let cycleEndIdx = events.length - 1;
-  let postCpStartIdx = events.length;
-  if (cpIndices.length > 0) {
-    const lastCp = cpIndices[cpIndices.length - 1];
-    if (justCompacted && events.length - 1 - lastCp <= 12) {
-      cycleStartIdx = cpIndices.length >= 2 ? cpIndices[cpIndices.length - 2] + 1 : 0;
-      cycleEndIdx = Math.max(cycleStartIdx, lastCp - 1);
-      postCpStartIdx = lastCp + 1;
-    } else {
-      cycleStartIdx = lastCp + 1;
-      cycleEndIdx = events.length - 1;
-    }
-  }
-  const cycleEvents = events.slice(cycleStartIdx, cycleEndIdx + 1);
-  const postCpEvents = postCpStartIdx < events.length ? events.slice(postCpStartIdx) : [];
-  const totalCycleLen = cycleEvents.length;
-  const tailCount = Math.max(8, Math.ceil(totalCycleLen * Math.max(0.05, Math.min(0.5, tailRatio))));
-  const tailStartLocal = Math.max(0, totalCycleLen - tailCount);
-  const cycleStartSeq = events[cycleStartIdx]?.step_index ?? cycleStartIdx;
-  const cycleEndSeq = events[cycleEndIdx]?.step_index ?? cycleEndIdx;
-  const tailStartSeq = cycleEvents[tailStartLocal]?.step_index ?? cycleStartSeq;
-  const allUserRequests = [];
-  const collectUser = (ev, inTail, postCp = false) => {
-    if (!isRealUserEvent(ev)) return;
-    const text = unwrapUserRequest(ev.content);
-    const ts = parseEventTimeMs(ev);
-    const seq = ev.step_index ?? 0;
-    allUserRequests.push({
-      seq,
-      ts,
-      time: ts ? formatLocalTime(ts, true) : "",
-      age: ts ? formatTimeAgo(ts, nowMs) : "",
-      text,
-      isShortContinue: SHORT_CONTINUE_RE.test(text),
-      inTail16: inTail || postCp,
-      postCheckpoint: postCp
-    });
-  };
-  for (let i = 0; i < cycleEvents.length; i++) {
-    collectUser(cycleEvents[i], i >= tailStartLocal, false);
-  }
-  for (const ev of postCpEvents) {
-    collectUser(ev, true, true);
-  }
-  const tailUserRequests = allUserRequests.filter((u) => u.inTail16);
-  const substantiveAll = allUserRequests.filter((u) => !u.isShortContinue);
-  const tailSubstantive = tailUserRequests.filter((u) => !u.isShortContinue);
-  let selectedRequests = [];
-  let penetratedFrom84 = false;
-  if (tailSubstantive.length > 0) {
-    selectedRequests = tailSubstantive.slice(-3);
-  } else if (substantiveAll.length > 0) {
-    selectedRequests = substantiveAll.slice(-2);
-    penetratedFrom84 = true;
-  } else if (allUserRequests.length > 0) {
-    selectedRequests = allUserRequests.slice(-2);
-  }
-  const latestRawUser = allUserRequests.length > 0 ? allUserRequests[allUserRequests.length - 1] : null;
-  let lastModelReply = null;
-  const tailSlice = [...cycleEvents.slice(tailStartLocal), ...postCpEvents];
-  for (let i = tailSlice.length - 1; i >= 0; i--) {
-    const ev = tailSlice[i];
-    if (String(ev.type || "").toUpperCase() === "PLANNER_RESPONSE" && String(ev.content || "").trim()) {
-      const ts = parseEventTimeMs(ev);
-      lastModelReply = {
-        seq: ev.step_index ?? 0,
-        ts,
-        time: ts ? formatLocalTime(ts, true) : "",
-        age: ts ? formatTimeAgo(ts, nowMs) : "",
-        snippet: String(ev.content).replace(/\s+/g, " ").trim().slice(0, 320)
-      };
-      break;
-    }
-  }
-  const latestTs = Math.max(
-    latestRawUser?.ts || 0,
-    lastModelReply?.ts || 0,
-    ...tailSlice.map(parseEventTimeMs)
-  );
-  return {
-    available: true,
-    cycleStartSeq,
-    cycleEndSeq,
-    tailStartSeq,
-    totalCycleSteps: totalCycleLen,
-    tailSteps: tailSlice.length,
-    tailUserRequests,
-    substantiveRequests: selectedRequests,
-    latestRawUser,
-    penetratedFrom84,
-    lastModelReply,
-    recentFiles: Array.isArray(touchedFiles) ? touchedFiles.slice(-8) : [],
-    latestActivityMs: latestTs,
-    prefix84Range: tailStartSeq > cycleStartSeq ? { fromSeq: cycleStartSeq, toSeq: tailStartSeq - 1 } : null
-  };
 }
-function renderTailFocusSection(focus, { maxChars = 4200, maxItemChars = 480 } = {}) {
-  if (!focus?.available) return "";
-  const lines = [
-    `### \u{1F3AF} \u538B\u524D\u672B\u5C3E 16% \u5C3E\u6BB5\u552F\u4E00\u6D3B\u8DC3\u7126\u70B9\uFF08\u9AD8\u6743\u91CD\u7F6E\u9876 \xB7 seq ${focus.tailStartSeq}\u2013${focus.cycleEndSeq}\uFF0C\u5171 ${focus.tailSteps}/${focus.totalCycleSteps} \u6B65\uFF09`,
-    "> **\u65F6\u95F4\u6743\u91CD\u89C4\u5219**\uFF1A\u4E0B\u65B9\u8BB0\u5F55\u5DF2\u6309\u771F\u5B9E\u53D1\u751F\u65F6\u95F4\u4ECE\u8FD1\u5230\u8FDC/\u5E26\u300C\u8DDD\u4ECA\u591A\u4E45\u300D\u6807\u660E\uFF1B\u6D89\u53CA\u591A\u4EFB\u52A1\u51B2\u7A81\u65F6\uFF0C**\u5C3E\u6BB5\u6700\u65B0\u5B9E\u8D28\u6307\u4EE4\u6743\u91CD\u6700\u9AD8**\u3002"
-  ];
-  const clip = (s, n) => s.length > n ? s.slice(0, n - 1) + "\u2026" : s;
-  if (focus.latestRawUser && focus.latestRawUser.isShortContinue) {
-    lines.push(
-      `- **\u7528\u6237\u6700\u540E\u53D1\u8A00**\uFF08\`${focus.latestRawUser.time || "?"}\`${focus.latestRawUser.age ? ` \xB7 ${focus.latestRawUser.age}` : ""} \xB7 seq ${focus.latestRawUser.seq}\uFF09\uFF1A\`${focus.latestRawUser.text}\`\uFF08\u77ED\u6307\u4EE4 \u2192 \u5DF2\u81EA\u52A8\u5411\u4E0A\u7A7F\u900F\u5B9A\u4F4D\u539F\u9700\u6C42\uFF09`
-    );
+function isValidCidr(ip, version2) {
+  if ((version2 === "v4" || !version2) && ipv4CidrRegex.test(ip)) {
+    return true;
   }
-  if (focus.substantiveRequests.length > 0) {
-    lines.push("- **\u672C\u8F6E\u6B63\u5728\u63A8\u8FDB\u7684\u6838\u5FC3\u9700\u6C42\uFF08\u5012\u5E8F\uFF0C\u6700\u65B0\u5728\u6700\u4E0A\uFF09**\uFF1A");
-    const rev = [...focus.substantiveRequests].reverse();
-    for (let i = 0; i < rev.length; i++) {
-      const req = rev[i];
-      const tag = i === 0 ? "\u2605 \u5F53\u524D\u7126\u70B9" : focus.penetratedFrom84 ? "\u7A7F\u900F\u539F\u9700\u6C42" : "\u5C3E\u6BB5\u524D\u7EED";
-      const timePart = req.time ? `\`${req.time}\`\uFF08${req.age}\uFF09` : `seq ${req.seq}`;
-      lines.push(`  - [${tag} \xB7 ${timePart}] ${clip(req.text, maxItemChars)}`);
+  if ((version2 === "v6" || !version2) && ipv6CidrRegex.test(ip)) {
+    return true;
+  }
+  return false;
+}
+var ZodString2 = class _ZodString2 extends ZodType2 {
+  _parse(input) {
+    if (this._def.coerce) {
+      input.data = String(input.data);
     }
-  }
-  if (focus.lastModelReply) {
-    const r = focus.lastModelReply;
-    lines.push(
-      `- **\u538B\u524D\u6A21\u578B\u6700\u540E\u8FDB\u5EA6\u5B9E\u5F55\uFF08L1 \u6EDE\u540E\u81EA\u52A8\u8865\u4F4D \xB7 ${r.time || `seq ${r.seq}`}${r.age ? ` \xB7 ${r.age}` : ""}\uFF09**\uFF1A${clip(r.snippet, 260)}`
-    );
-  }
-  if (focus.recentFiles && focus.recentFiles.length > 0) {
-    lines.push(`- **\u538B\u524D\u672B\u5C3E\u6B63\u5728\u6539\u52A8\u7684\u6587\u4EF6\uFF08${focus.recentFiles.length}\uFF09**\uFF1A${focus.recentFiles.map((f) => `\`${f}\``).join(" \xB7 ")}`);
-  }
-  if (focus.prefix84Range) {
-    lines.push(
-      `- **\u524D 84% \u5DF2\u6298\u53E0\u533A\u95F4\uFF08\u4E25\u683C\u53EF\u6062\u590D\uFF09**\uFF1A\`seq ${focus.prefix84Range.fromSeq}\u2013${focus.prefix84Range.toSeq}\`\uFF08\u6309 \`ledger_recall({mode:"index", fromSeq:${focus.prefix84Range.fromSeq}, toSeq:${focus.prefix84Range.toSeq}})\` \u6216 \`ledger_log({view:"users"})\` \u968F\u65F6\u8BFB\u56DE\u539F\u6587\uFF09\u3002`
-    );
-  }
-  let out = lines.join("\n");
-  if (out.length > maxChars) {
-    out = out.slice(0, maxChars - 36) + "\n\u2026\uFF08\u5C3E\u6BB5\u7126\u70B9\u6309\u9884\u7B97\u6536\u7D27\uFF1B\u539F\u6587\u5728 L4\uFF09";
-  }
-  return out;
-}
-function renderPostCompactionFourQuestions({ isSessionStart = false, gapDesc = "" } = {}) {
-  if (isSessionStart) {
-    return [
-      "### \u2605 \u5F00\u5C40\u7126\u70B9\u5FEB\u901F\u6821\u51C6\uFF08\u4E0D\u6C47\u62A5 \xB7 \u4E0D\u6253\u65AD\u5DE5\u4F5C\uFF09",
-      `\u5F53\u524D\u4F1A\u8BDD\u6062\u590D\u81EA\u65E2\u6709\u9879\u76EE\u4E0A\u4E0B\u6587${gapDesc ? `\uFF08${gapDesc}\uFF09` : ""}\u3002\u8BF7\u5728\u5F00\u59CB\u54CD\u5E94\u65F6\u5FC3\u91CC\u8FC7\u4E00\u904D\u8FD9\u56DB\u95EE\uFF08**\u4E0D\u5FC5\u5199\u6210\u6C47\u62A5\uFF0C\u4E5F\u4E0D\u8981\u505C\u4E0B\u6765\u95EE\u7528\u6237\uFF0C\u76F4\u63A5\u5E72\u6D3B**\uFF09\uFF1A`,
-      "1. **\u773C\u4E0B\u8FD9\u4E00\u8F6E\u76EE\u6807**\u662F\u4EC0\u4E48\uFF1F\uFF08\u4F18\u5148\u6838\u5BF9\u7528\u6237\u5F53\u524D\u8FD9\u53E5\u8BDD\u4E0E\u6700\u65B0\u6D3B\u8DC3\u7126\u70B9\uFF0C\u52FF\u8BEF\u91CD\u542F\u5DF2\u5B8C\u6210\u65E7\u4E8B\uFF09",
-      "2. **\u4E0A\u6B21\u505A\u5230\u54EA\u4E00\u6B65**\uFF1F\uFF08\u5BF9\u5E94\u54EA\u4E2A\u6587\u4EF6/\u54EA\u4E2A\u72B6\u6001\uFF09",
-      "3. **\u6709\u54EA\u4E9B\u7EA2\u7EBF/\u7EA6\u675F**\u4E0D\u53EF\u8FDD\u53CD\uFF1F",
-      "4. **\u4E0B\u4E00\u6B65\u52A8\u4F5C**\u662F\u4EC0\u4E48\uFF1F\uFF08\u7B54\u4E0D\u4E0A\u6765\u8BF7\u7ACB\u523B `ledger_read` / `ledger_search` / `ledger_recall` \u67E5\u539F\u4EF6\uFF0C\u7981\u51ED\u5370\u8C61\u731C\uFF09"
-    ].join("\n");
-  }
-  return [
-    "### \u2605 \u5148\u505A\u4E00\u6B21\u300C\u4E3B\u52A8\u56DE\u60F3\u300D\uFF08\u5BF9\u9F50\u56DB\u95EE \u2014\u2014 \u4E0D\u6C47\u62A5\u3001\u4E0D\u6253\u65AD\u5DE5\u4F5C\uFF09",
-    "\u4F60\u521A\u624D\u7ECF\u5386\u4E86\u4E00\u6B21\u4E0A\u4E0B\u6587\u538B\u7F29\u3002**\u8FD9\u4E0D\u662F\u8BA9\u4F60\u5411\u7528\u6237\u6C47\u62A5\uFF0C\u800C\u662F\u8BA9\u4F60\u5148\u628A\u7126\u70B9\u5BF9\u9F50**\u3002\u8BF7\u76F4\u63A5\u6309\u4E0B\u9762\u56DB\u95EE\u5728\u5FC3\u91CC\u8FC7\u4E00\u904D\uFF08\u53EF\u7528 1\u20132 \u884C\u6781\u7B80\u5185\u5316\uFF0C**\u4E25\u7981\u505C\u4E0B\u6765\u7B49\u7528\u6237\u786E\u8BA4\u3001\u4E25\u7981\u628A\u65E7\u5DF2\u89E3\u51B3\u7684\u95EE\u9898\u5F53\u6210\u65B0\u4EFB\u52A1\u91CD\u4FEE**\uFF09\uFF1A",
-    "1. **\u6211\u73B0\u5728\u7684\u76EE\u6807**\u662F\u4EC0\u4E48\uFF1F\uFF08\u4E0D\u662F\u9879\u76EE\u5386\u53F2\uFF0C\u662F**\u538B\u524D\u672B\u5C3E 16% \u5C3E\u6BB5\u4E0E\u7528\u6237\u6700\u65B0\u6307\u4EE4**\u8FD9\u4E00\u8F6E\u8981\u63A8\u8FDB\u4EC0\u4E48\uFF09",
-    "2. **\u6211\u624B\u4E0A\u6B63\u505A\u5230\u54EA\u4E00\u6B65**\uFF1F\uFF08\u6539\u5230\u54EA\u4E2A\u6587\u4EF6\u3001\u54EA\u4E2A\u51FD\u6570\u3001\u9A8C\u8BC1\u5230\u54EA\u4E86\uFF09",
-    "3. **\u6709\u54EA\u4E9B\u7EA6\u675F / \u5E95\u7EBF**\u662F\u4E0D\u80FD\u8FDD\u53CD\u7684\uFF1F",
-    "4. **\u4E0B\u4E00\u6B65\u5177\u4F53\u52A8\u4F5C**\u662F\u4EC0\u4E48\uFF1F",
-    "- \u2605 \u82E5\u56DB\u95EE\u91CC\u6709\u4EFB\u4F55\u4E00\u6761\u7B54\u4E0D\u4E0A\u6765\uFF1A\u7ACB\u5373\u7528 `ledger_read` / `ledger_search` / `ledger_recall` \u8BFB\u56DE\u539F\u4EF6\uFF08\u5B8C\u6574\u5386\u53F2\u5728\u65E5\u5FD7\u4E0E\u5F52\u6863\u91CC\uFF09\uFF0C**\u7EDD\u4E0D\u51ED\u5370\u8C61\u8111\u8865**\u3002",
-    "- \u26A0\uFE0F **\u9632\u5B98\u65B9\u6458\u8981\u8BEF\u5BFC\u58F0\u660E\uFF08D35\uFF09**\uFF1A\u5B98\u65B9 `# Resuming from a compaction` \u4E2D\u7684\u65E9\u671F `# User Requests` \u4E0E\u65E7\u95EE\u9898\u63CF\u8FF0\u53EF\u80FD**\u65E9\u5DF2\u5B8C\u6210\u6216\u88AB\u540E\u7EED\u6307\u4EE4\u53D6\u4EE3**\uFF1B\u4E00\u5207\u5DE5\u4F5C\u91CD\u5FC3\u5FC5\u987B\u4EE5\u672C\u91CD\u6CE8\u9876\u90E8\u7684 **\u300C\u672B\u5C3E 16% \u5C3E\u6BB5\u7126\u70B9\u300D** \u4E0E\u7528\u6237\u6B64\u523B\u771F\u5B9E\u6307\u4EE4\u4E3A\u51C6\uFF0C\u7981\u6B62\u56DE\u9000\u91CD\u505A\u300C\u6700\u8FD1\u7684\u5DE5\u4F5C\uFF08L1\uFF09\u300D\u4E0E `[x]` \u4E2D\u5DF2\u7ECF\u5B8C\u7ED3\u7684\u5DE5\u4F5C\u3002"
-  ].join("\n");
-}
-function detectStaleLedgerBanners(activeContent, { latestActivityMs = 0, nowMs = Date.now() } = {}) {
-  const src = String(activeContent || "");
-  if (!src.trim()) return { hasConflict: false, warnings: [] };
-  const topLines = src.split(/\r?\n/).slice(0, 40);
-  const warnings = [];
-  const staleStatusRe = /(维护期|暂停(?:大改|开发|功能)?|冻结|停止更新|不再新增|仅小修|只做发布)/;
-  const allDates = [...src.matchAll(/\b(20\d{2}-\d{2}-\d{2})\b/g)].map((m) => Date.parse(`${m[1]}T23:59:59`)).filter(Number.isFinite);
-  const refLatestMs = Math.max(latestActivityMs || 0, ...allDates, 0);
-  for (let i = 0; i < topLines.length; i++) {
-    const line = topLines[i].trim();
-    if (!line || /^-\s*\[x\]/i.test(line)) continue;
-    if (!staleStatusRe.test(line)) continue;
-    const nearby = topLines.slice(Math.max(0, i - 1), Math.min(topLines.length, i + 2)).join(" ");
-    const dm = nearby.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
-    if (!dm) continue;
-    const bannerDateMs = Date.parse(`${dm[1]}T00:00:00`);
-    if (!Number.isFinite(bannerDateMs)) continue;
-    if (refLatestMs > bannerDateMs + 18 * 3600 * 1e3) {
-      const refStr = formatLocalTime(refLatestMs, false).slice(0, 10);
-      const age = formatTimeAgo(bannerDateMs, nowMs);
-      warnings.push({
-        lineNumber: i + 1,
-        bannerDate: dm[1],
-        bannerAge: age,
-        latestActivityDate: refStr,
-        snippet: line.slice(0, 100),
-        message: `\u53F0\u8D26\u7B2C ${i + 1} \u884C\u9876\u90E8\u5B58\u5728\u65E5\u671F\u4E3A \`${dm[1]}\`\uFF08${age}\uFF09\u7684\u72B6\u6001\u6A2A\u5E45\u300C${line.slice(0, 60)}${line.length > 60 ? "\u2026" : ""}\u300D\uFF0C\u4F46\u6700\u65B0\u8FDB\u5C55/\u6D3B\u52A8\u5DF2\u63A8\u8FDB\u81F3 \`${refStr}\`\u3002\u82E5\u65B0\u9636\u6BB5\u5DF2\u91CD\u542F\u5F00\u53D1\uFF0C\u8BF7\u52FF\u88AB\u8BE5\u9648\u65E7\u6A2A\u5E45\u8BEF\u5BFC\u505C\u5DE5\uFF1B\u63D2\u4EF6\u575A\u6301\u53EA\u8BFB\u544A\u8B66\uFF0C\u7EDD\u4E0D\u64C5\u81EA\u6539\u52A8 LEDGER.md \u539F\u6587\u3002`
+    const parsedType2 = this._getType(input);
+    if (parsedType2 !== ZodParsedType.string) {
+      const ctx2 = this._getOrReturnCtx(input);
+      addIssueToContext(ctx2, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.string,
+        received: ctx2.parsedType
       });
+      return INVALID;
     }
-  }
-  return {
-    hasConflict: warnings.length > 0,
-    warnings
-  };
-}
-
-// packages/core/src/compactor.js
-import fs11 from "node:fs";
-import path13 from "node:path";
-var CAPSULE_DIR_NAME = "capsules";
-function shadowedStorePath() {
-  return path13.join(getPluginDataDir(), "shadowed.json");
-}
-function cycleStorePath() {
-  return path13.join(getPluginDataDir(), "compaction-cycles.json");
-}
-function capsuleDirRel(manifest, now = /* @__PURE__ */ new Date()) {
-  if (!manifest) return null;
-  const logRel = String(manifest.logDir || "_ledger-log").replace(/\\/g, "/").replace(/\/+$/, "");
-  const period = getArchiveSubdir(now, manifest.archiveWeekMode || "month");
-  return `${logRel}/${period}/${CAPSULE_DIR_NAME}`;
-}
-function loadCycleState(conversationId) {
-  const store = readJsonSafe(cycleStorePath(), { bySession: {} });
-  const key = String(conversationId || "default");
-  return store.bySession?.[key] || {
-    conversationId: key,
-    lastCompactCycleAt: 0,
-    lastPreSolidifyAt: 0,
-    flushedAt: 0,
-    triagedAt: 0,
-    fileModifiedAt: 0,
-    lastShadowedEndSeq: 0,
-    postCompactAnchorTokens: 0,
-    cycleCount: 0
-  };
-}
-function saveCycleState(conversationId, patch) {
-  const store = readJsonSafe(cycleStorePath(), { bySession: {} });
-  const key = String(conversationId || "default");
-  const cur = loadCycleState(key);
-  const next = { ...cur, ...patch, conversationId: key };
-  store.bySession = store.bySession || {};
-  store.bySession[key] = next;
-  writeJsonAtomic(cycleStorePath(), store);
-  return next;
-}
-function markCycleEvent(conversationId, kind, atMs = Date.now()) {
-  if (!conversationId) return null;
-  if (kind === "flush") return saveCycleState(conversationId, { flushedAt: atMs });
-  if (kind === "triage") return saveCycleState(conversationId, { triagedAt: atMs });
-  if (kind === "modify") return saveCycleState(conversationId, { fileModifiedAt: atMs });
-  return loadCycleState(conversationId);
-}
-function evaluateCompactionGate(conversationId, settings, { nowMs = Date.now(), force = false } = {}) {
-  const cycle = loadCycleState(conversationId);
-  if (force) {
-    return { allowed: true, bypassed: true, missing: [], reason: "\u5DF2\u663E\u5F0F force=true \u5F3A\u5236\u653E\u884C", cycle };
-  }
-  const requireFlush = settings?.requireFlushBeforeCompact !== false;
-  const hardGate = settings?.hardMaintenanceGate !== false;
-  const maxAgeMs = Number(settings?.triageOwedMaxAgeMs) || 20 * 60 * 1e3;
-  if (!requireFlush) {
-    return { allowed: true, bypassed: false, missing: [], reason: "\u5DF2\u5173\u95ED\u538B\u7F29\u524D\u5FC5\u987B\u843D\u76D8\u7EA6\u675F", cycle };
-  }
-  const missing = [];
-  const flushedThisCycle = cycle.flushedAt > cycle.lastCompactCycleAt && cycle.flushedAt >= cycle.fileModifiedAt;
-  const triagedThisCycle = cycle.triagedAt > cycle.lastCompactCycleAt;
-  if (!flushedThisCycle) {
-    missing.push("ledger_write / ledger_log_write\uFF08\u672C\u5468\u671F\u8FDB\u5C55\u5C1A\u672A\u843D\u76D8\u53F0\u8D26\u4E0E L1 \u5C0F\u7ED3\uFF09");
-  }
-  if (!triagedThisCycle) {
-    missing.push("ledger_triage\uFF08\u672C\u5468\u671F\u5C1A\u672A\u6267\u884C\u7559/\u843D/\u4E22\u5206\u6D41\uFF09");
-  }
-  if (missing.length === 0) {
-    return { allowed: true, bypassed: false, missing: [], reason: "\u5DF2\u6EE1\u8DB3\u5468\u671F\u5224\u636E\uFF08\u843D\u76D8 + \u5206\u6D41\u5B8C\u6210\uFF09", cycle };
-  }
-  const refTs = Math.max(cycle.fileModifiedAt || 0, cycle.lastCompactCycleAt || 0);
-  const elapsed = refTs > 0 ? nowMs - refTs : 0;
-  if (!hardGate && elapsed >= maxAgeMs) {
-    return {
-      allowed: true,
-      bypassed: true,
-      missing,
-      reason: `\u6536\u5C3E\u786C\u95E8\u5DF2\u5173\u95ED\u4E14\u8D85\u671F\uFF08${Math.round(elapsed / 6e4)} \u5206\u949F\uFF09\uFF0C\u5BBD\u5BB9\u653E\u884C\u538B\u7F29\u3002`,
-      cycle
-    };
-  }
-  return {
-    allowed: false,
-    bypassed: false,
-    missing,
-    reason: `\u6536\u5C3E\u786C\u95E8\u62E6\u622A\uFF08\u94C1\u5F8B\uFF1A\u5148\u8BB0\u53F0\u8D26\uFF0C\u518D\u538B\u7F29\uFF09\uFF1A\u8BF7\u5148\u5B8C\u6210 ${missing.join("\uFF1B")}\uFF0C\u518D\u6267\u884C\u9AD8\u4FDD\u771F\u538B\u7F29\u3002`,
-    cycle
-  };
-}
-function persistCapsuleArtifact(projectRoot, conversationId, {
-  source = "manual",
-  now = /* @__PURE__ */ new Date(),
-  startSeq = 0,
-  endSeq = 0,
-  transcriptPath = null
-} = {}) {
-  const manifest = readManifest(projectRoot);
-  if (!manifest) return { ok: false, skipped: "no_manifest" };
-  const paths = resolveProjectPaths(projectRoot, manifest);
-  const settings = resolveEffectiveSettings(manifest);
-  const dirRel = capsuleDirRel(manifest, now);
-  if (!dirRel) return { ok: false, skipped: "no_log_dir" };
-  const absDir = path13.join(paths.memoryRoot, dirRel);
-  if (!isUnderReal(paths.memoryRoot, absDir)) {
-    throw new Error(`\u5B89\u5168\u62D2\u7EDD\uFF1A\u80F6\u56CA\u843D\u76D8\u76EE\u5F55\u8D8A\u754C (${dirRel})`);
-  }
-  ensureDir(absDir);
-  const timeStr = formatLocalTime(now, true);
-  const stampFile = timeStr.replace(/[: ]/g, "-").replace(/-(\d{2})-(\d{2})-(\d{2})$/, "-$1$2$3");
-  const shortSid = String(conversationId || "local").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 8) || "local";
-  const fileName = `${stampFile}-${shortSid}.md`;
-  const absPath = path13.join(absDir, fileName);
-  const capRelInMem = `${dirRel}/${fileName}`;
-  const capRelFromProj = path13.relative(paths.projectRoot, absPath).replace(/\\/g, "/");
-  const cap = loadCapsule(conversationId);
-  const keeps = getTriageKeep(conversationId);
-  const handoff = getLatestHandoff(projectRoot);
-  const recentL1 = renderRecentWorkSection(projectRoot, settings.recentWorkMaxItems || 6);
-  const maxQuotes = Number(settings.capsuleUserMsgMax) || 12;
-  const maxQuoteChars = Number(settings.capsuleUserMsgChars) || 600;
-  const maxErrors = Number(settings.capsuleErrorMax) || 8;
-  const maxErrorChars = Number(settings.capsuleErrorChars) || 600;
-  const maxArtifacts = Number(settings.capsuleArtifactMax) || 20;
-  const lines = [
-    `# \u9010\u5B57\u80F6\u56CA \xB7 ${timeStr} \xB7 [${shortSid}]`,
-    "",
-    `> **\u6765\u6E90**\uFF1A${formatSourceLabel(source)}`,
-    `> **\u4F1A\u8BDD**\uFF1A\`${conversationId}\``,
-    `> **\u8986\u76D6\u533A\u95F4**\uFF1Aseq ${startSeq}\u2013${endSeq}`,
-    `> **\u8FD9\u662F\u4EC0\u4E48**\uFF1A\u538B\u7F29\u524D\u90A3\u4E00\u77AC\u7684\u9010\u5B57\u539F\u4EF6\u7D20\u6750\uFF08\u7528\u6237\u539F\u8BDD / \u62A5\u9519\u539F\u6587 / \u53D8\u66F4\u6587\u4EF6 / \u5206\u6D41\u4FDD\u7559 / \u78C1\u76D8\u771F\u6E90\u5165\u53E3\uFF09\u3002\u672C\u6587\u4EF6\u6C38\u4E0D\u8986\u5199\u3001\u6C38\u4E0D\u81EA\u52A8\u6CE8\u5165\u5168\u6587\uFF1B\u9700\u8FD8\u539F\u73B0\u573A\u65F6\u76F4\u63A5\u8BFB\u53D6\u539F\u4EF6\u3002`,
-    ""
-  ];
-  if (keeps.length > 0) {
-    lines.push("### \u5206\u6D41\u4FDD\u7559\u6E05\u5355\uFF08keep \xB7 \u4E0B\u4E00\u8F6E\u5FC5\u987B\u77E5\u9053\uFF09", "");
-    for (const k of keeps) lines.push(`- ${k}`);
-    lines.push("");
-  }
-  lines.push("### \u7528\u6237\u539F\u8BDD\uFF08\u9010\u5B57\uFF0C\u6309\u65F6\u95F4\u6B63\u5E8F \u2014\u2014 \u542B\u7EA6\u675F\u4E0E\u7EA0\u6B63\uFF09", "");
-  const sliceQuotes = cap.userQuotes.slice(-maxQuotes);
-  if (sliceQuotes.length === 0) {
-    lines.push("- \uFF08\u672C\u4F1A\u8BDD\u6682\u65E0\u91C7\u96C6\u5230\u7684\u7528\u6237\u539F\u8BDD\uFF09");
-  } else {
-    for (const q of sliceQuotes) {
-      const txt = String(q.text || "").replace(/\r?\n/g, "\\n");
-      const clipped = txt.length > maxQuoteChars ? txt.slice(0, maxQuoteChars - 1) + "\u2026" : txt;
-      lines.push(`- \`${q.time}\` [seq ${q.seq ?? "?"}] ${clipped}`);
-    }
-  }
-  lines.push("");
-  lines.push("### \u62A5\u9519\u539F\u6587\uFF08\u9010\u5B57\uFF09", "");
-  const sliceErrors = cap.errors.slice(-maxErrors);
-  if (sliceErrors.length === 0) {
-    lines.push("- \uFF08\u672C\u4F1A\u8BDD\u65E0\u5DE5\u5177/\u8FD0\u884C\u62A5\u9519\u8BB0\u5F55\uFF09");
-  } else {
-    for (const e of sliceErrors) {
-      const txt = String(e.text || "").replace(/\r?\n/g, "\\n");
-      const clipped = txt.length > maxErrorChars ? txt.slice(0, maxErrorChars - 1) + "\u2026" : txt;
-      lines.push(`- \`${e.time}\` [seq ${e.seq ?? "?"}] ${clipped}`);
-    }
-  }
-  lines.push("");
-  lines.push("### \u672C\u4F1A\u8BDD\u53D8\u66F4\u6587\u4EF6\uFF08\u5668\u7269\u7D22\u5F15\uFF09", "");
-  const sliceFiles = cap.changedFiles.slice(-maxArtifacts);
-  if (sliceFiles.length === 0) {
-    lines.push("- \uFF08\u6682\u65E0\u6587\u4EF6\u4FEE\u6539\u8BB0\u5F55\uFF09");
-  } else {
-    for (const f of sliceFiles) lines.push(`- \`${f}\``);
-  }
-  lines.push("");
-  if (recentL1) {
-    lines.push(recentL1, "");
-  }
-  lines.push("### \u53EF\u786E\u5B9A\u6027\u91CD\u8BFB\u7684\u526F\u672C\uFF08\u78C1\u76D8\u771F\u6E90 \u2014\u2014 \u6BD4\u6458\u8981\u53EF\u9760\uFF09", "");
-  lines.push(`- \u6D3B\u8DC3\u53F0\u8D26\uFF1A\`${paths.activePath}\``);
-  if (paths.decisionsDir) lines.push(`- \u5173\u952E\u51B3\u7B56\u5361\uFF1A\`${paths.decisionsDir}\``);
-  lines.push(`- \u5F52\u6863\u76EE\u5F55\uFF1A\`${paths.archiveDir}\``);
-  lines.push(`- \u6D3B\u52A8\u65E5\u5FD7\uFF08\u542B L4 \u5168\u91CF\u7528\u6237\u6D88\u606F\uFF09\uFF1A\`${paths.logDir}\``);
-  lines.push(`- \u5386\u6B21\u9010\u5B57\u80F6\u56CA\u76EE\u5F55\uFF1A\`${absDir}\``);
-  if (handoff) lines.push(`- \u6700\u65B0\u4EA4\u63A5\u5355\uFF1A\`${handoff.absPath}\``);
-  const officialPath = transcriptPath || cap.transcriptPath || resolveTranscriptPath(conversationId);
-  if (officialPath) lines.push(`- \u5B98\u65B9\u4F1A\u8BDD\u539F\u4EF6\uFF08\u6700\u540E\u5E95\u724C\uFF09\uFF1A\`${officialPath}\``);
-  lines.push("");
-  const body = lines.join("\n");
-  const finalRaw = settings.autoStampFingerprint && manifest.projectId ? stampFingerprint(body, { kind: "capsule", project: manifest.projectId, key: capRelInMem, brand: fingerprintBrandOf(manifest) }) : body;
-  writeFileAtomic(absPath, finalRaw);
-  appendActivityLog(projectRoot, "L0", {
-    conversationId,
-    action: "capsule_persisted",
-    summary: `\u843D\u76D8\u9010\u5B57\u80F6\u56CA\u6210\u54C1 ${capRelInMem}\uFF08${formatSourceLabel(source)}\uFF0Cseq ${startSeq}\u2013${endSeq}\uFF09`
-  });
-  return {
-    ok: true,
-    absPath,
-    capRelInMem,
-    capRelFromProj,
-    dirRel,
-    chars: finalRaw.length,
-    quotesCount: cap.userQuotes.length,
-    errorsCount: cap.errors.length,
-    changedFilesCount: cap.changedFiles.length
-  };
-}
-function formatSourceLabel(source) {
-  const map = {
-    manual: "\u624B\u52A8\uFF08ledger_compact\uFF09",
-    "manual:slash-compact": "\u624B\u52A8\uFF08/compact \u89E6\u53D1\u6355\u83B7\uFF09",
-    "auto:90%": "\u81EA\u52A8\uFF0890% \u8B66\u6212\u7EBF\u9884\u56FA\u5316\uFF09",
-    "auto:official-captured": "\u81EA\u52A8\uFF08\u6355\u83B7\u5B98\u65B9 100% \u538B\u7F29\uFF09",
-    "auto:token-drop": "\u81EA\u52A8\uFF08Token \u9AA4\u964D\u6355\u83B7\u5B98\u65B9\u538B\u7F29\uFF09"
-  };
-  return map[source] || String(source || "unknown");
-}
-function readShadowedStore() {
-  return readJsonSafe(shadowedStorePath(), { version: 1, bySession: {} });
-}
-function getShadowedSegments(conversationId) {
-  if (!conversationId) return [];
-  const store = readShadowedStore();
-  const arr = store.bySession?.[String(conversationId)];
-  return Array.isArray(arr) ? arr : [];
-}
-function recordShadowedSegment({
-  conversationId,
-  startSeq = 0,
-  endSeq = 0,
-  summarySeq = null,
-  nodes = 0,
-  shadowedTokens = 0,
-  source = "auto:official-captured",
-  capRel = null,
-  at = Date.now()
-}) {
-  if (!conversationId) return null;
-  const key = String(conversationId);
-  const store = readShadowedStore();
-  store.bySession = store.bySession || {};
-  const list = Array.isArray(store.bySession[key]) ? [...store.bySession[key]] : [];
-  const lo = Math.min(Number(startSeq) || 0, Number(endSeq) || 0);
-  const hi = Math.max(Number(startSeq) || 0, Number(endSeq) || 0);
-  const sumSeq = Number.isFinite(Number(summarySeq)) ? Number(summarySeq) : hi;
-  const existing = list.find((x) => x.summarySeq === sumSeq && x.source === source);
-  if (existing) return existing;
-  const rec = {
-    at,
-    summarySeq: sumSeq,
-    start: lo,
-    end: hi,
-    nodes: Number(nodes) || Math.max(1, hi - lo + 1),
-    shadowedTokens: Math.round(Number(shadowedTokens) || 0),
-    source,
-    ...capRel ? { capRel } : {}
-  };
-  list.push(rec);
-  store.bySession[key] = list;
-  writeJsonAtomic(shadowedStorePath(), store);
-  return rec;
-}
-function renderShadowedIndex(conversationId, { transcriptPath = null, maxShown = 12, compact = false } = {}) {
-  const list = getShadowedSegments(conversationId);
-  if (list.length === 0) return "";
-  const idxMax = Math.max(1, Number(maxShown) || 12);
-  const folded = list.length > idxMax ? list.length - idxMax : 0;
-  const shown = folded > 0 ? list.slice(list.length - idxMax) : list;
-  if (compact) {
-    const latest = list[list.length - 1];
-    return `> \u{1F9ED} **\u88AB\u538B\u6BB5\u8DEF\u6807\uFF08\u5171 ${list.length} \u6BB5\uFF0C\u6700\u8FD1\uFF1Aseq ${latest.start}\u2013${latest.end}\uFF09**\uFF1A\u9010\u5B57\u539F\u6587\u672A\u4E22\u5931\uFF0C\u6309\u9700\u7528 \`ledger_recall({mode:"index", fromSeq:${latest.start}, toSeq:${latest.end}})\`` + (latest.capRel ? ` \u6216\u8BFB\u80F6\u56CA \`${latest.capRel}\`` : "") + "\u3002";
-  }
-  const lines = [
-    "### \u2605 \u88AB\u538B\u6389\u7684\u5386\u53F2\uFF1A\u53EF\u4EE5\u6309\u9700\u8BFB\u56DE\u539F\u6587\uFF08\u4E0D\u53EA\u662F\u6458\u8981\uFF09",
-    "\u4E0B\u9762\u6BCF\u4E00\u6BB5\u5DF2\u88AB\u538B\u7F29\u6362\u4E0B\uFF0C\u4F46**\u9010\u5B57\u539F\u6587\uFF08\u542B\u63A8\u7406\u8FC7\u7A0B\uFF09\u4ECD\u5728\u4F1A\u8BDD\u65E5\u5FD7\u4E0E\u80F6\u56CA\u539F\u4EF6\u91CC**\u3002\u9047\u7EC6\u8282\u62FF\u4E0D\u51C6\u65F6\u8BF7\u4E3B\u52A8\u56DE\u67E5\uFF0C\u7981\u6B62\u51ED\u5370\u8C61\u731C\u6D4B\uFF1A"
-  ];
-  for (const x of shown) {
-    const hm = formatLocalTime(x.at || Date.now(), false).slice(5);
-    const tokPart = x.shadowedTokens > 0 ? `\uFF0C\u7EA6 ${x.shadowedTokens.toLocaleString()} tok \u6362\u4E0B` : "";
-    const capPart = x.capRel ? ` \uFF5C \u80F6\u56CA\u539F\u4EF6\uFF1A\`${x.capRel}\`` : "";
-    lines.push(
-      `- **seq ${x.start}\u2013${x.end}**\uFF08${x.nodes} \u6B65\uFF0C${hm}\uFF0C${formatSourceLabel(x.source)}${tokPart}\uFF09\u2192 \`ledger_recall({mode:"index", fromSeq:${x.start}, toSeq:${x.end}})\`${capPart}`
-    );
-  }
-  if (folded > 0) {
-    lines.push(
-      `> \u2605 \u4E0A\u9762\u4EC5\u5C55\u5F00\u6700\u8FD1 **${idxMax}** \u6BB5\uFF1B\u66F4\u65E9\u7684 **${folded}** \u6BB5\u672A\u5C55\u5F00\u4F46**\u4ECE\u672A\u5220\u9664**\uFF08\u5B8C\u6574\u8BB0\u5F55\u4FDD\u5B58\u5728 \`${shadowedStorePath()}\`\uFF09\uFF0C\u53EF\u76F4\u63A5\u8C03 \`ledger_recall\` \u6309\u66F4\u5C0F seq \u67E5\u56DE\u3002`
-    );
-  }
-  const officialPath = transcriptPath || resolveTranscriptPath(conversationId);
-  if (officialPath && fs11.existsSync(officialPath)) {
-    lines.push(`> \u2605 **\u5B98\u65B9\u4F1A\u8BDD\u539F\u4EF6**\uFF08\u6700\u540E\u56DE\u6EAF\u5E95\u724C\uFF09\uFF1A\`${officialPath}\``);
-  }
-  return lines.join("\n");
-}
-function runHighFidelityCompaction({
-  projectRoot,
-  conversationId,
-  source = "manual",
-  transcriptPath = null,
-  note = "",
-  force = false,
-  previousTokens = 0
-} = {}) {
-  const cid = conversationId || "default";
-  const manifest = projectRoot ? readManifest(projectRoot) : null;
-  const settings = resolveEffectiveSettings(manifest);
-  const now = /* @__PURE__ */ new Date();
-  const nowMs = now.getTime();
-  const isPostOfficial = source === "auto:official-captured" || source === "auto:token-drop" || source === "manual:slash-compact";
-  const gate = evaluateCompactionGate(cid, settings, {
-    nowMs,
-    force: force || isPostOfficial || source === "auto:90%"
-  });
-  if (!gate.allowed) {
-    return {
-      ok: false,
-      blockedByGate: true,
-      gate,
-      error: gate.reason,
-      missing: gate.missing
-    };
-  }
-  const resolvedTranscript = transcriptPath || resolveTranscriptPath(cid);
-  const pressure = estimateTranscriptPressure(resolvedTranscript, settings.estimatedContextChars, {
-    compactionLimitTokens: settings.compactionLimitTokens || null
-  });
-  if (note && String(note).trim()) {
-    recordCapsuleMatter(cid, {
-      userQuote: `[\u538B\u7F29\u5907\u6CE8/${source}] ${String(note).trim()}`,
-      transcriptPath: resolvedTranscript,
-      seq: pressure.lastStepIdx || 0
-    });
-  }
-  const cycle = loadCycleState(cid);
-  const endSeq = Math.max(pressure.lastStepIdx || 0, cycle.lastShadowedEndSeq || 0);
-  const startSeq = Math.min(endSeq, Math.max(1, (cycle.lastShadowedEndSeq || 0) + 1));
-  const nodes = Math.max(1, endSeq - startSeq + 1);
-  const curTokens = pressure.mode === "tokens" ? pressure.activeContextTokens || 0 : 0;
-  const shadowedTokens = isPostOfficial ? Math.max(0, (previousTokens || 0) - curTokens) : curTokens;
-  let capsuleArtifact = { ok: false, skipped: "no_project" };
-  if (projectRoot && manifest) {
-    capsuleArtifact = persistCapsuleArtifact(projectRoot, cid, {
-      source,
-      now,
-      startSeq,
-      endSeq,
-      transcriptPath: resolvedTranscript
-    });
-  }
-  let shadowedRecord = null;
-  if (isPostOfficial || source === "manual") {
-    shadowedRecord = recordShadowedSegment({
-      conversationId: cid,
-      startSeq,
-      endSeq,
-      summarySeq: pressure.lastCompactStepIndex || endSeq,
-      nodes,
-      shadowedTokens,
-      source,
-      capRel: capsuleArtifact.ok ? capsuleArtifact.capRelFromProj : null,
-      at: nowMs
-    });
-  }
-  const nextCycleCount = source === "auto:90%" ? cycle.cycleCount || 0 : (cycle.cycleCount || 0) + 1;
-  let decayResult = { archivedCount: 0 };
-  if ((isPostOfficial || source === "manual") && projectRoot && manifest) {
-    decayResult = decayExpiredTriageKeep(projectRoot, cid, {
-      currentCycleCount: nextCycleCount,
-      nowMs
-    });
-  }
-  const updatedCycle = saveCycleState(cid, {
-    ...source === "auto:90%" ? { lastPreSolidifyAt: nowMs } : {
-      lastCompactCycleAt: nowMs,
-      lastShadowedEndSeq: endSeq,
-      postCompactAnchorTokens: curTokens,
-      cycleCount: nextCycleCount
-    }
-  });
-  const keeps = getTriageKeep(cid);
-  const shadowedMarkdown = renderShadowedIndex(cid, {
-    transcriptPath: resolvedTranscript,
-    maxShown: settings.shadowedIndexMax || 12
-  });
-  const capsulePreview = renderCapsuleText(cid, settings);
-  const compactFocusBrief = [
-    `\u8BF7\u4FDD\u7559\u5F53\u524D\u9879\u76EE\uFF08${projectRoot ? path13.basename(projectRoot) : "\u672A\u9501\u5B9A"}\uFF09\u7684\u6838\u5FC3\u72B6\u6001\u4E0E\u4EE5\u4E0B\u7EA6\u675F\uFF1A`,
-    ...keeps.length > 0 ? keeps.slice(0, 8).map((k) => `- ${k}`) : ["- \u4FDD\u7559\u672A\u5B8C\u6210\u7684\u4EFB\u52A1\u5217\u8868\u3001\u5173\u952E\u6587\u4EF6\u8DEF\u5F84\u4E0E\u7528\u6237\u65E2\u5B9A\u7EA6\u675F"],
-    capsuleArtifact.ok ? `- \u538B\u7F29\u524D\u9010\u5B57\u539F\u4EF6\u5DF2\u843D\u76D8\uFF1A${capsuleArtifact.capRelFromProj}` : ""
-  ].filter(Boolean).join("\n");
-  return {
-    ok: true,
-    source,
-    gate,
-    cycle: updatedCycle,
-    keepDecay: decayResult,
-    pressure,
-    capsuleArtifact,
-    shadowedRecord,
-    shadowedMarkdown,
-    capsulePreview,
-    compactFocusBrief,
-    nextAction: isPostOfficial ? "\u5DF2\u81EA\u52A8\u5B8C\u6210\u5B98\u65B9\u538B\u7F29\u540E\u7684\u80F6\u56CA\u843D\u76D8\u3001\u88AB\u538B\u6BB5\u7D22\u5F15\u767B\u8BB0\u4E0E\u9AD8\u4FDD\u771F\u91CD\u6CE8\u51C6\u5907\u3002" : source === "auto:90%" ? "90% \u8B66\u6212\u7EBF\u4FDD\u9669\u80F6\u56CA\u5DF2\u63D0\u524D\u843D\u76D8\uFF0C\u7B49\u5F85\u5B98\u65B9 100% \u81EA\u52A8\u538B\u7F29\u540E\u81EA\u52A8\u9AD8\u4FDD\u771F\u91CD\u6CE8\u3002" : "\u5468\u671F\u786C\u95E8\u5DF2\u901A\u8FC7\uFF0C\u9010\u5B57\u80F6\u56CA\u6210\u54C1\u4E0E\u88AB\u538B\u6BB5\u7D22\u5F15\u5747\u5DF2\u843D\u76D8\u3002\u5F53\u524D\u53EF\u7EE7\u7EED\u7B49\u5F85\u5B98\u65B9 100% \u81EA\u52A8\u538B\u7F29\uFF0C\u6216\u6309\u9700\u6267\u884C `/compact`\uFF08\u53EF\u9644\u5E26 compactFocusBrief \u4FDD\u7559\u91CD\u70B9\uFF09\u3002"
-  };
-}
-
-// packages/core/src/injection.js
-import path15 from "node:path";
-
-// packages/core/src/capabilities.js
-import fs12 from "node:fs";
-import path14 from "node:path";
-function renderUnenabledCapabilitiesAndUpgrade(projectRoot, manifest) {
-  if (!manifest) return "";
-  if (manifest.protocolDeclined === true || manifest.upgradeDeclined === true) {
-    return "";
-  }
-  const paths = resolveProjectPaths(projectRoot, manifest);
-  const protoVer = protocolVersionOf(manifest, paths.manifestFile);
-  const tips = [];
-  if (!paths.isV3) {
-    tips.push(
-      '\u5F53\u524D\u9879\u76EE\u4E3A V2 \u6241\u5E73\u5E03\u5C40\uFF1B\u5982\u9700\u6E90\u7801\u4E0E\u8BB0\u5FC6\u5B8C\u5168\u9694\u79BB\uFF0C\u53EF\u5411\u4F7F\u7528\u8005\u786E\u8BA4\u540E\u5E72\u8DD1 `ledger_migrate({op:"v3", dryRun:true})`\u3002'
-    );
-  } else if (protoVer < PROTOCOL_V4) {
-    tips.push(
-      '\u5F53\u524D\u9879\u76EE\u4F7F\u7528\u65E7\u7248 V3 \u534F\u8BAE\uFF08`.dsh-ledger.json` + `dsh-fp-*`\uFF09\uFF1B\u5982\u9700\u5347\u7EA7\u4E3A\u8DE8\u5E73\u53F0\u4E2D\u7ACB\u7684 **V4 \u534F\u8BAE**\uFF08`.ledger-memory.json` + `ledger-fp-*`\uFF0C\u8BB0\u5FC6\u76EE\u5F55\u96F6\u642C\u5BB6\uFF09\uFF0C\u53EF\u5411\u4F7F\u7528\u8005\u786E\u8BA4\u540E\u5E72\u8DD1 `ledger_migrate({op:"v4", dryRun:true})`\u3002'
-    );
-  }
-  const unenabled = [];
-  if (!paths.goalsDir || !fs12.existsSync(paths.goalsDir)) {
-    unenabled.push("\u76EE\u6807\u6811\uFF08`goals/`\uFF0C\u53EF\u8C03 `ledger_goals` \u542F\u7528\uFF09");
-  }
-  if (!paths.lessonsDir || !fs12.existsSync(paths.lessonsDir)) {
-    unenabled.push("\u7ECF\u9A8C\u6559\u8BAD\u5E93\uFF08`lessons/`\uFF0C\u53EF\u8C03 `ledger_lessons` \u542F\u7528\uFF09");
-  }
-  const extReg = path14.join(paths.extensionsDir, "registry.json");
-  if (!fs12.existsSync(extReg)) {
-    unenabled.push("\u81EA\u5B9A\u4E49\u6269\u5C55\u8BB0\u5FC6\uFF08`extensions/`\uFF0C\u53EF\u8C03 `ledger_extension` \u6302\u8F7D 6 \u79CD\u6A21\u5F0F\uFF09");
-  }
-  if (unenabled.length > 0) {
-    tips.push(`\u5F53\u524D\u9879\u76EE\u5C1A\u672A\u542F\u7528\u7684\u53EF\u9009\u80FD\u529B\uFF1A${unenabled.join(" \xB7 ")}\u3002`);
-  }
-  if (tips.length === 0) return "";
-  return [
-    "### \u53EF\u9009\u80FD\u529B\u4E0E\u534F\u8BAE\u63D0\u793A\uFF08\u9996\u8F6E\u6E29\u548C\u63D0\u9192\uFF09",
-    ...tips.map((t) => `- ${t}`),
-    `- \u5982\u65E0\u9700\u6B64\u7C7B\u63D0\u793A\uFF0C\u53EF\u5728 \`${paths.manifestFile}\` \u5199\u5165 \`"protocolDeclined": true\` \u6C38\u4E45\u9759\u9ED8\u3002`
-  ].join("\n");
-}
-
-// packages/core/src/injection.js
-function sessionStatePath(conversationId) {
-  const safeId = String(conversationId || "default").replace(/[^a-zA-Z0-9_-]/g, "_");
-  return path15.join(getPluginDataDir(), `session-state-${safeId}.json`);
-}
-function blockHistoryPath(projectRoot) {
-  const safe = fnv1a(String(projectRoot || "default"));
-  return path15.join(getPluginDataDir(), `block-history-${safe}.json`);
-}
-function loadSessionState(conversationId) {
-  return readJsonSafe(sessionStatePath(conversationId), {
-    conversationId,
-    lastInjectedHash: null,
-    lastRevision: null,
-    lastBroadcastSeq: 0,
-    firedPressureTiers: [],
-    lastCompactDetected: false,
-    lastCompactCount: 0,
-    lastObservedTokens: 0,
-    touchedFilesThisTurn: [],
-    ledgerWrittenAt: 0,
-    triageDoneAt: 0,
-    fileModifiedAt: 0,
-    pendingReceipts: [],
-    turnOwed: false,
-    lastUserTurnSig: null,
-    queriedMemoryThisTurn: false,
-    epilogueSentThisTurn: false
-  });
-}
-function saveSessionState(conversationId, state) {
-  writeJsonAtomic(sessionStatePath(conversationId), state);
-}
-function markMemoryQueried(conversationId) {
-  if (!conversationId) return;
-  const st = loadSessionState(conversationId);
-  if (!st.queriedMemoryThisTurn) {
-    st.queriedMemoryThisTurn = true;
-    saveSessionState(conversationId, st);
-  }
-}
-function markFileModified(conversationId, filePath) {
-  if (!conversationId) return;
-  const st = loadSessionState(conversationId);
-  st.fileModifiedAt = Date.now();
-  if (filePath && !st.touchedFilesThisTurn.includes(filePath)) {
-    st.touchedFilesThisTurn.push(filePath);
-    if (st.touchedFilesThisTurn.length > 50) st.touchedFilesThisTurn = st.touchedFilesThisTurn.slice(-50);
-  }
-  st.turnOwed = true;
-  saveSessionState(conversationId, st);
-  markCycleEvent(conversationId, "modify", st.fileModifiedAt);
-}
-function markLedgerProgress(conversationId, { kind = "write", receipt = null } = {}) {
-  if (!conversationId) return;
-  const st = loadSessionState(conversationId);
-  const now = Date.now();
-  if (kind === "write") {
-    st.ledgerWrittenAt = now;
-    markCycleEvent(conversationId, "flush", now);
-  }
-  if (kind === "triage") {
-    st.triageDoneAt = now;
-    markCycleEvent(conversationId, "triage", now);
-  }
-  if (st.ledgerWrittenAt >= st.fileModifiedAt) {
-    st.turnOwed = false;
-  }
-  if (receipt) {
-    st.pendingReceipts.push(`${formatLocalTime(now, true)} ${receipt}`);
-    if (st.pendingReceipts.length > 10) st.pendingReceipts = st.pendingReceipts.slice(-10);
-  }
-  saveSessionState(conversationId, st);
-}
-function splitMarkdownBlocks(rawText) {
-  const clean = stripFingerprints(rawText || "");
-  const lines = clean.split(/\r?\n/).filter((l) => !isFingerprintLine(l));
-  const blocks = [];
-  let current = { heading: "\u5934\u90E8\u603B\u7EB2", lines: [] };
-  for (const line of lines) {
-    const m = line.match(/^##\s+(.+)$/);
-    if (m) {
-      if (current.lines.length > 0) blocks.push({ ...current, text: current.lines.join("\n").trim() });
-      current = { heading: m[1].trim(), lines: [line] };
-    } else {
-      current.lines.push(line);
-    }
-  }
-  if (current.lines.length > 0) {
-    blocks.push({ ...current, text: current.lines.join("\n").trim() });
-  }
-  return blocks;
-}
-function updateAndLoadBlockHistory(projectRoot, blocks, maxHistory = 30) {
-  if (!projectRoot) return {};
-  const p = blockHistoryPath(projectRoot);
-  const hist = readJsonSafe(p, {});
-  const now = Date.now();
-  let changed = false;
-  for (const b of blocks) {
-    const hash = fnv1a(b.text);
-    const prev = hist[b.heading];
-    if (!prev || prev.hash !== hash) {
-      hist[b.heading] = { hash, updatedAt: now, hits: (prev?.hits || 0) + 1 };
-      changed = true;
-    }
-  }
-  const keys = Object.keys(hist);
-  const limit = Math.max(5, Number(maxHistory) || 30);
-  if (keys.length > limit) {
-    const sorted = keys.sort((a, b) => (hist[b]?.updatedAt || 0) - (hist[a]?.updatedAt || 0)).slice(0, limit);
-    const trimmed = {};
-    for (const k of sorted) trimmed[k] = hist[k];
-    writeJsonAtomic(p, trimmed);
-    return trimmed;
-  }
-  if (changed) writeJsonAtomic(p, hist);
-  return hist;
-}
-function scoreLedgerBlock(block, idx, { anchorNames = [], blockHistory = {}, settings = {} } = {}) {
-  const principleFloor = Number(settings.weightPrincipleScore ?? 85);
-  const doneCap = Number(settings.weightDoneCap ?? 25);
-  const heading = String(block.heading || "");
-  const text = String(block.text || "");
-  const reasons = [];
-  let score = idx === 0 ? 75 : 45;
-  if (idx === 0) reasons.push("\u5934\u90E8\u603B\u7EB2");
-  const isPrinciple = /(?:总纲|原则|底线|红线|铁律|约束|规范|严禁|禁止)/.test(heading) || /(?:严禁|铁律|红线|根本原则)/.test(text.slice(0, 300));
-  const isActiveWork = /(?:当前|进展|进度|下一步|待办|进行中|阻塞|风险|必做|TODO|FIXME)/i.test(heading) || /-\s*\[\s\]/.test(text);
-  const isDoneOnly = /(?:已完成|已归档|已处理|已过期|历史归档|作废|废弃)/.test(heading) || /变更登记/.test(heading) || text.includes("- [x]") && !/-\s*\[\s\]/.test(text) && !isPrinciple && idx > 0;
-  if (isActiveWork) {
-    score += 25;
-    reasons.push("\u6D3B\u8DC3\u8FDB\u5C55");
-  }
-  if (settings.fileAnchor !== false && anchorNames.length > 0) {
-    const low = text.toLowerCase();
-    if (anchorNames.some((n) => n && low.includes(n))) {
-      score += 18;
-      reasons.push("\u805A\u7126\u6587\u4EF6\u547D\u4E2D");
-    }
-  }
-  const hRec = blockHistory[heading];
-  if (hRec && Date.now() - (hRec.updatedAt || 0) < 6 * 3600 * 1e3) {
-    score += 10;
-    reasons.push("\u8FD1\u671F\u70ED\u6539");
-  }
-  if (isPrinciple) {
-    score = Math.max(score, principleFloor);
-    reasons.push(`\u539F\u5219\u4FDD\u5E95\u2265${principleFloor}`);
-  }
-  if (isDoneOnly && !isPrinciple) {
-    score = Math.min(score, doneCap);
-    reasons.push(`\u5B8C\u6210\u5C01\u9876\u2264${doneCap}`);
-  }
-  const clamped = Math.max(0, Math.min(100, Math.round(score)));
-  return {
-    ...block,
-    idx,
-    score: clamped,
-    reasons
-  };
-}
-function renderActiveForInjection(activeContent, settings, anchoredFiles = [], { projectRoot = null, foldDoneOnCompaction = false, maxCharsOverride = 0 } = {}) {
-  const baseMax = maxCharsOverride > 0 ? maxCharsOverride : Number(settings?.maxReadChars) || 32e3;
-  const maxReadChars = Math.max(800, baseMax);
-  const clipMax = (txt) => txt.length > maxReadChars ? `${txt.slice(0, maxReadChars - 48)}
-
-> \u2026\uFF08\u5DF2\u6309 maxReadChars=${maxReadChars} \u622A\u65AD\uFF0C\u5168\u6587\u8BF7\u8C03 \`ledger_read\`\uFF09` : txt;
-  if (!settings.blockInjection && !foldDoneOnCompaction) {
-    return { mode: "full", body: clipMax(activeContent), omittedHeadings: [], scoredBlocks: [] };
-  }
-  const blocks = splitMarkdownBlocks(activeContent);
-  const mustScore = Number(settings.weightMustInject ?? 70);
-  const doneCap = Number(settings.weightDoneCap ?? 25);
-  const anchorNames = (anchoredFiles || []).map((f) => path15.basename(String(f || "")).toLowerCase()).filter(Boolean);
-  const blockHistory = updateAndLoadBlockHistory(projectRoot, blocks, settings.blockHistoryMax || 30);
-  const scored = blocks.map((b, idx) => scoreLedgerBlock(b, idx, { anchorNames, blockHistory, settings }));
-  let mustBlocks;
-  if (settings.blockInjection) {
-    mustBlocks = scored.filter((b) => b.score >= mustScore);
-  } else {
-    mustBlocks = scored.filter((b) => !(b.idx > 0 && b.score <= doneCap));
-  }
-  if (mustBlocks.length === 0 && scored.length > 0) {
-    const top = [...scored].sort((a, b) => b.score - a.score)[0];
-    mustBlocks.push(top);
-  }
-  const mustIdx = new Set(mustBlocks.map((b) => b.idx));
-  const kept = scored.filter((b) => mustIdx.has(b.idx));
-  const omitted = scored.filter((b) => !mustIdx.has(b.idx));
-  let toc = "";
-  if (omitted.length > 0) {
-    const label = settings.blockInjection ? `\u5171 ${omitted.length} \u5757\u4F4E\u4E8E\u5FC5\u6CE8\u9608\u503C ${mustScore} \u5206` : `\u5171 ${omitted.length} \u5757\u5DF2\u5B8C\u6210/\u5386\u53F2\u7AE0\u8282\u5DF2\u6298\u53E0`;
-    const tocLines = [
-      `### \u6298\u53E0\u533A\u5757\u76EE\u5F55\uFF08${label} \xB7 \u78C1\u76D8 LEDGER.md \u539F\u6587\u672A\u5220\uFF0C\u6309\u9700 \`ledger_read({target:"active"})\` \u6216\u67E5\u5F52\u6863\u6062\u590D\uFF09`,
-      ...omitted.map(
-        (b) => `- **${b.heading}**\uFF08${b.score} \u5206${b.reasons.length ? ` \xB7 ${b.reasons.join("/")}` : ""}\uFF09`
-      )
-    ];
-    toc = `
-
-${tocLines.join("\n")}`;
-  }
-  return {
-    mode: "blocks",
-    body: clipMax(kept.map((b) => b.text).join("\n\n") + toc),
-    omittedHeadings: omitted.map((b) => b.heading),
-    scoredBlocks: scored.map((b) => ({ heading: b.heading, score: b.score, included: mustIdx.has(b.idx), reasons: b.reasons }))
-  };
-}
-function renderDualKeepSection(conversationId, nowMs = Date.now()) {
-  const detailed = getTriageKeepDetailed(conversationId, { nowMs });
-  if (detailed.all.length === 0) return "";
-  const lines = ["### \u5206\u6D41\u4FDD\u7559\u6E05\u5355\uFF08keep \xB7 \u77ED\u671F\u7126\u70B9 2 \u5468\u671F/6h \u81EA\u52A8\u5F52\u5165 _stash \u53EF\u6062\u590D\uFF1B\u957F\u671F\u7EA6\u675F\u6C38\u4E45\u751F\u6548\uFF09"];
-  if (detailed.shortItems.length > 0) {
-    lines.push("- **\u77ED\u671F\u7126\u70B9**\uFF1A");
-    for (const k of detailed.shortItems) {
-      lines.push(`  - [${k.time}${k.age ? ` \xB7 ${k.age}` : ""}] ${k.text}`);
-    }
-  }
-  if (detailed.longItems.length > 0) {
-    lines.push("- **\u957F\u671F\u7EA6\u675F / \u5E95\u7EBF**\uFF1A");
-    for (const k of detailed.longItems) {
-      lines.push(`  - [\u957F\u671F \xB7 ${k.time}] ${k.text}`);
-    }
-  }
-  return lines.join("\n");
-}
-function shouldUseTailFocus(settings, platform = null) {
-  const mode = settings?.enableTailFocus ?? "auto";
-  if (mode === true || mode === "on") return true;
-  if (mode === false || mode === "off") return false;
-  const p = String(platform || "").trim().toLowerCase();
-  if (p === "dsh") return false;
-  return true;
-}
-function assemblePostCompactionContext({
-  projectRoot,
-  conversationId,
-  revision = 1,
-  settings,
-  platform = null,
-  budgetChars = 14e3,
-  transcriptPath = null,
-  activeContent = "",
-  shadowedText = "",
-  touchedFiles = [],
-  justCompacted = true,
-  headerText = null,
-  extraZoneASection = "",
-  extraZoneBSection = "",
-  nowMs = Date.now()
-} = {}) {
-  const totalBudget = Math.max(2500, Number(budgetChars) || 14e3);
-  const useTailFocus = shouldUseTailFocus(settings, platform);
-  const tailReserveBudget = useTailFocus ? Math.floor(totalBudget * TAIL_BUDGET_RATIO) : Math.floor(totalBudget * 0.25);
-  const cycle = loadCycleState(conversationId);
-  const tailFocus = useTailFocus ? extractCycleTailFocus(transcriptPath, {
-    justCompacted,
-    nowMs,
-    touchedFiles
-  }) : { latestActivityMs: 0, items: [], hasTail: false };
-  const header = headerText || `\u3010\u9879\u76EE\u53F0\u8D26 \xB7 \u538B\u7F29\u540E\u9AD8\u4FDD\u771F\u91CD\u6CE8\uFF08rev ${revision} \xB7 \u9884\u7B97\u4E0A\u9650 ${totalBudget} \u5B57\u7B26\uFF09\u3011`;
-  const fourQ = useTailFocus ? renderPostCompactionFourQuestions({ isSessionStart: false }) : "";
-  const keepText = renderDualKeepSection(conversationId, nowMs);
-  const fixedMetaChars = header.length + fourQ.length + keepText.length + (extraZoneASection ? extraZoneASection.length : 0) + 40;
-  const tailFocusBudget = Math.max(1200, tailReserveBudget - fixedMetaChars);
-  const tailFocusText = useTailFocus ? renderTailFocusSection(tailFocus, { maxChars: tailFocusBudget }) : "";
-  const zoneAParts = [header, fourQ, extraZoneASection, tailFocusText, keepText].filter(Boolean);
-  let zoneAText = zoneAParts.join("\n\n");
-  if (useTailFocus && zoneAText.length > tailReserveBudget && tailFocusText.length > 900) {
-    const shrunkFocus = renderTailFocusSection(tailFocus, {
-      maxChars: Math.max(700, tailReserveBudget - fixedMetaChars)
-    });
-    zoneAText = [header, fourQ, extraZoneASection, shrunkFocus, keepText].filter(Boolean).join("\n\n");
-  }
-  const footerText = settings?.injectSettingsSnapshot ? `> \u2699\uFE0F \u5F53\u524D\u751F\u6548\u8BBE\u7F6E\uFF08\u4F18\u5148\u7EA7\uFF1A${settings.settingPrecedence}\uFF09\uFF1A\u884C\u6570\u4E0A\u9650 ${settings.maxActiveLines} \xB7 \u533A\u5757\u6CE8\u5165 ${settings.blockInjection ? "\u5F00" : "\u5173"} \xB7 \u8B66\u6212\u6C34\u4F4D ${Math.round((settings.highFidelityCompactRatio || 0.9) * 100)}% \xB7 Stop\u5F3A\u8FFD\u56DE ${settings.stopRecoveryGate ? "\u5F00" : "\u5173"}` : "";
-  const l1LatestMs = getLatestActivityTimestampMs(projectRoot);
-  const latestActivityMs = Math.max(tailFocus.latestActivityMs || 0, l1LatestMs || 0);
-  const staleCheck = detectStaleLedgerBanners(activeContent, { latestActivityMs, nowMs });
-  const staleAlertSection = staleCheck.hasConflict ? `> \u26A0\uFE0F **\u53F0\u8D26\u9648\u65E7\u6A2A\u5E45\u51B2\u7A81\u544A\u8B66\uFF08\u53EA\u8BFB\u63D0\u9192\uFF0C\u4E25\u7981\u64C5\u6539\u6B63\u6587\uFF09**\uFF1A
-${staleCheck.warnings.map((w) => `> - ${w.message}`).join("\n")}` : "";
-  const recentWork = settings?.injectRecentWorkOnCompact ? renderRecentWorkSection(projectRoot, settings.recentWorkMaxItems) : "";
-  const reserveForFooter = footerText ? footerText.length + 4 : 0;
-  let remaining = Math.max(400, totalBudget - zoneAText.length - reserveForFooter);
-  const zoneBParts = [];
-  const pushBounded = (part) => {
-    if (!part) return;
-    if (part.length <= remaining) {
-      zoneBParts.push(part);
-      remaining -= part.length + 2;
-    } else if (remaining > 200) {
-      zoneBParts.push(part.slice(0, remaining - 32) + "\n\u2026\uFF08\u4F59\u90E8\u89C1\u5BF9\u5E94\u539F\u6587\uFF09");
-      remaining = 0;
-    }
-  };
-  pushBounded(staleAlertSection);
-  pushBounded(recentWork);
-  pushBounded(shadowedText);
-  if (extraZoneBSection) pushBounded(extraZoneBSection);
-  const capsuleMinHold = settings?.highFidelityCompact ? Math.min(1800, Math.floor(remaining * 0.35)) : 0;
-  const activeBudget = Math.max(600, remaining - capsuleMinHold);
-  if (activeContent && remaining > 300) {
-    const activeRendered = renderActiveForInjection(activeContent, settings, touchedFiles, {
-      projectRoot,
-      foldDoneOnCompaction: true,
-      maxCharsOverride: activeBudget
-    });
-    pushBounded(activeRendered.body);
-  }
-  if (settings?.highFidelityCompact && remaining > 250) {
-    const capsuleText = renderCapsuleText(
-      conversationId,
-      { ...settings, capsuleMaxChars: Math.min(settings.capsuleMaxChars || 4e3, remaining) },
-      { nowMs, cycleCutoffMs: cycle.lastCompactCycleAt || 0 }
-    );
-    pushBounded(capsuleText);
-  }
-  let merged = [zoneAText, ...zoneBParts, footerText].filter(Boolean).join("\n\n");
-  if (merged.length > totalBudget) {
-    const maxNoFooter = Math.max(600, totalBudget - reserveForFooter - 60);
-    const bodyWithoutFooter = [zoneAText, ...zoneBParts].filter(Boolean).join("\n\n");
-    const clippedBody = bodyWithoutFooter.slice(0, maxNoFooter) + "\n\n> \u2026\uFF08\u5DF2\u6309\u5F53\u524D\u7A97\u53E3\u9884\u7B97\u786C\u9876\u622A\u65AD\uFF1B\u672B\u5C3E 16% \u9EC4\u91D1\u7126\u70B9\u5DF2\u4FDD\u5E95\u4FDD\u7559\uFF0C\u5B8C\u6574\u7EC6\u8282\u8BF7\u7528 `ledger_read` \u6216 `ledger_recall`\uFF09";
-    merged = [clippedBody, footerText].filter(Boolean).join("\n\n");
-  }
-  return {
-    text: merged,
-    tailFocus,
-    staleCheck,
-    zoneAChars: zoneAText.length,
-    tailReserveBudget
-  };
-}
-function renderMemoryMap(projectRoot, status, settings) {
-  const exts = settings.enableExtensions && settings.injectExtensionSummary ? listExtensions(projectRoot).filter((e) => e.injectSummary || e.inject) : [];
-  const lines = [
-    "### \u8BB0\u5FC6\u9762\u5730\u56FE\u4E0E\u9605\u8BFB\u987A\u5E8F",
-    `- **\u9879\u76EE**\uFF1A\`${path15.basename(projectRoot)}\`\uFF08V${status.protocolVersion} \xB7 rev ${status.revision} \xB7 \u6D3B\u8DC3\u53F0\u8D26 ${status.activeLines}/${status.maxActiveLines} \u884C\uFF09`,
-    `- **\u5361\u7247\u5E93**\uFF1A\u51B3\u7B56\u5361 \`decisions/\`\uFF08${status.counts.decisions}\uFF09\xB7 \u76EE\u6807\u6811 \`goals/\`\uFF08${status.counts.goals}\uFF09\xB7 \u7ECF\u9A8C\u6559\u8BAD \`lessons/\`\uFF08${status.counts.lessons}\uFF09\xB7 \u4EA4\u63A5\u5355 \`_handoff/\`\uFF08${status.counts.handoffs}\uFF09`,
-    `- **\u68C0\u7D22\u5165\u53E3**\uFF1A\u5148 \`ledger_search\` \u641C\u5168\u8BB0\u5FC6\u9762\uFF0C\u518D \`ledger_read\` \u8BFB\u539F\u6587\uFF1B\u56DE\u67E5\u88AB\u538B\u6389\u7684\u9010\u5B57\u5386\u53F2\u7528 \`ledger_recall\`\uFF08\u5148 \`mode:"index"\` \u518D \`mode:"events"\`\uFF09\u3002`
-  ];
-  if (exts.length > 0) {
-    lines.push(`- **\u5DF2\u6302\u8F7D\u6269\u5C55\u8BB0\u5FC6**\uFF1A${exts.map((e) => `\`${e.id}\`(${e.mode})`).join(" \xB7 ")}`);
-  }
-  return lines.join("\n");
-}
-function buildSessionStartInjection({ conversationId, cwd, workspacePaths = [] }) {
-  const resolved = resolveProjectRoot({ cwd: cwd || workspacePaths[0], conversationId });
-  const manifest = readManifest(resolved.projectRoot);
-  if (!manifest) {
-    const subs = discoverSubprojects(resolved.projectRoot);
-    if (subs.length > 0) {
-      return [
-        "\u3010\u9879\u76EE\u53F0\u8D26 \xB7 \u603B\u5DE5\u4F5C\u533A\u672A\u9501\u5B9A\u3011",
-        `\u5F53\u524D\u5DE5\u4F5C\u76EE\u5F55 \`${resolved.projectRoot}\` \u672C\u8EAB\u672A\u5EFA\u7ACB\u53F0\u8D26\uFF0C\u4F46\u68C0\u6D4B\u5230\u4EE5\u4E0B\u5DF2\u5EFA\u53F0\u8D26\u7684\u5B50\u9879\u76EE\uFF1A`,
-        ...subs.map((s) => `- \`${s.name}\`\uFF08\`${s.path}\`\uFF09`),
-        "\u8BF7\u5728\u9996\u8F6E\u56DE\u590D\u524D\u5148\u5411\u4F7F\u7528\u8005\u786E\u8BA4\uFF1A\u8981\u9501\u5B9A\u5230\u54EA\u4E2A\u5B50\u9879\u76EE\uFF08\u8C03\u7528 `ledger_lock`\uFF09\u3001\u521D\u59CB\u5316\u5F53\u524D\u76EE\u5F55\uFF08`ledger_init`\uFF09\uFF0C\u8FD8\u662F\u4EC5\u4E3A\u4E00\u6B21\u6027\u6392\u67E5\uFF08`ledger_note`\uFF09\u3002"
-      ].join("\n");
-    }
-    return [
-      "\u3010\u9879\u76EE\u53F0\u8D26 \xB7 \u5C1A\u672A\u521D\u59CB\u5316\u3011",
-      `\u5F53\u524D\u76EE\u5F55 \`${resolved.projectRoot}\` \u5C1A\u672A\u5EFA\u7ACB\u9879\u76EE\u53F0\u8D26\u3002`,
-      "\u82E5\u4F7F\u7528\u8005\u51C6\u5907\u5728\u6B64\u957F\u671F\u63A8\u8FDB\u9879\u76EE\uFF0C\u8BF7\u5148\u5411\u4F7F\u7528\u8005\u786E\u8BA4\u662F\u5426\u8C03\u7528 `ledger_init` \u5EFA\u7ACB V3 \u53F0\u8D26\uFF08\u63D2\u4EF6\u4E0D\u4F1A\u64C5\u81EA\u521B\u5EFA\uFF09\uFF1B\u82E5\u4EC5\u4E3A\u4E00\u6B21\u6027\u6392\u67E5\uFF0C\u53EF\u7528 `ledger_note`\u3002"
-    ].join("\n");
-  }
-  const status = getProjectStatus(resolved.projectRoot, conversationId);
-  const settings = resolveEffectiveSettings(manifest);
-  const activeDoc = readCoreDocument(resolved.projectRoot, "active");
-  const injectedActive = renderActiveForInjection(activeDoc.content, settings, [], { projectRoot: resolved.projectRoot });
-  const sections = [
-    `\u3010\u9879\u76EE\u53F0\u8D26 \xB7 \u5F00\u5C40\u6CE8\u5165\uFF08${path15.basename(resolved.projectRoot)} \xB7 rev ${status.revision}\uFF09\u3011`,
-    injectedActive.body
-  ];
-  if (settings.injectMemoryMap) {
-    sections.push(renderMemoryMap(resolved.projectRoot, status, settings));
-  }
-  if (settings.fileAnchor) {
-    const surfaceMap = renderSurfaceMap(resolved.projectRoot, { limit: 8 });
-    if (surfaceMap) sections.push(surfaceMap);
-  }
-  if (settings.injectGoalsSummary && status.counts.goals > 0) {
-    const gt = renderGoalTree(resolved.projectRoot);
-    sections.push(`### \u76EE\u6807\u6811\u6458\u8981
-${gt.markdown}`);
-  }
-  const handoff = getLatestHandoff(resolved.projectRoot);
-  if (handoff) {
-    sections.push(`### \u6700\u65B0\u4EA4\u63A5\u5355\u6307\u9488
-- \u6587\u4EF6\uFF1A\`${handoff.relPath}\`\uFF08\u5982\u9700\u5168\u6587\u8BF7\u7528 \`ledger_read\`\uFF09`);
-  }
-  if (settings.injectRecentWorkOnCompact) {
-    const recent = renderRecentWorkSection(resolved.projectRoot, settings.recentWorkMaxItems);
-    if (recent) sections.push(recent);
-  }
-  const shadowedOnStart = renderShadowedIndex(conversationId, {
-    maxShown: settings.shadowedIndexMax || 12
-  });
-  if (shadowedOnStart) sections.push(shadowedOnStart);
-  const capPrompt = renderUnenabledCapabilitiesAndUpgrade(resolved.projectRoot, manifest);
-  if (capPrompt) sections.push(capPrompt);
-  const nowMs = Date.now();
-  const l1LatestMs = getLatestActivityTimestampMs(resolved.projectRoot);
-  const capTsMs = (() => {
-    const u = loadCapsule(conversationId)?.updatedAt;
-    const ms = u ? Date.parse(String(u).replace(" ", "T")) : 0;
-    return Number.isFinite(ms) ? ms : 0;
-  })();
-  const latestRefMs = Math.max(l1LatestMs, capTsMs);
-  const staleCheck = detectStaleLedgerBanners(activeDoc.content, { latestActivityMs: latestRefMs, nowMs });
-  if (staleCheck.hasConflict) {
-    sections.push(
-      `> \u26A0\uFE0F **\u53F0\u8D26\u9648\u65E7\u6A2A\u5E45\u51B2\u7A81\u544A\u8B66\uFF08\u53EA\u8BFB\u63D0\u9192\uFF0C\u4E25\u7981\u64C5\u6539\u6B63\u6587\uFF09**\uFF1A
-${staleCheck.warnings.map((w) => `> - ${w.message}`).join("\n")}`
-    );
-  }
-  const hasGap = latestRefMs > 0 && nowMs - latestRefMs > 2 * 3600 * 1e3;
-  if (handoff || shadowedOnStart || hasGap) {
-    const gapDesc = handoff ? `\u6700\u65B0\u4EA4\u63A5\u5355 ${handoff.fileName}` : hasGap ? `\u8DDD\u4E0A\u6B21\u6D3B\u8DC3\u5DF2\u8FC7\u53BB ${formatTimeAgo(latestRefMs, nowMs)}` : "\u5DF2\u6709\u5386\u53F2\u88AB\u538B\u6BB5\u8BB0\u5F55";
-    sections.push(renderPostCompactionFourQuestions({ isSessionStart: true, gapDesc }));
-  }
-  if (settings.injectSettingsSnapshot) {
-    sections.push(
-      `> \u2699\uFE0F \u5F53\u524D\u751F\u6548\u8BBE\u7F6E\uFF08\u4F18\u5148\u7EA7\uFF1A${settings.settingPrecedence}\uFF09\uFF1A\u884C\u6570\u4E0A\u9650 ${settings.maxActiveLines} \xB7 \u533A\u5757\u6CE8\u5165 ${settings.blockInjection ? `\u5F00\uFF08\u9608\u503C ${settings.weightMustInject}\uFF09` : "\u5173"} \xB7 \u8B66\u6212\u6C34\u4F4D ${Math.round((settings.highFidelityCompactRatio || 0.9) * 100)}% \xB7 \u5C3E\u7F6E\u56DE\u67E5 ${settings.epilogueHook ? "\u5F00" : "\u5173"} \xB7 Stop\u5F3A\u8FFD\u56DE ${settings.stopRecoveryGate ? "\u5F00" : "\u5173"}`
-    );
-  }
-  const fullText = sections.join("\n\n");
-  const st = loadSessionState(conversationId);
-  st.lastInjectedHash = fnv1a(activeDoc.content);
-  st.lastRevision = status.revision;
-  st.lastBroadcastSeq = getSettingsBroadcast().seq || 0;
-  saveSessionState(conversationId, st);
-  return fullText;
-}
-function buildPreInvocationInjection({
-  conversationId,
-  cwd,
-  workspacePaths = [],
-  transcriptPath = null,
-  platform = null,
-  outMeta = null
-}) {
-  const resolved = resolveProjectRoot({ cwd: cwd || workspacePaths[0], conversationId, platform });
-  const manifest = readManifest(resolved.projectRoot);
-  if (!manifest) return null;
-  const status = getProjectStatus(resolved.projectRoot, conversationId);
-  const settings = resolveEffectiveSettings(manifest);
-  const st = loadSessionState(conversationId);
-  const activeDoc = readCoreDocument(resolved.projectRoot, "active");
-  const curHash = fnv1a(activeDoc.content);
-  const pieces = [];
-  const pressure = estimateTranscriptPressure(transcriptPath, settings.estimatedContextChars, {
-    compactionLimitTokens: settings.compactionLimitTokens || null
-  });
-  const curCompactCount = pressure.compactCount || 0;
-  const prevCompactCount = st.lastCompactCount || 0;
-  const curTokens = pressure.mode === "tokens" ? pressure.activeContextTokens || 0 : 0;
-  const prevTokens = st.lastObservedTokens || 0;
-  const tokenDropDetected = prevTokens >= 1e5 && curTokens > 0 && curTokens <= prevTokens * 0.55;
-  const justCompacted = pressure.available && (curCompactCount > prevCompactCount || tokenDropDetected || pressure.compactDetected && !st.lastCompactDetected && prevCompactCount === 0);
-  if (outMeta && typeof outMeta === "object") {
-    outMeta.justCompacted = Boolean(justCompacted);
-  }
-  if (curTokens > 0) st.lastObservedTokens = curTokens;
-  if (justCompacted) {
-    st.lastCompactDetected = true;
-    st.lastCompactCount = Math.max(curCompactCount, prevCompactCount + 1);
-    st.firedPressureTiers = [];
-    const compactSource = pressure.lastCompactKind === "manual" ? "manual:slash-compact" : tokenDropDetected ? "auto:token-drop" : "auto:official-captured";
-    const compactOutcome = runHighFidelityCompaction({
-      projectRoot: resolved.projectRoot,
-      conversationId,
-      source: compactSource,
-      transcriptPath,
-      previousTokens: prevTokens
-    });
-    const limitTok = pressure.compactionLimitTokens || 256e3;
-    const budgetChars = settings.reinjectMaxChars > 0 ? settings.reinjectMaxChars : limitTok <= 3e5 ? 6e3 : limitTok <= 6e5 ? 1e4 : 14e3;
-    const shadowedText = compactOutcome?.shadowedMarkdown || renderShadowedIndex(conversationId, { transcriptPath, maxShown: settings.shadowedIndexMax || 12 });
-    const effectiveSettings = limitTok <= 3e5 ? { ...settings, blockInjection: true } : settings;
-    const assembled = assemblePostCompactionContext({
-      projectRoot: resolved.projectRoot,
-      conversationId,
-      revision: status.revision,
-      settings: effectiveSettings,
-      platform,
-      budgetChars,
-      transcriptPath,
-      activeContent: activeDoc.content,
-      shadowedText,
-      touchedFiles: st.touchedFilesThisTurn,
-      justCompacted: true
-    });
-    pieces.push(assembled.text);
-    st.lastInjectedHash = curHash;
-    st.lastRevision = status.revision;
-  } else if (st.lastInjectedHash !== curHash || st.lastRevision !== status.revision) {
-    const selfWritten = Boolean(conversationId) && manifest.lastWriterConversationId && manifest.lastWriterConversationId === conversationId && st.lastRevision !== null;
-    if (selfWritten) {
-      const compactShadow = renderShadowedIndex(conversationId, { compact: true });
-      pieces.push(
-        `\u3010\u9879\u76EE\u53F0\u8D26 \xB7 \u77ED\u7248\u540C\u6B65\uFF08rev ${st.lastRevision} \u2192 ${status.revision}\uFF09\u3011\u672C\u8F6E\u53D8\u66F4\u7531\u5F53\u524D\u4F1A\u8BDD\u521A\u5199\u5165\uFF0C\u6B63\u6587\u5DF2\u7565\u53BB\u4EE5\u8282\u7701\u4E0A\u4E0B\u6587\uFF08\u590D\u6838\u8BF7\u7528 \`ledger_read\`\uFF09\u3002` + (compactShadow ? `
-${compactShadow}` : "")
-      );
-    } else {
-      pieces.push(`\u3010\u9879\u76EE\u53F0\u8D26 \xB7 \u53D8\u66F4\u540C\u6B65\uFF08rev ${st.lastRevision ?? "?"} \u2192 ${status.revision}\uFF09\u3011`);
-      pieces.push(
-        renderActiveForInjection(activeDoc.content, settings, st.touchedFilesThisTurn, {
-          projectRoot: resolved.projectRoot
-        }).body
-      );
-    }
-    st.lastInjectedHash = curHash;
-    st.lastRevision = status.revision;
-  }
-  const broadcast = getSettingsBroadcast();
-  if ((broadcast.seq || 0) > (st.lastBroadcastSeq || 0)) {
-    const diffSummary = Array.isArray(broadcast.changes) && broadcast.changes.length > 0 ? broadcast.changes.map((c) => `${c.label}: ${c.from} \u2192 ${c.to}`).join("\uFF1B") : "\u4F7F\u7528\u8005\u4E3B\u52A8\u63A8\u9001\u4E86\u6700\u65B0\u9762\u677F\u914D\u7F6E";
-    pieces.push(
-      `> \u2699\uFE0F **\u8BBE\u7F6E\u5DF2\u66F4\u65B0\uFF08\u5E7F\u64AD #${broadcast.seq}\uFF09**\uFF1A${diffSummary}\u3002\u5F53\u524D\u751F\u6548\uFF1A\u884C\u6570\u4E0A\u9650 ${settings.maxActiveLines} \xB7 \u533A\u5757\u6CE8\u5165 ${settings.blockInjection ? "\u5F00" : "\u5173"} \xB7 \u538B\u7F29\u7EBF ${settings.compactionLimitTokens || "\u81EA\u52A8"} \xB7 Stop\u5F3A\u8FFD\u56DE ${settings.stopRecoveryGate ? "\u5F00" : "\u5173"}\u3002`
-    );
-    st.lastBroadcastSeq = broadcast.seq;
-  }
-  const nudgeMin = Number(settings.nudgeMinRatio ?? 0.15);
-  if (pressure.available && settings.autoCompact && pressure.ratio >= nudgeMin) {
-    const srcLabel = pressure.compactionLimitSource === "configured" ? "\u9762\u677F\u914D\u7F6E" : pressure.compactionLimitSource === "patch-manifest" ? "\u8865\u4E01\u6E05\u5355" : pressure.compactionLimitSource === "measured-checkpoint" ? "\u5B9E\u6D4B\u538B\u7F29\u7EBF" : "\u7A97\u53E3\u57FA\u7EBF";
-    const detail = pressure.mode === "tokens" ? `\u4E0A\u4E0B\u6587\u6C34\u4F4D\u5DF2\u8FBE **${pressure.percent}%**\uFF08${pressure.activeContextTokens.toLocaleString()} / ${pressure.compactionLimitTokens.toLocaleString()} tokens [${srcLabel}]\uFF0C\u6A21\u578B \`${pressure.model || "unknown"}\`\uFF0C\u7F13\u5B58\u547D\u4E2D ${pressure.cacheHitPercent}%\uFF09` : `\u4E0A\u4E0B\u6587\u4F30\u7B97\u6C34\u4F4D\u5DF2\u8FBE **${pressure.percent}%**`;
-    const highRatio = Number(settings.highFidelityCompactRatio || 0.9);
-    const tierValues = normalizePressureTiers(settings.pressureTiers, [0.3, 0.5, highRatio]);
-    const highTierVal = Math.max(highRatio, tierValues[tierValues.length - 1] || highRatio);
-    const gateCheck = evaluateCompactionGate(conversationId, settings);
-    let preSolidifyNote = "";
-    const highTierId = `tier-${Math.round(highTierVal * 100)}`;
-    if (pressure.ratio >= highTierVal && !st.firedPressureTiers.includes(highTierId) && settings.highFidelityCompact) {
-      const preRes = runHighFidelityCompaction({
-        projectRoot: resolved.projectRoot,
-        conversationId,
-        source: "auto:90%",
-        transcriptPath
-      });
-      if (preRes?.capsuleArtifact?.ok) {
-        preSolidifyNote = `\uFF08\u4FDD\u9669\u9010\u5B57\u80F6\u56CA\u5DF2\u63D0\u524D\u843D\u76D8\uFF1A\`${preRes.capsuleArtifact.capRelFromProj}\`\uFF09`;
-      }
-    }
-    const missingHint = gateCheck.missing.length > 0 ? `\u672C\u5468\u671F\u5C1A\u7F3A\uFF1A${gateCheck.missing.join(" + ")}\u3002` : "\u672C\u5468\u671F\u843D\u76D8\u4E0E\u5206\u6D41\u5DF2\u9F50\u5907\u3002";
-    const descValues = Array.from(/* @__PURE__ */ new Set([...tierValues, highTierVal])).sort((a, b) => b - a);
-    const tiers = descValues.map((val, idx) => {
-      const pct = Math.round(val * 100);
-      const id = `tier-${pct}`;
-      const isHighest = idx === 0;
-      const msg = isHighest ? `${detail}\uFF08\u2265 ${pct}%\uFF09\uFF1A\u4E34\u8FD1\u5B98\u65B9\u538B\u7F29\u7EBF\uFF0C${missingHint}\u8BF7\u4F18\u5148\u5B8C\u6210 \`ledger_write\` + \`ledger_log_write\` + \`ledger_triage\` \u843D\u76D8${preSolidifyNote}\uFF1B\u65E0\u9700\u63D0\u524D\u624B\u52A8\u538B\u7F29\uFF0C\u5B98\u65B9\u81EA\u52A8\u538B\u7F29\u540E\u63D2\u4EF6\u5C06\u6309\u5F53\u524D\u7A97\u53E3\u9884\u7B97\u81EA\u52A8\u91CD\u6CE8\u6838\u5FC3\u8BB0\u5FC6\u4E0E\u88AB\u538B\u6BB5\u8DEF\u6807\u3002` : val >= 0.5 ? `${detail}\uFF08\u2265 ${pct}%\uFF09\uFF1A\u5EFA\u8BAE\u672C\u56DE\u5408\u987A\u624B\u6574\u7406\u53F0\u8D26\u8FDB\u5C55\u5E76\u6267\u884C\u4E00\u6B21 \`ledger_triage\` \u5206\u6D41\u3002` : `${detail}\uFF08\u2265 ${pct}%\uFF09\uFF1A\u53EF\u987A\u624B\u5C06\u9636\u6BB5\u7ED3\u8BBA\u56FA\u5316\u8FDB\u53F0\u8D26\u6216\u51B3\u7B56\u5361\u3002`;
-      return { id, ratio: val, msg };
-    });
-    for (let i = 0; i < tiers.length; i++) {
-      const t = tiers[i];
-      if (pressure.ratio >= t.ratio && !st.firedPressureTiers.includes(t.id)) {
-        for (let j = i; j < tiers.length; j++) {
-          if (!st.firedPressureTiers.includes(tiers[j].id)) {
-            st.firedPressureTiers.push(tiers[j].id);
-          }
+    const status = new ParseStatus();
+    let ctx = void 0;
+    for (const check2 of this._def.checks) {
+      if (check2.kind === "min") {
+        if (input.data.length < check2.value) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.too_small,
+            minimum: check2.value,
+            type: "string",
+            inclusive: true,
+            exact: false,
+            message: check2.message
+          });
+          status.dirty();
         }
-        pieces.push(`> \u26A0\uFE0F **\u6C34\u4F4D\u63D0\u9192**\uFF1A${t.msg}`);
-        break;
+      } else if (check2.kind === "max") {
+        if (input.data.length > check2.value) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.too_big,
+            maximum: check2.value,
+            type: "string",
+            inclusive: true,
+            exact: false,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "length") {
+        const tooBig = input.data.length > check2.value;
+        const tooSmall = input.data.length < check2.value;
+        if (tooBig || tooSmall) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          if (tooBig) {
+            addIssueToContext(ctx, {
+              code: ZodIssueCode.too_big,
+              maximum: check2.value,
+              type: "string",
+              inclusive: true,
+              exact: true,
+              message: check2.message
+            });
+          } else if (tooSmall) {
+            addIssueToContext(ctx, {
+              code: ZodIssueCode.too_small,
+              minimum: check2.value,
+              type: "string",
+              inclusive: true,
+              exact: true,
+              message: check2.message
+            });
+          }
+          status.dirty();
+        }
+      } else if (check2.kind === "email") {
+        if (!emailRegex.test(input.data)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            validation: "email",
+            code: ZodIssueCode.invalid_string,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "emoji") {
+        if (!emojiRegex) {
+          emojiRegex = new RegExp(_emojiRegex, "u");
+        }
+        if (!emojiRegex.test(input.data)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            validation: "emoji",
+            code: ZodIssueCode.invalid_string,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "uuid") {
+        if (!uuidRegex.test(input.data)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            validation: "uuid",
+            code: ZodIssueCode.invalid_string,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "nanoid") {
+        if (!nanoidRegex.test(input.data)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            validation: "nanoid",
+            code: ZodIssueCode.invalid_string,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "cuid") {
+        if (!cuidRegex.test(input.data)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            validation: "cuid",
+            code: ZodIssueCode.invalid_string,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "cuid2") {
+        if (!cuid2Regex.test(input.data)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            validation: "cuid2",
+            code: ZodIssueCode.invalid_string,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "ulid") {
+        if (!ulidRegex.test(input.data)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            validation: "ulid",
+            code: ZodIssueCode.invalid_string,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "url") {
+        try {
+          new URL(input.data);
+        } catch {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            validation: "url",
+            code: ZodIssueCode.invalid_string,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "regex") {
+        check2.regex.lastIndex = 0;
+        const testResult = check2.regex.test(input.data);
+        if (!testResult) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            validation: "regex",
+            code: ZodIssueCode.invalid_string,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "trim") {
+        input.data = input.data.trim();
+      } else if (check2.kind === "includes") {
+        if (!input.data.includes(check2.value, check2.position)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.invalid_string,
+            validation: { includes: check2.value, position: check2.position },
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "toLowerCase") {
+        input.data = input.data.toLowerCase();
+      } else if (check2.kind === "toUpperCase") {
+        input.data = input.data.toUpperCase();
+      } else if (check2.kind === "startsWith") {
+        if (!input.data.startsWith(check2.value)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.invalid_string,
+            validation: { startsWith: check2.value },
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "endsWith") {
+        if (!input.data.endsWith(check2.value)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.invalid_string,
+            validation: { endsWith: check2.value },
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "datetime") {
+        const regex = datetimeRegex(check2);
+        if (!regex.test(input.data)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.invalid_string,
+            validation: "datetime",
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "date") {
+        const regex = dateRegex;
+        if (!regex.test(input.data)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.invalid_string,
+            validation: "date",
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "time") {
+        const regex = timeRegex(check2);
+        if (!regex.test(input.data)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.invalid_string,
+            validation: "time",
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "duration") {
+        if (!durationRegex.test(input.data)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            validation: "duration",
+            code: ZodIssueCode.invalid_string,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "ip") {
+        if (!isValidIP(input.data, check2.version)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            validation: "ip",
+            code: ZodIssueCode.invalid_string,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "jwt") {
+        if (!isValidJWT2(input.data, check2.alg)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            validation: "jwt",
+            code: ZodIssueCode.invalid_string,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "cidr") {
+        if (!isValidCidr(input.data, check2.version)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            validation: "cidr",
+            code: ZodIssueCode.invalid_string,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "base64") {
+        if (!base64Regex.test(input.data)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            validation: "base64",
+            code: ZodIssueCode.invalid_string,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "base64url") {
+        if (!base64urlRegex.test(input.data)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            validation: "base64url",
+            code: ZodIssueCode.invalid_string,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else {
+        util.assertNever(check2);
+      }
+    }
+    return { status: status.value, value: input.data };
+  }
+  _regex(regex, validation, message) {
+    return this.refinement((data) => regex.test(data), {
+      validation,
+      code: ZodIssueCode.invalid_string,
+      ...errorUtil.errToObj(message)
+    });
+  }
+  _addCheck(check2) {
+    return new _ZodString2({
+      ...this._def,
+      checks: [...this._def.checks, check2]
+    });
+  }
+  email(message) {
+    return this._addCheck({ kind: "email", ...errorUtil.errToObj(message) });
+  }
+  url(message) {
+    return this._addCheck({ kind: "url", ...errorUtil.errToObj(message) });
+  }
+  emoji(message) {
+    return this._addCheck({ kind: "emoji", ...errorUtil.errToObj(message) });
+  }
+  uuid(message) {
+    return this._addCheck({ kind: "uuid", ...errorUtil.errToObj(message) });
+  }
+  nanoid(message) {
+    return this._addCheck({ kind: "nanoid", ...errorUtil.errToObj(message) });
+  }
+  cuid(message) {
+    return this._addCheck({ kind: "cuid", ...errorUtil.errToObj(message) });
+  }
+  cuid2(message) {
+    return this._addCheck({ kind: "cuid2", ...errorUtil.errToObj(message) });
+  }
+  ulid(message) {
+    return this._addCheck({ kind: "ulid", ...errorUtil.errToObj(message) });
+  }
+  base64(message) {
+    return this._addCheck({ kind: "base64", ...errorUtil.errToObj(message) });
+  }
+  base64url(message) {
+    return this._addCheck({
+      kind: "base64url",
+      ...errorUtil.errToObj(message)
+    });
+  }
+  jwt(options) {
+    return this._addCheck({ kind: "jwt", ...errorUtil.errToObj(options) });
+  }
+  ip(options) {
+    return this._addCheck({ kind: "ip", ...errorUtil.errToObj(options) });
+  }
+  cidr(options) {
+    return this._addCheck({ kind: "cidr", ...errorUtil.errToObj(options) });
+  }
+  datetime(options) {
+    if (typeof options === "string") {
+      return this._addCheck({
+        kind: "datetime",
+        precision: null,
+        offset: false,
+        local: false,
+        message: options
+      });
+    }
+    return this._addCheck({
+      kind: "datetime",
+      precision: typeof options?.precision === "undefined" ? null : options?.precision,
+      offset: options?.offset ?? false,
+      local: options?.local ?? false,
+      ...errorUtil.errToObj(options?.message)
+    });
+  }
+  date(message) {
+    return this._addCheck({ kind: "date", message });
+  }
+  time(options) {
+    if (typeof options === "string") {
+      return this._addCheck({
+        kind: "time",
+        precision: null,
+        message: options
+      });
+    }
+    return this._addCheck({
+      kind: "time",
+      precision: typeof options?.precision === "undefined" ? null : options?.precision,
+      ...errorUtil.errToObj(options?.message)
+    });
+  }
+  duration(message) {
+    return this._addCheck({ kind: "duration", ...errorUtil.errToObj(message) });
+  }
+  regex(regex, message) {
+    return this._addCheck({
+      kind: "regex",
+      regex,
+      ...errorUtil.errToObj(message)
+    });
+  }
+  includes(value, options) {
+    return this._addCheck({
+      kind: "includes",
+      value,
+      position: options?.position,
+      ...errorUtil.errToObj(options?.message)
+    });
+  }
+  startsWith(value, message) {
+    return this._addCheck({
+      kind: "startsWith",
+      value,
+      ...errorUtil.errToObj(message)
+    });
+  }
+  endsWith(value, message) {
+    return this._addCheck({
+      kind: "endsWith",
+      value,
+      ...errorUtil.errToObj(message)
+    });
+  }
+  min(minLength, message) {
+    return this._addCheck({
+      kind: "min",
+      value: minLength,
+      ...errorUtil.errToObj(message)
+    });
+  }
+  max(maxLength, message) {
+    return this._addCheck({
+      kind: "max",
+      value: maxLength,
+      ...errorUtil.errToObj(message)
+    });
+  }
+  length(len, message) {
+    return this._addCheck({
+      kind: "length",
+      value: len,
+      ...errorUtil.errToObj(message)
+    });
+  }
+  /**
+   * Equivalent to `.min(1)`
+   */
+  nonempty(message) {
+    return this.min(1, errorUtil.errToObj(message));
+  }
+  trim() {
+    return new _ZodString2({
+      ...this._def,
+      checks: [...this._def.checks, { kind: "trim" }]
+    });
+  }
+  toLowerCase() {
+    return new _ZodString2({
+      ...this._def,
+      checks: [...this._def.checks, { kind: "toLowerCase" }]
+    });
+  }
+  toUpperCase() {
+    return new _ZodString2({
+      ...this._def,
+      checks: [...this._def.checks, { kind: "toUpperCase" }]
+    });
+  }
+  get isDatetime() {
+    return !!this._def.checks.find((ch) => ch.kind === "datetime");
+  }
+  get isDate() {
+    return !!this._def.checks.find((ch) => ch.kind === "date");
+  }
+  get isTime() {
+    return !!this._def.checks.find((ch) => ch.kind === "time");
+  }
+  get isDuration() {
+    return !!this._def.checks.find((ch) => ch.kind === "duration");
+  }
+  get isEmail() {
+    return !!this._def.checks.find((ch) => ch.kind === "email");
+  }
+  get isURL() {
+    return !!this._def.checks.find((ch) => ch.kind === "url");
+  }
+  get isEmoji() {
+    return !!this._def.checks.find((ch) => ch.kind === "emoji");
+  }
+  get isUUID() {
+    return !!this._def.checks.find((ch) => ch.kind === "uuid");
+  }
+  get isNANOID() {
+    return !!this._def.checks.find((ch) => ch.kind === "nanoid");
+  }
+  get isCUID() {
+    return !!this._def.checks.find((ch) => ch.kind === "cuid");
+  }
+  get isCUID2() {
+    return !!this._def.checks.find((ch) => ch.kind === "cuid2");
+  }
+  get isULID() {
+    return !!this._def.checks.find((ch) => ch.kind === "ulid");
+  }
+  get isIP() {
+    return !!this._def.checks.find((ch) => ch.kind === "ip");
+  }
+  get isCIDR() {
+    return !!this._def.checks.find((ch) => ch.kind === "cidr");
+  }
+  get isBase64() {
+    return !!this._def.checks.find((ch) => ch.kind === "base64");
+  }
+  get isBase64url() {
+    return !!this._def.checks.find((ch) => ch.kind === "base64url");
+  }
+  get minLength() {
+    let min = null;
+    for (const ch of this._def.checks) {
+      if (ch.kind === "min") {
+        if (min === null || ch.value > min)
+          min = ch.value;
+      }
+    }
+    return min;
+  }
+  get maxLength() {
+    let max = null;
+    for (const ch of this._def.checks) {
+      if (ch.kind === "max") {
+        if (max === null || ch.value < max)
+          max = ch.value;
+      }
+    }
+    return max;
+  }
+};
+ZodString2.create = (params) => {
+  return new ZodString2({
+    checks: [],
+    typeName: ZodFirstPartyTypeKind.ZodString,
+    coerce: params?.coerce ?? false,
+    ...processCreateParams(params)
+  });
+};
+function floatSafeRemainder2(val, step) {
+  const valDecCount = (val.toString().split(".")[1] || "").length;
+  const stepDecCount = (step.toString().split(".")[1] || "").length;
+  const decCount = valDecCount > stepDecCount ? valDecCount : stepDecCount;
+  const valInt = Number.parseInt(val.toFixed(decCount).replace(".", ""));
+  const stepInt = Number.parseInt(step.toFixed(decCount).replace(".", ""));
+  return valInt % stepInt / 10 ** decCount;
+}
+var ZodNumber2 = class _ZodNumber extends ZodType2 {
+  constructor() {
+    super(...arguments);
+    this.min = this.gte;
+    this.max = this.lte;
+    this.step = this.multipleOf;
+  }
+  _parse(input) {
+    if (this._def.coerce) {
+      input.data = Number(input.data);
+    }
+    const parsedType2 = this._getType(input);
+    if (parsedType2 !== ZodParsedType.number) {
+      const ctx2 = this._getOrReturnCtx(input);
+      addIssueToContext(ctx2, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.number,
+        received: ctx2.parsedType
+      });
+      return INVALID;
+    }
+    let ctx = void 0;
+    const status = new ParseStatus();
+    for (const check2 of this._def.checks) {
+      if (check2.kind === "int") {
+        if (!util.isInteger(input.data)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.invalid_type,
+            expected: "integer",
+            received: "float",
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "min") {
+        const tooSmall = check2.inclusive ? input.data < check2.value : input.data <= check2.value;
+        if (tooSmall) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.too_small,
+            minimum: check2.value,
+            type: "number",
+            inclusive: check2.inclusive,
+            exact: false,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "max") {
+        const tooBig = check2.inclusive ? input.data > check2.value : input.data >= check2.value;
+        if (tooBig) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.too_big,
+            maximum: check2.value,
+            type: "number",
+            inclusive: check2.inclusive,
+            exact: false,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "multipleOf") {
+        if (floatSafeRemainder2(input.data, check2.value) !== 0) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.not_multiple_of,
+            multipleOf: check2.value,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "finite") {
+        if (!Number.isFinite(input.data)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.not_finite,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else {
+        util.assertNever(check2);
+      }
+    }
+    return { status: status.value, value: input.data };
+  }
+  gte(value, message) {
+    return this.setLimit("min", value, true, errorUtil.toString(message));
+  }
+  gt(value, message) {
+    return this.setLimit("min", value, false, errorUtil.toString(message));
+  }
+  lte(value, message) {
+    return this.setLimit("max", value, true, errorUtil.toString(message));
+  }
+  lt(value, message) {
+    return this.setLimit("max", value, false, errorUtil.toString(message));
+  }
+  setLimit(kind, value, inclusive, message) {
+    return new _ZodNumber({
+      ...this._def,
+      checks: [
+        ...this._def.checks,
+        {
+          kind,
+          value,
+          inclusive,
+          message: errorUtil.toString(message)
+        }
+      ]
+    });
+  }
+  _addCheck(check2) {
+    return new _ZodNumber({
+      ...this._def,
+      checks: [...this._def.checks, check2]
+    });
+  }
+  int(message) {
+    return this._addCheck({
+      kind: "int",
+      message: errorUtil.toString(message)
+    });
+  }
+  positive(message) {
+    return this._addCheck({
+      kind: "min",
+      value: 0,
+      inclusive: false,
+      message: errorUtil.toString(message)
+    });
+  }
+  negative(message) {
+    return this._addCheck({
+      kind: "max",
+      value: 0,
+      inclusive: false,
+      message: errorUtil.toString(message)
+    });
+  }
+  nonpositive(message) {
+    return this._addCheck({
+      kind: "max",
+      value: 0,
+      inclusive: true,
+      message: errorUtil.toString(message)
+    });
+  }
+  nonnegative(message) {
+    return this._addCheck({
+      kind: "min",
+      value: 0,
+      inclusive: true,
+      message: errorUtil.toString(message)
+    });
+  }
+  multipleOf(value, message) {
+    return this._addCheck({
+      kind: "multipleOf",
+      value,
+      message: errorUtil.toString(message)
+    });
+  }
+  finite(message) {
+    return this._addCheck({
+      kind: "finite",
+      message: errorUtil.toString(message)
+    });
+  }
+  safe(message) {
+    return this._addCheck({
+      kind: "min",
+      inclusive: true,
+      value: Number.MIN_SAFE_INTEGER,
+      message: errorUtil.toString(message)
+    })._addCheck({
+      kind: "max",
+      inclusive: true,
+      value: Number.MAX_SAFE_INTEGER,
+      message: errorUtil.toString(message)
+    });
+  }
+  get minValue() {
+    let min = null;
+    for (const ch of this._def.checks) {
+      if (ch.kind === "min") {
+        if (min === null || ch.value > min)
+          min = ch.value;
+      }
+    }
+    return min;
+  }
+  get maxValue() {
+    let max = null;
+    for (const ch of this._def.checks) {
+      if (ch.kind === "max") {
+        if (max === null || ch.value < max)
+          max = ch.value;
+      }
+    }
+    return max;
+  }
+  get isInt() {
+    return !!this._def.checks.find((ch) => ch.kind === "int" || ch.kind === "multipleOf" && util.isInteger(ch.value));
+  }
+  get isFinite() {
+    let max = null;
+    let min = null;
+    for (const ch of this._def.checks) {
+      if (ch.kind === "finite" || ch.kind === "int" || ch.kind === "multipleOf") {
+        return true;
+      } else if (ch.kind === "min") {
+        if (min === null || ch.value > min)
+          min = ch.value;
+      } else if (ch.kind === "max") {
+        if (max === null || ch.value < max)
+          max = ch.value;
+      }
+    }
+    return Number.isFinite(min) && Number.isFinite(max);
+  }
+};
+ZodNumber2.create = (params) => {
+  return new ZodNumber2({
+    checks: [],
+    typeName: ZodFirstPartyTypeKind.ZodNumber,
+    coerce: params?.coerce || false,
+    ...processCreateParams(params)
+  });
+};
+var ZodBigInt = class _ZodBigInt extends ZodType2 {
+  constructor() {
+    super(...arguments);
+    this.min = this.gte;
+    this.max = this.lte;
+  }
+  _parse(input) {
+    if (this._def.coerce) {
+      try {
+        input.data = BigInt(input.data);
+      } catch {
+        return this._getInvalidInput(input);
+      }
+    }
+    const parsedType2 = this._getType(input);
+    if (parsedType2 !== ZodParsedType.bigint) {
+      return this._getInvalidInput(input);
+    }
+    let ctx = void 0;
+    const status = new ParseStatus();
+    for (const check2 of this._def.checks) {
+      if (check2.kind === "min") {
+        const tooSmall = check2.inclusive ? input.data < check2.value : input.data <= check2.value;
+        if (tooSmall) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.too_small,
+            type: "bigint",
+            minimum: check2.value,
+            inclusive: check2.inclusive,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "max") {
+        const tooBig = check2.inclusive ? input.data > check2.value : input.data >= check2.value;
+        if (tooBig) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.too_big,
+            type: "bigint",
+            maximum: check2.value,
+            inclusive: check2.inclusive,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "multipleOf") {
+        if (input.data % check2.value !== BigInt(0)) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.not_multiple_of,
+            multipleOf: check2.value,
+            message: check2.message
+          });
+          status.dirty();
+        }
+      } else {
+        util.assertNever(check2);
+      }
+    }
+    return { status: status.value, value: input.data };
+  }
+  _getInvalidInput(input) {
+    const ctx = this._getOrReturnCtx(input);
+    addIssueToContext(ctx, {
+      code: ZodIssueCode.invalid_type,
+      expected: ZodParsedType.bigint,
+      received: ctx.parsedType
+    });
+    return INVALID;
+  }
+  gte(value, message) {
+    return this.setLimit("min", value, true, errorUtil.toString(message));
+  }
+  gt(value, message) {
+    return this.setLimit("min", value, false, errorUtil.toString(message));
+  }
+  lte(value, message) {
+    return this.setLimit("max", value, true, errorUtil.toString(message));
+  }
+  lt(value, message) {
+    return this.setLimit("max", value, false, errorUtil.toString(message));
+  }
+  setLimit(kind, value, inclusive, message) {
+    return new _ZodBigInt({
+      ...this._def,
+      checks: [
+        ...this._def.checks,
+        {
+          kind,
+          value,
+          inclusive,
+          message: errorUtil.toString(message)
+        }
+      ]
+    });
+  }
+  _addCheck(check2) {
+    return new _ZodBigInt({
+      ...this._def,
+      checks: [...this._def.checks, check2]
+    });
+  }
+  positive(message) {
+    return this._addCheck({
+      kind: "min",
+      value: BigInt(0),
+      inclusive: false,
+      message: errorUtil.toString(message)
+    });
+  }
+  negative(message) {
+    return this._addCheck({
+      kind: "max",
+      value: BigInt(0),
+      inclusive: false,
+      message: errorUtil.toString(message)
+    });
+  }
+  nonpositive(message) {
+    return this._addCheck({
+      kind: "max",
+      value: BigInt(0),
+      inclusive: true,
+      message: errorUtil.toString(message)
+    });
+  }
+  nonnegative(message) {
+    return this._addCheck({
+      kind: "min",
+      value: BigInt(0),
+      inclusive: true,
+      message: errorUtil.toString(message)
+    });
+  }
+  multipleOf(value, message) {
+    return this._addCheck({
+      kind: "multipleOf",
+      value,
+      message: errorUtil.toString(message)
+    });
+  }
+  get minValue() {
+    let min = null;
+    for (const ch of this._def.checks) {
+      if (ch.kind === "min") {
+        if (min === null || ch.value > min)
+          min = ch.value;
+      }
+    }
+    return min;
+  }
+  get maxValue() {
+    let max = null;
+    for (const ch of this._def.checks) {
+      if (ch.kind === "max") {
+        if (max === null || ch.value < max)
+          max = ch.value;
+      }
+    }
+    return max;
+  }
+};
+ZodBigInt.create = (params) => {
+  return new ZodBigInt({
+    checks: [],
+    typeName: ZodFirstPartyTypeKind.ZodBigInt,
+    coerce: params?.coerce ?? false,
+    ...processCreateParams(params)
+  });
+};
+var ZodBoolean2 = class extends ZodType2 {
+  _parse(input) {
+    if (this._def.coerce) {
+      input.data = Boolean(input.data);
+    }
+    const parsedType2 = this._getType(input);
+    if (parsedType2 !== ZodParsedType.boolean) {
+      const ctx = this._getOrReturnCtx(input);
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.boolean,
+        received: ctx.parsedType
+      });
+      return INVALID;
+    }
+    return OK(input.data);
+  }
+};
+ZodBoolean2.create = (params) => {
+  return new ZodBoolean2({
+    typeName: ZodFirstPartyTypeKind.ZodBoolean,
+    coerce: params?.coerce || false,
+    ...processCreateParams(params)
+  });
+};
+var ZodDate = class _ZodDate extends ZodType2 {
+  _parse(input) {
+    if (this._def.coerce) {
+      input.data = new Date(input.data);
+    }
+    const parsedType2 = this._getType(input);
+    if (parsedType2 !== ZodParsedType.date) {
+      const ctx2 = this._getOrReturnCtx(input);
+      addIssueToContext(ctx2, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.date,
+        received: ctx2.parsedType
+      });
+      return INVALID;
+    }
+    if (Number.isNaN(input.data.getTime())) {
+      const ctx2 = this._getOrReturnCtx(input);
+      addIssueToContext(ctx2, {
+        code: ZodIssueCode.invalid_date
+      });
+      return INVALID;
+    }
+    const status = new ParseStatus();
+    let ctx = void 0;
+    for (const check2 of this._def.checks) {
+      if (check2.kind === "min") {
+        if (input.data.getTime() < check2.value) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.too_small,
+            message: check2.message,
+            inclusive: true,
+            exact: false,
+            minimum: check2.value,
+            type: "date"
+          });
+          status.dirty();
+        }
+      } else if (check2.kind === "max") {
+        if (input.data.getTime() > check2.value) {
+          ctx = this._getOrReturnCtx(input, ctx);
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.too_big,
+            message: check2.message,
+            inclusive: true,
+            exact: false,
+            maximum: check2.value,
+            type: "date"
+          });
+          status.dirty();
+        }
+      } else {
+        util.assertNever(check2);
+      }
+    }
+    return {
+      status: status.value,
+      value: new Date(input.data.getTime())
+    };
+  }
+  _addCheck(check2) {
+    return new _ZodDate({
+      ...this._def,
+      checks: [...this._def.checks, check2]
+    });
+  }
+  min(minDate, message) {
+    return this._addCheck({
+      kind: "min",
+      value: minDate.getTime(),
+      message: errorUtil.toString(message)
+    });
+  }
+  max(maxDate, message) {
+    return this._addCheck({
+      kind: "max",
+      value: maxDate.getTime(),
+      message: errorUtil.toString(message)
+    });
+  }
+  get minDate() {
+    let min = null;
+    for (const ch of this._def.checks) {
+      if (ch.kind === "min") {
+        if (min === null || ch.value > min)
+          min = ch.value;
+      }
+    }
+    return min != null ? new Date(min) : null;
+  }
+  get maxDate() {
+    let max = null;
+    for (const ch of this._def.checks) {
+      if (ch.kind === "max") {
+        if (max === null || ch.value < max)
+          max = ch.value;
+      }
+    }
+    return max != null ? new Date(max) : null;
+  }
+};
+ZodDate.create = (params) => {
+  return new ZodDate({
+    checks: [],
+    coerce: params?.coerce || false,
+    typeName: ZodFirstPartyTypeKind.ZodDate,
+    ...processCreateParams(params)
+  });
+};
+var ZodSymbol = class extends ZodType2 {
+  _parse(input) {
+    const parsedType2 = this._getType(input);
+    if (parsedType2 !== ZodParsedType.symbol) {
+      const ctx = this._getOrReturnCtx(input);
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.symbol,
+        received: ctx.parsedType
+      });
+      return INVALID;
+    }
+    return OK(input.data);
+  }
+};
+ZodSymbol.create = (params) => {
+  return new ZodSymbol({
+    typeName: ZodFirstPartyTypeKind.ZodSymbol,
+    ...processCreateParams(params)
+  });
+};
+var ZodUndefined = class extends ZodType2 {
+  _parse(input) {
+    const parsedType2 = this._getType(input);
+    if (parsedType2 !== ZodParsedType.undefined) {
+      const ctx = this._getOrReturnCtx(input);
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.undefined,
+        received: ctx.parsedType
+      });
+      return INVALID;
+    }
+    return OK(input.data);
+  }
+};
+ZodUndefined.create = (params) => {
+  return new ZodUndefined({
+    typeName: ZodFirstPartyTypeKind.ZodUndefined,
+    ...processCreateParams(params)
+  });
+};
+var ZodNull2 = class extends ZodType2 {
+  _parse(input) {
+    const parsedType2 = this._getType(input);
+    if (parsedType2 !== ZodParsedType.null) {
+      const ctx = this._getOrReturnCtx(input);
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.null,
+        received: ctx.parsedType
+      });
+      return INVALID;
+    }
+    return OK(input.data);
+  }
+};
+ZodNull2.create = (params) => {
+  return new ZodNull2({
+    typeName: ZodFirstPartyTypeKind.ZodNull,
+    ...processCreateParams(params)
+  });
+};
+var ZodAny = class extends ZodType2 {
+  constructor() {
+    super(...arguments);
+    this._any = true;
+  }
+  _parse(input) {
+    return OK(input.data);
+  }
+};
+ZodAny.create = (params) => {
+  return new ZodAny({
+    typeName: ZodFirstPartyTypeKind.ZodAny,
+    ...processCreateParams(params)
+  });
+};
+var ZodUnknown2 = class extends ZodType2 {
+  constructor() {
+    super(...arguments);
+    this._unknown = true;
+  }
+  _parse(input) {
+    return OK(input.data);
+  }
+};
+ZodUnknown2.create = (params) => {
+  return new ZodUnknown2({
+    typeName: ZodFirstPartyTypeKind.ZodUnknown,
+    ...processCreateParams(params)
+  });
+};
+var ZodNever2 = class extends ZodType2 {
+  _parse(input) {
+    const ctx = this._getOrReturnCtx(input);
+    addIssueToContext(ctx, {
+      code: ZodIssueCode.invalid_type,
+      expected: ZodParsedType.never,
+      received: ctx.parsedType
+    });
+    return INVALID;
+  }
+};
+ZodNever2.create = (params) => {
+  return new ZodNever2({
+    typeName: ZodFirstPartyTypeKind.ZodNever,
+    ...processCreateParams(params)
+  });
+};
+var ZodVoid = class extends ZodType2 {
+  _parse(input) {
+    const parsedType2 = this._getType(input);
+    if (parsedType2 !== ZodParsedType.undefined) {
+      const ctx = this._getOrReturnCtx(input);
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.void,
+        received: ctx.parsedType
+      });
+      return INVALID;
+    }
+    return OK(input.data);
+  }
+};
+ZodVoid.create = (params) => {
+  return new ZodVoid({
+    typeName: ZodFirstPartyTypeKind.ZodVoid,
+    ...processCreateParams(params)
+  });
+};
+var ZodArray2 = class _ZodArray extends ZodType2 {
+  _parse(input) {
+    const { ctx, status } = this._processInputParams(input);
+    const def = this._def;
+    if (ctx.parsedType !== ZodParsedType.array) {
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.array,
+        received: ctx.parsedType
+      });
+      return INVALID;
+    }
+    if (def.exactLength !== null) {
+      const tooBig = ctx.data.length > def.exactLength.value;
+      const tooSmall = ctx.data.length < def.exactLength.value;
+      if (tooBig || tooSmall) {
+        addIssueToContext(ctx, {
+          code: tooBig ? ZodIssueCode.too_big : ZodIssueCode.too_small,
+          minimum: tooSmall ? def.exactLength.value : void 0,
+          maximum: tooBig ? def.exactLength.value : void 0,
+          type: "array",
+          inclusive: true,
+          exact: true,
+          message: def.exactLength.message
+        });
+        status.dirty();
+      }
+    }
+    if (def.minLength !== null) {
+      if (ctx.data.length < def.minLength.value) {
+        addIssueToContext(ctx, {
+          code: ZodIssueCode.too_small,
+          minimum: def.minLength.value,
+          type: "array",
+          inclusive: true,
+          exact: false,
+          message: def.minLength.message
+        });
+        status.dirty();
+      }
+    }
+    if (def.maxLength !== null) {
+      if (ctx.data.length > def.maxLength.value) {
+        addIssueToContext(ctx, {
+          code: ZodIssueCode.too_big,
+          maximum: def.maxLength.value,
+          type: "array",
+          inclusive: true,
+          exact: false,
+          message: def.maxLength.message
+        });
+        status.dirty();
+      }
+    }
+    if (ctx.common.async) {
+      return Promise.all([...ctx.data].map((item, i) => {
+        return def.type._parseAsync(new ParseInputLazyPath(ctx, item, ctx.path, i));
+      })).then((result2) => {
+        return ParseStatus.mergeArray(status, result2);
+      });
+    }
+    const result = [...ctx.data].map((item, i) => {
+      return def.type._parseSync(new ParseInputLazyPath(ctx, item, ctx.path, i));
+    });
+    return ParseStatus.mergeArray(status, result);
+  }
+  get element() {
+    return this._def.type;
+  }
+  min(minLength, message) {
+    return new _ZodArray({
+      ...this._def,
+      minLength: { value: minLength, message: errorUtil.toString(message) }
+    });
+  }
+  max(maxLength, message) {
+    return new _ZodArray({
+      ...this._def,
+      maxLength: { value: maxLength, message: errorUtil.toString(message) }
+    });
+  }
+  length(len, message) {
+    return new _ZodArray({
+      ...this._def,
+      exactLength: { value: len, message: errorUtil.toString(message) }
+    });
+  }
+  nonempty(message) {
+    return this.min(1, message);
+  }
+};
+ZodArray2.create = (schema, params) => {
+  return new ZodArray2({
+    type: schema,
+    minLength: null,
+    maxLength: null,
+    exactLength: null,
+    typeName: ZodFirstPartyTypeKind.ZodArray,
+    ...processCreateParams(params)
+  });
+};
+function deepPartialify(schema) {
+  if (schema instanceof ZodObject2) {
+    const newShape = {};
+    for (const key in schema.shape) {
+      const fieldSchema = schema.shape[key];
+      newShape[key] = ZodOptional2.create(deepPartialify(fieldSchema));
+    }
+    return new ZodObject2({
+      ...schema._def,
+      shape: () => newShape
+    });
+  } else if (schema instanceof ZodArray2) {
+    return new ZodArray2({
+      ...schema._def,
+      type: deepPartialify(schema.element)
+    });
+  } else if (schema instanceof ZodOptional2) {
+    return ZodOptional2.create(deepPartialify(schema.unwrap()));
+  } else if (schema instanceof ZodNullable2) {
+    return ZodNullable2.create(deepPartialify(schema.unwrap()));
+  } else if (schema instanceof ZodTuple) {
+    return ZodTuple.create(schema.items.map((item) => deepPartialify(item)));
+  } else {
+    return schema;
+  }
+}
+var ZodObject2 = class _ZodObject extends ZodType2 {
+  constructor() {
+    super(...arguments);
+    this._cached = null;
+    this.nonstrict = this.passthrough;
+    this.augment = this.extend;
+  }
+  _getCached() {
+    if (this._cached !== null)
+      return this._cached;
+    const shape = this._def.shape();
+    const keys = util.objectKeys(shape);
+    this._cached = { shape, keys };
+    return this._cached;
+  }
+  _parse(input) {
+    const parsedType2 = this._getType(input);
+    if (parsedType2 !== ZodParsedType.object) {
+      const ctx2 = this._getOrReturnCtx(input);
+      addIssueToContext(ctx2, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.object,
+        received: ctx2.parsedType
+      });
+      return INVALID;
+    }
+    const { status, ctx } = this._processInputParams(input);
+    const { shape, keys: shapeKeys } = this._getCached();
+    const extraKeys = [];
+    if (!(this._def.catchall instanceof ZodNever2 && this._def.unknownKeys === "strip")) {
+      for (const key in ctx.data) {
+        if (!shapeKeys.includes(key)) {
+          extraKeys.push(key);
+        }
+      }
+    }
+    const pairs = [];
+    for (const key of shapeKeys) {
+      const keyValidator = shape[key];
+      const value = ctx.data[key];
+      pairs.push({
+        key: { status: "valid", value: key },
+        value: keyValidator._parse(new ParseInputLazyPath(ctx, value, ctx.path, key)),
+        alwaysSet: key in ctx.data
+      });
+    }
+    if (this._def.catchall instanceof ZodNever2) {
+      const unknownKeys = this._def.unknownKeys;
+      if (unknownKeys === "passthrough") {
+        for (const key of extraKeys) {
+          pairs.push({
+            key: { status: "valid", value: key },
+            value: { status: "valid", value: ctx.data[key] }
+          });
+        }
+      } else if (unknownKeys === "strict") {
+        if (extraKeys.length > 0) {
+          addIssueToContext(ctx, {
+            code: ZodIssueCode.unrecognized_keys,
+            keys: extraKeys
+          });
+          status.dirty();
+        }
+      } else if (unknownKeys === "strip") {
+      } else {
+        throw new Error(`Internal ZodObject error: invalid unknownKeys value.`);
+      }
+    } else {
+      const catchall = this._def.catchall;
+      for (const key of extraKeys) {
+        const value = ctx.data[key];
+        pairs.push({
+          key: { status: "valid", value: key },
+          value: catchall._parse(
+            new ParseInputLazyPath(ctx, value, ctx.path, key)
+            //, ctx.child(key), value, getParsedType(value)
+          ),
+          alwaysSet: key in ctx.data
+        });
+      }
+    }
+    if (ctx.common.async) {
+      return Promise.resolve().then(async () => {
+        const syncPairs = [];
+        for (const pair of pairs) {
+          const key = await pair.key;
+          const value = await pair.value;
+          syncPairs.push({
+            key,
+            value,
+            alwaysSet: pair.alwaysSet
+          });
+        }
+        return syncPairs;
+      }).then((syncPairs) => {
+        return ParseStatus.mergeObjectSync(status, syncPairs);
+      });
+    } else {
+      return ParseStatus.mergeObjectSync(status, pairs);
+    }
+  }
+  get shape() {
+    return this._def.shape();
+  }
+  strict(message) {
+    errorUtil.errToObj;
+    return new _ZodObject({
+      ...this._def,
+      unknownKeys: "strict",
+      ...message !== void 0 ? {
+        errorMap: (issue2, ctx) => {
+          const defaultError = this._def.errorMap?.(issue2, ctx).message ?? ctx.defaultError;
+          if (issue2.code === "unrecognized_keys")
+            return {
+              message: errorUtil.errToObj(message).message ?? defaultError
+            };
+          return {
+            message: defaultError
+          };
+        }
+      } : {}
+    });
+  }
+  strip() {
+    return new _ZodObject({
+      ...this._def,
+      unknownKeys: "strip"
+    });
+  }
+  passthrough() {
+    return new _ZodObject({
+      ...this._def,
+      unknownKeys: "passthrough"
+    });
+  }
+  // const AugmentFactory =
+  //   <Def extends ZodObjectDef>(def: Def) =>
+  //   <Augmentation extends ZodRawShape>(
+  //     augmentation: Augmentation
+  //   ): ZodObject<
+  //     extendShape<ReturnType<Def["shape"]>, Augmentation>,
+  //     Def["unknownKeys"],
+  //     Def["catchall"]
+  //   > => {
+  //     return new ZodObject({
+  //       ...def,
+  //       shape: () => ({
+  //         ...def.shape(),
+  //         ...augmentation,
+  //       }),
+  //     }) as any;
+  //   };
+  extend(augmentation) {
+    return new _ZodObject({
+      ...this._def,
+      shape: () => ({
+        ...this._def.shape(),
+        ...augmentation
+      })
+    });
+  }
+  /**
+   * Prior to zod@1.0.12 there was a bug in the
+   * inferred type of merged objects. Please
+   * upgrade if you are experiencing issues.
+   */
+  merge(merging) {
+    const merged = new _ZodObject({
+      unknownKeys: merging._def.unknownKeys,
+      catchall: merging._def.catchall,
+      shape: () => ({
+        ...this._def.shape(),
+        ...merging._def.shape()
+      }),
+      typeName: ZodFirstPartyTypeKind.ZodObject
+    });
+    return merged;
+  }
+  // merge<
+  //   Incoming extends AnyZodObject,
+  //   Augmentation extends Incoming["shape"],
+  //   NewOutput extends {
+  //     [k in keyof Augmentation | keyof Output]: k extends keyof Augmentation
+  //       ? Augmentation[k]["_output"]
+  //       : k extends keyof Output
+  //       ? Output[k]
+  //       : never;
+  //   },
+  //   NewInput extends {
+  //     [k in keyof Augmentation | keyof Input]: k extends keyof Augmentation
+  //       ? Augmentation[k]["_input"]
+  //       : k extends keyof Input
+  //       ? Input[k]
+  //       : never;
+  //   }
+  // >(
+  //   merging: Incoming
+  // ): ZodObject<
+  //   extendShape<T, ReturnType<Incoming["_def"]["shape"]>>,
+  //   Incoming["_def"]["unknownKeys"],
+  //   Incoming["_def"]["catchall"],
+  //   NewOutput,
+  //   NewInput
+  // > {
+  //   const merged: any = new ZodObject({
+  //     unknownKeys: merging._def.unknownKeys,
+  //     catchall: merging._def.catchall,
+  //     shape: () =>
+  //       objectUtil.mergeShapes(this._def.shape(), merging._def.shape()),
+  //     typeName: ZodFirstPartyTypeKind.ZodObject,
+  //   }) as any;
+  //   return merged;
+  // }
+  setKey(key, schema) {
+    return this.augment({ [key]: schema });
+  }
+  // merge<Incoming extends AnyZodObject>(
+  //   merging: Incoming
+  // ): //ZodObject<T & Incoming["_shape"], UnknownKeys, Catchall> = (merging) => {
+  // ZodObject<
+  //   extendShape<T, ReturnType<Incoming["_def"]["shape"]>>,
+  //   Incoming["_def"]["unknownKeys"],
+  //   Incoming["_def"]["catchall"]
+  // > {
+  //   // const mergedShape = objectUtil.mergeShapes(
+  //   //   this._def.shape(),
+  //   //   merging._def.shape()
+  //   // );
+  //   const merged: any = new ZodObject({
+  //     unknownKeys: merging._def.unknownKeys,
+  //     catchall: merging._def.catchall,
+  //     shape: () =>
+  //       objectUtil.mergeShapes(this._def.shape(), merging._def.shape()),
+  //     typeName: ZodFirstPartyTypeKind.ZodObject,
+  //   }) as any;
+  //   return merged;
+  // }
+  catchall(index) {
+    return new _ZodObject({
+      ...this._def,
+      catchall: index
+    });
+  }
+  pick(mask) {
+    const shape = {};
+    for (const key of util.objectKeys(mask)) {
+      if (mask[key] && this.shape[key]) {
+        shape[key] = this.shape[key];
+      }
+    }
+    return new _ZodObject({
+      ...this._def,
+      shape: () => shape
+    });
+  }
+  omit(mask) {
+    const shape = {};
+    for (const key of util.objectKeys(this.shape)) {
+      if (!mask[key]) {
+        shape[key] = this.shape[key];
+      }
+    }
+    return new _ZodObject({
+      ...this._def,
+      shape: () => shape
+    });
+  }
+  /**
+   * @deprecated
+   */
+  deepPartial() {
+    return deepPartialify(this);
+  }
+  partial(mask) {
+    const newShape = {};
+    for (const key of util.objectKeys(this.shape)) {
+      const fieldSchema = this.shape[key];
+      if (mask && !mask[key]) {
+        newShape[key] = fieldSchema;
+      } else {
+        newShape[key] = fieldSchema.optional();
+      }
+    }
+    return new _ZodObject({
+      ...this._def,
+      shape: () => newShape
+    });
+  }
+  required(mask) {
+    const newShape = {};
+    for (const key of util.objectKeys(this.shape)) {
+      if (mask && !mask[key]) {
+        newShape[key] = this.shape[key];
+      } else {
+        const fieldSchema = this.shape[key];
+        let newField = fieldSchema;
+        while (newField instanceof ZodOptional2) {
+          newField = newField._def.innerType;
+        }
+        newShape[key] = newField;
+      }
+    }
+    return new _ZodObject({
+      ...this._def,
+      shape: () => newShape
+    });
+  }
+  keyof() {
+    return createZodEnum(util.objectKeys(this.shape));
+  }
+};
+ZodObject2.create = (shape, params) => {
+  return new ZodObject2({
+    shape: () => shape,
+    unknownKeys: "strip",
+    catchall: ZodNever2.create(),
+    typeName: ZodFirstPartyTypeKind.ZodObject,
+    ...processCreateParams(params)
+  });
+};
+ZodObject2.strictCreate = (shape, params) => {
+  return new ZodObject2({
+    shape: () => shape,
+    unknownKeys: "strict",
+    catchall: ZodNever2.create(),
+    typeName: ZodFirstPartyTypeKind.ZodObject,
+    ...processCreateParams(params)
+  });
+};
+ZodObject2.lazycreate = (shape, params) => {
+  return new ZodObject2({
+    shape,
+    unknownKeys: "strip",
+    catchall: ZodNever2.create(),
+    typeName: ZodFirstPartyTypeKind.ZodObject,
+    ...processCreateParams(params)
+  });
+};
+var ZodUnion2 = class extends ZodType2 {
+  _parse(input) {
+    const { ctx } = this._processInputParams(input);
+    const options = this._def.options;
+    function handleResults(results) {
+      for (const result of results) {
+        if (result.result.status === "valid") {
+          return result.result;
+        }
+      }
+      for (const result of results) {
+        if (result.result.status === "dirty") {
+          ctx.common.issues.push(...result.ctx.common.issues);
+          return result.result;
+        }
+      }
+      const unionErrors = results.map((result) => new ZodError2(result.ctx.common.issues));
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.invalid_union,
+        unionErrors
+      });
+      return INVALID;
+    }
+    if (ctx.common.async) {
+      return Promise.all(options.map(async (option) => {
+        const childCtx = {
+          ...ctx,
+          common: {
+            ...ctx.common,
+            issues: []
+          },
+          parent: null
+        };
+        return {
+          result: await option._parseAsync({
+            data: ctx.data,
+            path: ctx.path,
+            parent: childCtx
+          }),
+          ctx: childCtx
+        };
+      })).then(handleResults);
+    } else {
+      let dirty = void 0;
+      const issues = [];
+      for (const option of options) {
+        const childCtx = {
+          ...ctx,
+          common: {
+            ...ctx.common,
+            issues: []
+          },
+          parent: null
+        };
+        const result = option._parseSync({
+          data: ctx.data,
+          path: ctx.path,
+          parent: childCtx
+        });
+        if (result.status === "valid") {
+          return result;
+        } else if (result.status === "dirty" && !dirty) {
+          dirty = { result, ctx: childCtx };
+        }
+        if (childCtx.common.issues.length) {
+          issues.push(childCtx.common.issues);
+        }
+      }
+      if (dirty) {
+        ctx.common.issues.push(...dirty.ctx.common.issues);
+        return dirty.result;
+      }
+      const unionErrors = issues.map((issues2) => new ZodError2(issues2));
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.invalid_union,
+        unionErrors
+      });
+      return INVALID;
+    }
+  }
+  get options() {
+    return this._def.options;
+  }
+};
+ZodUnion2.create = (types, params) => {
+  return new ZodUnion2({
+    options: types,
+    typeName: ZodFirstPartyTypeKind.ZodUnion,
+    ...processCreateParams(params)
+  });
+};
+var getDiscriminator = (type) => {
+  if (type instanceof ZodLazy) {
+    return getDiscriminator(type.schema);
+  } else if (type instanceof ZodEffects) {
+    return getDiscriminator(type.innerType());
+  } else if (type instanceof ZodLiteral2) {
+    return [type.value];
+  } else if (type instanceof ZodEnum2) {
+    return type.options;
+  } else if (type instanceof ZodNativeEnum) {
+    return util.objectValues(type.enum);
+  } else if (type instanceof ZodDefault2) {
+    return getDiscriminator(type._def.innerType);
+  } else if (type instanceof ZodUndefined) {
+    return [void 0];
+  } else if (type instanceof ZodNull2) {
+    return [null];
+  } else if (type instanceof ZodOptional2) {
+    return [void 0, ...getDiscriminator(type.unwrap())];
+  } else if (type instanceof ZodNullable2) {
+    return [null, ...getDiscriminator(type.unwrap())];
+  } else if (type instanceof ZodBranded) {
+    return getDiscriminator(type.unwrap());
+  } else if (type instanceof ZodReadonly2) {
+    return getDiscriminator(type.unwrap());
+  } else if (type instanceof ZodCatch2) {
+    return getDiscriminator(type._def.innerType);
+  } else {
+    return [];
+  }
+};
+var ZodDiscriminatedUnion2 = class _ZodDiscriminatedUnion extends ZodType2 {
+  _parse(input) {
+    const { ctx } = this._processInputParams(input);
+    if (ctx.parsedType !== ZodParsedType.object) {
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.object,
+        received: ctx.parsedType
+      });
+      return INVALID;
+    }
+    const discriminator = this.discriminator;
+    const discriminatorValue = ctx.data[discriminator];
+    const option = this.optionsMap.get(discriminatorValue);
+    if (!option) {
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.invalid_union_discriminator,
+        options: Array.from(this.optionsMap.keys()),
+        path: [discriminator]
+      });
+      return INVALID;
+    }
+    if (ctx.common.async) {
+      return option._parseAsync({
+        data: ctx.data,
+        path: ctx.path,
+        parent: ctx
+      });
+    } else {
+      return option._parseSync({
+        data: ctx.data,
+        path: ctx.path,
+        parent: ctx
+      });
+    }
+  }
+  get discriminator() {
+    return this._def.discriminator;
+  }
+  get options() {
+    return this._def.options;
+  }
+  get optionsMap() {
+    return this._def.optionsMap;
+  }
+  /**
+   * The constructor of the discriminated union schema. Its behaviour is very similar to that of the normal z.union() constructor.
+   * However, it only allows a union of objects, all of which need to share a discriminator property. This property must
+   * have a different value for each object in the union.
+   * @param discriminator the name of the discriminator property
+   * @param types an array of object schemas
+   * @param params
+   */
+  static create(discriminator, options, params) {
+    const optionsMap = /* @__PURE__ */ new Map();
+    for (const type of options) {
+      const discriminatorValues = getDiscriminator(type.shape[discriminator]);
+      if (!discriminatorValues.length) {
+        throw new Error(`A discriminator value for key \`${discriminator}\` could not be extracted from all schema options`);
+      }
+      for (const value of discriminatorValues) {
+        if (optionsMap.has(value)) {
+          throw new Error(`Discriminator property ${String(discriminator)} has duplicate value ${String(value)}`);
+        }
+        optionsMap.set(value, type);
+      }
+    }
+    return new _ZodDiscriminatedUnion({
+      typeName: ZodFirstPartyTypeKind.ZodDiscriminatedUnion,
+      discriminator,
+      options,
+      optionsMap,
+      ...processCreateParams(params)
+    });
+  }
+};
+function mergeValues2(a, b) {
+  const aType = getParsedType2(a);
+  const bType = getParsedType2(b);
+  if (a === b) {
+    return { valid: true, data: a };
+  } else if (aType === ZodParsedType.object && bType === ZodParsedType.object) {
+    const bKeys = util.objectKeys(b);
+    const sharedKeys = util.objectKeys(a).filter((key) => bKeys.indexOf(key) !== -1);
+    const newObj = { ...a, ...b };
+    for (const key of sharedKeys) {
+      const sharedValue = mergeValues2(a[key], b[key]);
+      if (!sharedValue.valid) {
+        return { valid: false };
+      }
+      newObj[key] = sharedValue.data;
+    }
+    return { valid: true, data: newObj };
+  } else if (aType === ZodParsedType.array && bType === ZodParsedType.array) {
+    if (a.length !== b.length) {
+      return { valid: false };
+    }
+    const newArray = [];
+    for (let index = 0; index < a.length; index++) {
+      const itemA = a[index];
+      const itemB = b[index];
+      const sharedValue = mergeValues2(itemA, itemB);
+      if (!sharedValue.valid) {
+        return { valid: false };
+      }
+      newArray.push(sharedValue.data);
+    }
+    return { valid: true, data: newArray };
+  } else if (aType === ZodParsedType.date && bType === ZodParsedType.date && +a === +b) {
+    return { valid: true, data: a };
+  } else {
+    return { valid: false };
+  }
+}
+var ZodIntersection2 = class extends ZodType2 {
+  _parse(input) {
+    const { status, ctx } = this._processInputParams(input);
+    const handleParsed = (parsedLeft, parsedRight) => {
+      if (isAborted(parsedLeft) || isAborted(parsedRight)) {
+        return INVALID;
+      }
+      const merged = mergeValues2(parsedLeft.value, parsedRight.value);
+      if (!merged.valid) {
+        addIssueToContext(ctx, {
+          code: ZodIssueCode.invalid_intersection_types
+        });
+        return INVALID;
+      }
+      if (isDirty(parsedLeft) || isDirty(parsedRight)) {
+        status.dirty();
+      }
+      return { status: status.value, value: merged.data };
+    };
+    if (ctx.common.async) {
+      return Promise.all([
+        this._def.left._parseAsync({
+          data: ctx.data,
+          path: ctx.path,
+          parent: ctx
+        }),
+        this._def.right._parseAsync({
+          data: ctx.data,
+          path: ctx.path,
+          parent: ctx
+        })
+      ]).then(([left, right]) => handleParsed(left, right));
+    } else {
+      return handleParsed(this._def.left._parseSync({
+        data: ctx.data,
+        path: ctx.path,
+        parent: ctx
+      }), this._def.right._parseSync({
+        data: ctx.data,
+        path: ctx.path,
+        parent: ctx
+      }));
+    }
+  }
+};
+ZodIntersection2.create = (left, right, params) => {
+  return new ZodIntersection2({
+    left,
+    right,
+    typeName: ZodFirstPartyTypeKind.ZodIntersection,
+    ...processCreateParams(params)
+  });
+};
+var ZodTuple = class _ZodTuple extends ZodType2 {
+  _parse(input) {
+    const { status, ctx } = this._processInputParams(input);
+    if (ctx.parsedType !== ZodParsedType.array) {
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.array,
+        received: ctx.parsedType
+      });
+      return INVALID;
+    }
+    if (ctx.data.length < this._def.items.length) {
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.too_small,
+        minimum: this._def.items.length,
+        inclusive: true,
+        exact: false,
+        type: "array"
+      });
+      return INVALID;
+    }
+    const rest = this._def.rest;
+    if (!rest && ctx.data.length > this._def.items.length) {
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.too_big,
+        maximum: this._def.items.length,
+        inclusive: true,
+        exact: false,
+        type: "array"
+      });
+      status.dirty();
+    }
+    const items = [...ctx.data].map((item, itemIndex) => {
+      const schema = this._def.items[itemIndex] || this._def.rest;
+      if (!schema)
+        return null;
+      return schema._parse(new ParseInputLazyPath(ctx, item, ctx.path, itemIndex));
+    }).filter((x) => !!x);
+    if (ctx.common.async) {
+      return Promise.all(items).then((results) => {
+        return ParseStatus.mergeArray(status, results);
+      });
+    } else {
+      return ParseStatus.mergeArray(status, items);
+    }
+  }
+  get items() {
+    return this._def.items;
+  }
+  rest(rest) {
+    return new _ZodTuple({
+      ...this._def,
+      rest
+    });
+  }
+};
+ZodTuple.create = (schemas, params) => {
+  if (!Array.isArray(schemas)) {
+    throw new Error("You must pass an array of schemas to z.tuple([ ... ])");
+  }
+  return new ZodTuple({
+    items: schemas,
+    typeName: ZodFirstPartyTypeKind.ZodTuple,
+    rest: null,
+    ...processCreateParams(params)
+  });
+};
+var ZodRecord2 = class _ZodRecord extends ZodType2 {
+  get keySchema() {
+    return this._def.keyType;
+  }
+  get valueSchema() {
+    return this._def.valueType;
+  }
+  _parse(input) {
+    const { status, ctx } = this._processInputParams(input);
+    if (ctx.parsedType !== ZodParsedType.object) {
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.object,
+        received: ctx.parsedType
+      });
+      return INVALID;
+    }
+    const pairs = [];
+    const keyType = this._def.keyType;
+    const valueType = this._def.valueType;
+    for (const key in ctx.data) {
+      pairs.push({
+        key: keyType._parse(new ParseInputLazyPath(ctx, key, ctx.path, key)),
+        value: valueType._parse(new ParseInputLazyPath(ctx, ctx.data[key], ctx.path, key)),
+        alwaysSet: key in ctx.data
+      });
+    }
+    if (ctx.common.async) {
+      return ParseStatus.mergeObjectAsync(status, pairs);
+    } else {
+      return ParseStatus.mergeObjectSync(status, pairs);
+    }
+  }
+  get element() {
+    return this._def.valueType;
+  }
+  static create(first, second, third) {
+    if (second instanceof ZodType2) {
+      return new _ZodRecord({
+        keyType: first,
+        valueType: second,
+        typeName: ZodFirstPartyTypeKind.ZodRecord,
+        ...processCreateParams(third)
+      });
+    }
+    return new _ZodRecord({
+      keyType: ZodString2.create(),
+      valueType: first,
+      typeName: ZodFirstPartyTypeKind.ZodRecord,
+      ...processCreateParams(second)
+    });
+  }
+};
+var ZodMap = class extends ZodType2 {
+  get keySchema() {
+    return this._def.keyType;
+  }
+  get valueSchema() {
+    return this._def.valueType;
+  }
+  _parse(input) {
+    const { status, ctx } = this._processInputParams(input);
+    if (ctx.parsedType !== ZodParsedType.map) {
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.map,
+        received: ctx.parsedType
+      });
+      return INVALID;
+    }
+    const keyType = this._def.keyType;
+    const valueType = this._def.valueType;
+    const pairs = [...ctx.data.entries()].map(([key, value], index) => {
+      return {
+        key: keyType._parse(new ParseInputLazyPath(ctx, key, ctx.path, [index, "key"])),
+        value: valueType._parse(new ParseInputLazyPath(ctx, value, ctx.path, [index, "value"]))
+      };
+    });
+    if (ctx.common.async) {
+      const finalMap = /* @__PURE__ */ new Map();
+      return Promise.resolve().then(async () => {
+        for (const pair of pairs) {
+          const key = await pair.key;
+          const value = await pair.value;
+          if (key.status === "aborted" || value.status === "aborted") {
+            return INVALID;
+          }
+          if (key.status === "dirty" || value.status === "dirty") {
+            status.dirty();
+          }
+          finalMap.set(key.value, value.value);
+        }
+        return { status: status.value, value: finalMap };
+      });
+    } else {
+      const finalMap = /* @__PURE__ */ new Map();
+      for (const pair of pairs) {
+        const key = pair.key;
+        const value = pair.value;
+        if (key.status === "aborted" || value.status === "aborted") {
+          return INVALID;
+        }
+        if (key.status === "dirty" || value.status === "dirty") {
+          status.dirty();
+        }
+        finalMap.set(key.value, value.value);
+      }
+      return { status: status.value, value: finalMap };
+    }
+  }
+};
+ZodMap.create = (keyType, valueType, params) => {
+  return new ZodMap({
+    valueType,
+    keyType,
+    typeName: ZodFirstPartyTypeKind.ZodMap,
+    ...processCreateParams(params)
+  });
+};
+var ZodSet = class _ZodSet extends ZodType2 {
+  _parse(input) {
+    const { status, ctx } = this._processInputParams(input);
+    if (ctx.parsedType !== ZodParsedType.set) {
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.set,
+        received: ctx.parsedType
+      });
+      return INVALID;
+    }
+    const def = this._def;
+    if (def.minSize !== null) {
+      if (ctx.data.size < def.minSize.value) {
+        addIssueToContext(ctx, {
+          code: ZodIssueCode.too_small,
+          minimum: def.minSize.value,
+          type: "set",
+          inclusive: true,
+          exact: false,
+          message: def.minSize.message
+        });
+        status.dirty();
+      }
+    }
+    if (def.maxSize !== null) {
+      if (ctx.data.size > def.maxSize.value) {
+        addIssueToContext(ctx, {
+          code: ZodIssueCode.too_big,
+          maximum: def.maxSize.value,
+          type: "set",
+          inclusive: true,
+          exact: false,
+          message: def.maxSize.message
+        });
+        status.dirty();
+      }
+    }
+    const valueType = this._def.valueType;
+    function finalizeSet(elements2) {
+      const parsedSet = /* @__PURE__ */ new Set();
+      for (const element of elements2) {
+        if (element.status === "aborted")
+          return INVALID;
+        if (element.status === "dirty")
+          status.dirty();
+        parsedSet.add(element.value);
+      }
+      return { status: status.value, value: parsedSet };
+    }
+    const elements = [...ctx.data.values()].map((item, i) => valueType._parse(new ParseInputLazyPath(ctx, item, ctx.path, i)));
+    if (ctx.common.async) {
+      return Promise.all(elements).then((elements2) => finalizeSet(elements2));
+    } else {
+      return finalizeSet(elements);
+    }
+  }
+  min(minSize, message) {
+    return new _ZodSet({
+      ...this._def,
+      minSize: { value: minSize, message: errorUtil.toString(message) }
+    });
+  }
+  max(maxSize, message) {
+    return new _ZodSet({
+      ...this._def,
+      maxSize: { value: maxSize, message: errorUtil.toString(message) }
+    });
+  }
+  size(size, message) {
+    return this.min(size, message).max(size, message);
+  }
+  nonempty(message) {
+    return this.min(1, message);
+  }
+};
+ZodSet.create = (valueType, params) => {
+  return new ZodSet({
+    valueType,
+    minSize: null,
+    maxSize: null,
+    typeName: ZodFirstPartyTypeKind.ZodSet,
+    ...processCreateParams(params)
+  });
+};
+var ZodFunction = class _ZodFunction extends ZodType2 {
+  constructor() {
+    super(...arguments);
+    this.validate = this.implement;
+  }
+  _parse(input) {
+    const { ctx } = this._processInputParams(input);
+    if (ctx.parsedType !== ZodParsedType.function) {
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.function,
+        received: ctx.parsedType
+      });
+      return INVALID;
+    }
+    function makeArgsIssue(args, error2) {
+      return makeIssue({
+        data: args,
+        path: ctx.path,
+        errorMaps: [ctx.common.contextualErrorMap, ctx.schemaErrorMap, getErrorMap(), en_default2].filter((x) => !!x),
+        issueData: {
+          code: ZodIssueCode.invalid_arguments,
+          argumentsError: error2
+        }
+      });
+    }
+    function makeReturnsIssue(returns, error2) {
+      return makeIssue({
+        data: returns,
+        path: ctx.path,
+        errorMaps: [ctx.common.contextualErrorMap, ctx.schemaErrorMap, getErrorMap(), en_default2].filter((x) => !!x),
+        issueData: {
+          code: ZodIssueCode.invalid_return_type,
+          returnTypeError: error2
+        }
+      });
+    }
+    const params = { errorMap: ctx.common.contextualErrorMap };
+    const fn = ctx.data;
+    if (this._def.returns instanceof ZodPromise) {
+      const me = this;
+      return OK(async function(...args) {
+        const error2 = new ZodError2([]);
+        const parsedArgs = await me._def.args.parseAsync(args, params).catch((e) => {
+          error2.addIssue(makeArgsIssue(args, e));
+          throw error2;
+        });
+        const result = await Reflect.apply(fn, this, parsedArgs);
+        const parsedReturns = await me._def.returns._def.type.parseAsync(result, params).catch((e) => {
+          error2.addIssue(makeReturnsIssue(result, e));
+          throw error2;
+        });
+        return parsedReturns;
+      });
+    } else {
+      const me = this;
+      return OK(function(...args) {
+        const parsedArgs = me._def.args.safeParse(args, params);
+        if (!parsedArgs.success) {
+          throw new ZodError2([makeArgsIssue(args, parsedArgs.error)]);
+        }
+        const result = Reflect.apply(fn, this, parsedArgs.data);
+        const parsedReturns = me._def.returns.safeParse(result, params);
+        if (!parsedReturns.success) {
+          throw new ZodError2([makeReturnsIssue(result, parsedReturns.error)]);
+        }
+        return parsedReturns.data;
+      });
+    }
+  }
+  parameters() {
+    return this._def.args;
+  }
+  returnType() {
+    return this._def.returns;
+  }
+  args(...items) {
+    return new _ZodFunction({
+      ...this._def,
+      args: ZodTuple.create(items).rest(ZodUnknown2.create())
+    });
+  }
+  returns(returnType) {
+    return new _ZodFunction({
+      ...this._def,
+      returns: returnType
+    });
+  }
+  implement(func) {
+    const validatedFunc = this.parse(func);
+    return validatedFunc;
+  }
+  strictImplement(func) {
+    const validatedFunc = this.parse(func);
+    return validatedFunc;
+  }
+  static create(args, returns, params) {
+    return new _ZodFunction({
+      args: args ? args : ZodTuple.create([]).rest(ZodUnknown2.create()),
+      returns: returns || ZodUnknown2.create(),
+      typeName: ZodFirstPartyTypeKind.ZodFunction,
+      ...processCreateParams(params)
+    });
+  }
+};
+var ZodLazy = class extends ZodType2 {
+  get schema() {
+    return this._def.getter();
+  }
+  _parse(input) {
+    const { ctx } = this._processInputParams(input);
+    const lazySchema = this._def.getter();
+    return lazySchema._parse({ data: ctx.data, path: ctx.path, parent: ctx });
+  }
+};
+ZodLazy.create = (getter, params) => {
+  return new ZodLazy({
+    getter,
+    typeName: ZodFirstPartyTypeKind.ZodLazy,
+    ...processCreateParams(params)
+  });
+};
+var ZodLiteral2 = class extends ZodType2 {
+  _parse(input) {
+    if (input.data !== this._def.value) {
+      const ctx = this._getOrReturnCtx(input);
+      addIssueToContext(ctx, {
+        received: ctx.data,
+        code: ZodIssueCode.invalid_literal,
+        expected: this._def.value
+      });
+      return INVALID;
+    }
+    return { status: "valid", value: input.data };
+  }
+  get value() {
+    return this._def.value;
+  }
+};
+ZodLiteral2.create = (value, params) => {
+  return new ZodLiteral2({
+    value,
+    typeName: ZodFirstPartyTypeKind.ZodLiteral,
+    ...processCreateParams(params)
+  });
+};
+function createZodEnum(values, params) {
+  return new ZodEnum2({
+    values,
+    typeName: ZodFirstPartyTypeKind.ZodEnum,
+    ...processCreateParams(params)
+  });
+}
+var ZodEnum2 = class _ZodEnum extends ZodType2 {
+  _parse(input) {
+    if (typeof input.data !== "string") {
+      const ctx = this._getOrReturnCtx(input);
+      const expectedValues = this._def.values;
+      addIssueToContext(ctx, {
+        expected: util.joinValues(expectedValues),
+        received: ctx.parsedType,
+        code: ZodIssueCode.invalid_type
+      });
+      return INVALID;
+    }
+    if (!this._cache) {
+      this._cache = new Set(this._def.values);
+    }
+    if (!this._cache.has(input.data)) {
+      const ctx = this._getOrReturnCtx(input);
+      const expectedValues = this._def.values;
+      addIssueToContext(ctx, {
+        received: ctx.data,
+        code: ZodIssueCode.invalid_enum_value,
+        options: expectedValues
+      });
+      return INVALID;
+    }
+    return OK(input.data);
+  }
+  get options() {
+    return this._def.values;
+  }
+  get enum() {
+    const enumValues = {};
+    for (const val of this._def.values) {
+      enumValues[val] = val;
+    }
+    return enumValues;
+  }
+  get Values() {
+    const enumValues = {};
+    for (const val of this._def.values) {
+      enumValues[val] = val;
+    }
+    return enumValues;
+  }
+  get Enum() {
+    const enumValues = {};
+    for (const val of this._def.values) {
+      enumValues[val] = val;
+    }
+    return enumValues;
+  }
+  extract(values, newDef = this._def) {
+    return _ZodEnum.create(values, {
+      ...this._def,
+      ...newDef
+    });
+  }
+  exclude(values, newDef = this._def) {
+    return _ZodEnum.create(this.options.filter((opt) => !values.includes(opt)), {
+      ...this._def,
+      ...newDef
+    });
+  }
+};
+ZodEnum2.create = createZodEnum;
+var ZodNativeEnum = class extends ZodType2 {
+  _parse(input) {
+    const nativeEnumValues = util.getValidEnumValues(this._def.values);
+    const ctx = this._getOrReturnCtx(input);
+    if (ctx.parsedType !== ZodParsedType.string && ctx.parsedType !== ZodParsedType.number) {
+      const expectedValues = util.objectValues(nativeEnumValues);
+      addIssueToContext(ctx, {
+        expected: util.joinValues(expectedValues),
+        received: ctx.parsedType,
+        code: ZodIssueCode.invalid_type
+      });
+      return INVALID;
+    }
+    if (!this._cache) {
+      this._cache = new Set(util.getValidEnumValues(this._def.values));
+    }
+    if (!this._cache.has(input.data)) {
+      const expectedValues = util.objectValues(nativeEnumValues);
+      addIssueToContext(ctx, {
+        received: ctx.data,
+        code: ZodIssueCode.invalid_enum_value,
+        options: expectedValues
+      });
+      return INVALID;
+    }
+    return OK(input.data);
+  }
+  get enum() {
+    return this._def.values;
+  }
+};
+ZodNativeEnum.create = (values, params) => {
+  return new ZodNativeEnum({
+    values,
+    typeName: ZodFirstPartyTypeKind.ZodNativeEnum,
+    ...processCreateParams(params)
+  });
+};
+var ZodPromise = class extends ZodType2 {
+  unwrap() {
+    return this._def.type;
+  }
+  _parse(input) {
+    const { ctx } = this._processInputParams(input);
+    if (ctx.parsedType !== ZodParsedType.promise && ctx.common.async === false) {
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.promise,
+        received: ctx.parsedType
+      });
+      return INVALID;
+    }
+    const promisified = ctx.parsedType === ZodParsedType.promise ? ctx.data : Promise.resolve(ctx.data);
+    return OK(promisified.then((data) => {
+      return this._def.type.parseAsync(data, {
+        path: ctx.path,
+        errorMap: ctx.common.contextualErrorMap
+      });
+    }));
+  }
+};
+ZodPromise.create = (schema, params) => {
+  return new ZodPromise({
+    type: schema,
+    typeName: ZodFirstPartyTypeKind.ZodPromise,
+    ...processCreateParams(params)
+  });
+};
+var ZodEffects = class extends ZodType2 {
+  innerType() {
+    return this._def.schema;
+  }
+  sourceType() {
+    return this._def.schema._def.typeName === ZodFirstPartyTypeKind.ZodEffects ? this._def.schema.sourceType() : this._def.schema;
+  }
+  _parse(input) {
+    const { status, ctx } = this._processInputParams(input);
+    const effect = this._def.effect || null;
+    const checkCtx = {
+      addIssue: (arg) => {
+        addIssueToContext(ctx, arg);
+        if (arg.fatal) {
+          status.abort();
+        } else {
+          status.dirty();
+        }
+      },
+      get path() {
+        return ctx.path;
+      }
+    };
+    checkCtx.addIssue = checkCtx.addIssue.bind(checkCtx);
+    if (effect.type === "preprocess") {
+      const processed = effect.transform(ctx.data, checkCtx);
+      if (ctx.common.async) {
+        return Promise.resolve(processed).then(async (processed2) => {
+          if (status.value === "aborted")
+            return INVALID;
+          const result = await this._def.schema._parseAsync({
+            data: processed2,
+            path: ctx.path,
+            parent: ctx
+          });
+          if (result.status === "aborted")
+            return INVALID;
+          if (result.status === "dirty")
+            return DIRTY(result.value);
+          if (status.value === "dirty")
+            return DIRTY(result.value);
+          return result;
+        });
+      } else {
+        if (status.value === "aborted")
+          return INVALID;
+        const result = this._def.schema._parseSync({
+          data: processed,
+          path: ctx.path,
+          parent: ctx
+        });
+        if (result.status === "aborted")
+          return INVALID;
+        if (result.status === "dirty")
+          return DIRTY(result.value);
+        if (status.value === "dirty")
+          return DIRTY(result.value);
+        return result;
+      }
+    }
+    if (effect.type === "refinement") {
+      const executeRefinement = (acc) => {
+        const result = effect.refinement(acc, checkCtx);
+        if (ctx.common.async) {
+          return Promise.resolve(result);
+        }
+        if (result instanceof Promise) {
+          throw new Error("Async refinement encountered during synchronous parse operation. Use .parseAsync instead.");
+        }
+        return acc;
+      };
+      if (ctx.common.async === false) {
+        const inner = this._def.schema._parseSync({
+          data: ctx.data,
+          path: ctx.path,
+          parent: ctx
+        });
+        if (inner.status === "aborted")
+          return INVALID;
+        if (inner.status === "dirty")
+          status.dirty();
+        executeRefinement(inner.value);
+        return { status: status.value, value: inner.value };
+      } else {
+        return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((inner) => {
+          if (inner.status === "aborted")
+            return INVALID;
+          if (inner.status === "dirty")
+            status.dirty();
+          return executeRefinement(inner.value).then(() => {
+            return { status: status.value, value: inner.value };
+          });
+        });
+      }
+    }
+    if (effect.type === "transform") {
+      if (ctx.common.async === false) {
+        const base = this._def.schema._parseSync({
+          data: ctx.data,
+          path: ctx.path,
+          parent: ctx
+        });
+        if (!isValid(base))
+          return INVALID;
+        const result = effect.transform(base.value, checkCtx);
+        if (result instanceof Promise) {
+          throw new Error(`Asynchronous transform encountered during synchronous parse operation. Use .parseAsync instead.`);
+        }
+        return { status: status.value, value: result };
+      } else {
+        return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((base) => {
+          if (!isValid(base))
+            return INVALID;
+          return Promise.resolve(effect.transform(base.value, checkCtx)).then((result) => ({
+            status: status.value,
+            value: result
+          }));
+        });
+      }
+    }
+    util.assertNever(effect);
+  }
+};
+ZodEffects.create = (schema, effect, params) => {
+  return new ZodEffects({
+    schema,
+    typeName: ZodFirstPartyTypeKind.ZodEffects,
+    effect,
+    ...processCreateParams(params)
+  });
+};
+ZodEffects.createWithPreprocess = (preprocess2, schema, params) => {
+  return new ZodEffects({
+    schema,
+    effect: { type: "preprocess", transform: preprocess2 },
+    typeName: ZodFirstPartyTypeKind.ZodEffects,
+    ...processCreateParams(params)
+  });
+};
+var ZodOptional2 = class extends ZodType2 {
+  _parse(input) {
+    const parsedType2 = this._getType(input);
+    if (parsedType2 === ZodParsedType.undefined) {
+      return OK(void 0);
+    }
+    return this._def.innerType._parse(input);
+  }
+  unwrap() {
+    return this._def.innerType;
+  }
+};
+ZodOptional2.create = (type, params) => {
+  return new ZodOptional2({
+    innerType: type,
+    typeName: ZodFirstPartyTypeKind.ZodOptional,
+    ...processCreateParams(params)
+  });
+};
+var ZodNullable2 = class extends ZodType2 {
+  _parse(input) {
+    const parsedType2 = this._getType(input);
+    if (parsedType2 === ZodParsedType.null) {
+      return OK(null);
+    }
+    return this._def.innerType._parse(input);
+  }
+  unwrap() {
+    return this._def.innerType;
+  }
+};
+ZodNullable2.create = (type, params) => {
+  return new ZodNullable2({
+    innerType: type,
+    typeName: ZodFirstPartyTypeKind.ZodNullable,
+    ...processCreateParams(params)
+  });
+};
+var ZodDefault2 = class extends ZodType2 {
+  _parse(input) {
+    const { ctx } = this._processInputParams(input);
+    let data = ctx.data;
+    if (ctx.parsedType === ZodParsedType.undefined) {
+      data = this._def.defaultValue();
+    }
+    return this._def.innerType._parse({
+      data,
+      path: ctx.path,
+      parent: ctx
+    });
+  }
+  removeDefault() {
+    return this._def.innerType;
+  }
+};
+ZodDefault2.create = (type, params) => {
+  return new ZodDefault2({
+    innerType: type,
+    typeName: ZodFirstPartyTypeKind.ZodDefault,
+    defaultValue: typeof params.default === "function" ? params.default : () => params.default,
+    ...processCreateParams(params)
+  });
+};
+var ZodCatch2 = class extends ZodType2 {
+  _parse(input) {
+    const { ctx } = this._processInputParams(input);
+    const newCtx = {
+      ...ctx,
+      common: {
+        ...ctx.common,
+        issues: []
+      }
+    };
+    const result = this._def.innerType._parse({
+      data: newCtx.data,
+      path: newCtx.path,
+      parent: {
+        ...newCtx
+      }
+    });
+    if (isAsync(result)) {
+      return result.then((result2) => {
+        return {
+          status: "valid",
+          value: result2.status === "valid" ? result2.value : this._def.catchValue({
+            get error() {
+              return new ZodError2(newCtx.common.issues);
+            },
+            input: newCtx.data
+          })
+        };
+      });
+    } else {
+      return {
+        status: "valid",
+        value: result.status === "valid" ? result.value : this._def.catchValue({
+          get error() {
+            return new ZodError2(newCtx.common.issues);
+          },
+          input: newCtx.data
+        })
+      };
+    }
+  }
+  removeCatch() {
+    return this._def.innerType;
+  }
+};
+ZodCatch2.create = (type, params) => {
+  return new ZodCatch2({
+    innerType: type,
+    typeName: ZodFirstPartyTypeKind.ZodCatch,
+    catchValue: typeof params.catch === "function" ? params.catch : () => params.catch,
+    ...processCreateParams(params)
+  });
+};
+var ZodNaN = class extends ZodType2 {
+  _parse(input) {
+    const parsedType2 = this._getType(input);
+    if (parsedType2 !== ZodParsedType.nan) {
+      const ctx = this._getOrReturnCtx(input);
+      addIssueToContext(ctx, {
+        code: ZodIssueCode.invalid_type,
+        expected: ZodParsedType.nan,
+        received: ctx.parsedType
+      });
+      return INVALID;
+    }
+    return { status: "valid", value: input.data };
+  }
+};
+ZodNaN.create = (params) => {
+  return new ZodNaN({
+    typeName: ZodFirstPartyTypeKind.ZodNaN,
+    ...processCreateParams(params)
+  });
+};
+var BRAND = Symbol("zod_brand");
+var ZodBranded = class extends ZodType2 {
+  _parse(input) {
+    const { ctx } = this._processInputParams(input);
+    const data = ctx.data;
+    return this._def.type._parse({
+      data,
+      path: ctx.path,
+      parent: ctx
+    });
+  }
+  unwrap() {
+    return this._def.type;
+  }
+};
+var ZodPipeline = class _ZodPipeline extends ZodType2 {
+  _parse(input) {
+    const { status, ctx } = this._processInputParams(input);
+    if (ctx.common.async) {
+      const handleAsync = async () => {
+        const inResult = await this._def.in._parseAsync({
+          data: ctx.data,
+          path: ctx.path,
+          parent: ctx
+        });
+        if (inResult.status === "aborted")
+          return INVALID;
+        if (inResult.status === "dirty") {
+          status.dirty();
+          return DIRTY(inResult.value);
+        } else {
+          return this._def.out._parseAsync({
+            data: inResult.value,
+            path: ctx.path,
+            parent: ctx
+          });
+        }
+      };
+      return handleAsync();
+    } else {
+      const inResult = this._def.in._parseSync({
+        data: ctx.data,
+        path: ctx.path,
+        parent: ctx
+      });
+      if (inResult.status === "aborted")
+        return INVALID;
+      if (inResult.status === "dirty") {
+        status.dirty();
+        return {
+          status: "dirty",
+          value: inResult.value
+        };
+      } else {
+        return this._def.out._parseSync({
+          data: inResult.value,
+          path: ctx.path,
+          parent: ctx
+        });
       }
     }
   }
-  if (Number(settings.turnEndPull) > 0 && st.turnOwed && st.touchedFilesThisTurn.length > 0) {
-    pieces.push(
-      `> \u{1F4DD} **\u53F0\u8D26\u6B20\u8D26\u63D0\u9192**\uFF1A\u4E0A\u4E00\u56DE\u5408\u4FEE\u6539\u4E86 ${st.touchedFilesThisTurn.length} \u4E2A\u6587\u4EF6\u4F46\u5C1A\u672A\u843D\u76D8\u53F0\u8D26/\u5206\u6D41\uFF0C\u672C\u56DE\u5408\u8BF7\u8BB0\u5F97\u540C\u6B65 \`ledger_write\` \u4E0E \`ledger_log_write\`\u3002`
-    );
-    st.turnOwed = false;
+  static create(a, b) {
+    return new _ZodPipeline({
+      in: a,
+      out: b,
+      typeName: ZodFirstPartyTypeKind.ZodPipeline
+    });
   }
-  if (st.pendingReceipts.length > 0) {
-    pieces.push(`> \u2705 **\u53F0\u8D26\u53D8\u66F4\u56DE\u6267**\uFF1A
-${st.pendingReceipts.map((r) => `> - ${r}`).join("\n")}`);
-    st.pendingReceipts = [];
+};
+var ZodReadonly2 = class extends ZodType2 {
+  _parse(input) {
+    const result = this._def.innerType._parse(input);
+    const freeze = (data) => {
+      if (isValid(data)) {
+        data.value = Object.freeze(data.value);
+      }
+      return data;
+    };
+    return isAsync(result) ? result.then((data) => freeze(data)) : freeze(result);
   }
-  saveSessionState(conversationId, st);
-  return pieces.length > 0 ? pieces.join("\n\n") : null;
+  unwrap() {
+    return this._def.innerType;
+  }
+};
+ZodReadonly2.create = (type, params) => {
+  return new ZodReadonly2({
+    innerType: type,
+    typeName: ZodFirstPartyTypeKind.ZodReadonly,
+    ...processCreateParams(params)
+  });
+};
+function cleanParams(params, data) {
+  const p = typeof params === "function" ? params(data) : typeof params === "string" ? { message: params } : params;
+  const p2 = typeof p === "string" ? { message: p } : p;
+  return p2;
 }
-
-// packages/core/src/board-service.js
-var BOARD_MAX_FILE_BYTES = 8 * 1024 * 1024;
-
-// packages/daemon/src/mcp-factory.js
-import path16 from "node:path";
-import { fileURLToPath } from "node:url";
+function custom2(check2, _params = {}, fatal) {
+  if (check2)
+    return ZodAny.create().superRefine((data, ctx) => {
+      const r = check2(data);
+      if (r instanceof Promise) {
+        return r.then((r2) => {
+          if (!r2) {
+            const params = cleanParams(_params, data);
+            const _fatal = params.fatal ?? fatal ?? true;
+            ctx.addIssue({ code: "custom", ...params, fatal: _fatal });
+          }
+        });
+      }
+      if (!r) {
+        const params = cleanParams(_params, data);
+        const _fatal = params.fatal ?? fatal ?? true;
+        ctx.addIssue({ code: "custom", ...params, fatal: _fatal });
+      }
+      return;
+    });
+  return ZodAny.create();
+}
+var late = {
+  object: ZodObject2.lazycreate
+};
+var ZodFirstPartyTypeKind;
+(function(ZodFirstPartyTypeKind2) {
+  ZodFirstPartyTypeKind2["ZodString"] = "ZodString";
+  ZodFirstPartyTypeKind2["ZodNumber"] = "ZodNumber";
+  ZodFirstPartyTypeKind2["ZodNaN"] = "ZodNaN";
+  ZodFirstPartyTypeKind2["ZodBigInt"] = "ZodBigInt";
+  ZodFirstPartyTypeKind2["ZodBoolean"] = "ZodBoolean";
+  ZodFirstPartyTypeKind2["ZodDate"] = "ZodDate";
+  ZodFirstPartyTypeKind2["ZodSymbol"] = "ZodSymbol";
+  ZodFirstPartyTypeKind2["ZodUndefined"] = "ZodUndefined";
+  ZodFirstPartyTypeKind2["ZodNull"] = "ZodNull";
+  ZodFirstPartyTypeKind2["ZodAny"] = "ZodAny";
+  ZodFirstPartyTypeKind2["ZodUnknown"] = "ZodUnknown";
+  ZodFirstPartyTypeKind2["ZodNever"] = "ZodNever";
+  ZodFirstPartyTypeKind2["ZodVoid"] = "ZodVoid";
+  ZodFirstPartyTypeKind2["ZodArray"] = "ZodArray";
+  ZodFirstPartyTypeKind2["ZodObject"] = "ZodObject";
+  ZodFirstPartyTypeKind2["ZodUnion"] = "ZodUnion";
+  ZodFirstPartyTypeKind2["ZodDiscriminatedUnion"] = "ZodDiscriminatedUnion";
+  ZodFirstPartyTypeKind2["ZodIntersection"] = "ZodIntersection";
+  ZodFirstPartyTypeKind2["ZodTuple"] = "ZodTuple";
+  ZodFirstPartyTypeKind2["ZodRecord"] = "ZodRecord";
+  ZodFirstPartyTypeKind2["ZodMap"] = "ZodMap";
+  ZodFirstPartyTypeKind2["ZodSet"] = "ZodSet";
+  ZodFirstPartyTypeKind2["ZodFunction"] = "ZodFunction";
+  ZodFirstPartyTypeKind2["ZodLazy"] = "ZodLazy";
+  ZodFirstPartyTypeKind2["ZodLiteral"] = "ZodLiteral";
+  ZodFirstPartyTypeKind2["ZodEnum"] = "ZodEnum";
+  ZodFirstPartyTypeKind2["ZodEffects"] = "ZodEffects";
+  ZodFirstPartyTypeKind2["ZodNativeEnum"] = "ZodNativeEnum";
+  ZodFirstPartyTypeKind2["ZodOptional"] = "ZodOptional";
+  ZodFirstPartyTypeKind2["ZodNullable"] = "ZodNullable";
+  ZodFirstPartyTypeKind2["ZodDefault"] = "ZodDefault";
+  ZodFirstPartyTypeKind2["ZodCatch"] = "ZodCatch";
+  ZodFirstPartyTypeKind2["ZodPromise"] = "ZodPromise";
+  ZodFirstPartyTypeKind2["ZodBranded"] = "ZodBranded";
+  ZodFirstPartyTypeKind2["ZodPipeline"] = "ZodPipeline";
+  ZodFirstPartyTypeKind2["ZodReadonly"] = "ZodReadonly";
+})(ZodFirstPartyTypeKind || (ZodFirstPartyTypeKind = {}));
+var instanceOfType = (cls, params = {
+  message: `Input not instance of ${cls.name}`
+}) => custom2((data) => data instanceof cls, params);
+var stringType = ZodString2.create;
+var numberType = ZodNumber2.create;
+var nanType = ZodNaN.create;
+var bigIntType = ZodBigInt.create;
+var booleanType = ZodBoolean2.create;
+var dateType = ZodDate.create;
+var symbolType = ZodSymbol.create;
+var undefinedType = ZodUndefined.create;
+var nullType = ZodNull2.create;
+var anyType = ZodAny.create;
+var unknownType = ZodUnknown2.create;
+var neverType = ZodNever2.create;
+var voidType = ZodVoid.create;
+var arrayType = ZodArray2.create;
+var objectType = ZodObject2.create;
+var strictObjectType = ZodObject2.strictCreate;
+var unionType = ZodUnion2.create;
+var discriminatedUnionType = ZodDiscriminatedUnion2.create;
+var intersectionType = ZodIntersection2.create;
+var tupleType = ZodTuple.create;
+var recordType = ZodRecord2.create;
+var mapType = ZodMap.create;
+var setType = ZodSet.create;
+var functionType = ZodFunction.create;
+var lazyType = ZodLazy.create;
+var literalType = ZodLiteral2.create;
+var enumType = ZodEnum2.create;
+var nativeEnumType = ZodNativeEnum.create;
+var promiseType = ZodPromise.create;
+var effectsType = ZodEffects.create;
+var optionalType = ZodOptional2.create;
+var nullableType = ZodNullable2.create;
+var preprocessType = ZodEffects.createWithPreprocess;
+var pipelineType = ZodPipeline.create;
+var ostring = () => stringType().optional();
+var onumber = () => numberType().optional();
+var oboolean = () => booleanType().optional();
+var coerce = {
+  string: ((arg) => ZodString2.create({ ...arg, coerce: true })),
+  number: ((arg) => ZodNumber2.create({ ...arg, coerce: true })),
+  boolean: ((arg) => ZodBoolean2.create({
+    ...arg,
+    coerce: true
+  })),
+  bigint: ((arg) => ZodBigInt.create({ ...arg, coerce: true })),
+  date: ((arg) => ZodDate.create({ ...arg, coerce: true }))
+};
+var NEVER2 = INVALID;
 
 // node_modules/zod-to-json-schema/dist/esm/Options.js
 var ignoreOverride = Symbol("Let zodToJsonSchema decide on which parser to use");
@@ -18235,33 +24208,60 @@ var McpZodTypeKind;
 var STDIO_DEFAULT_MAX_BUFFER_SIZE = 10 * 1024 * 1024;
 
 // packages/daemon/src/mcp-factory.js
-var __dirname = path16.dirname(fileURLToPath(import.meta.url));
-
-// packages/daemon/src/hook-engine.js
-import fs14 from "node:fs";
-import path19 from "node:path";
+var __dirname = path23.dirname(fileURLToPath(import.meta.url));
+var sessionInput = {
+  conversationId: external_exports.string().trim().min(1).optional().describe("\u5BBF\u4E3B\u4F1A\u8BDD ID\uFF0C\u4E0E Hook \u4F7F\u7528\u540C\u4E00\u503C"),
+  sessionId: external_exports.string().trim().min(1).optional().describe("conversationId \u7684\u522B\u540D"),
+  platform: external_exports.string().trim().regex(/^[\w-]+$/).optional().describe("\u5BBF\u4E3B\u5E73\u53F0\uFF0C\u5982 antigravity\u3001codex\u3001pi\uFF1B\u4F1A\u8BDD\u6309\u5E73\u53F0\u9694\u79BB"),
+  cwd: external_exports.string().min(1).optional().describe("\u8C03\u7528\u65B9\u5DE5\u4F5C\u76EE\u5F55\uFF0C\u4F5C\u4E3A\u76F8\u5BF9\u8DEF\u5F84\u7684\u57FA\u51C6")
+};
+var projectInput = {
+  ...sessionInput,
+  projectRoot: external_exports.string().min(1).optional().describe("\u663E\u5F0F\u9879\u76EE\u6839\uFF0C\u53EF\u76F8\u5BF9 cwd"),
+  root: external_exports.string().min(1).optional().describe("DSH \u517C\u5BB9\uFF1AprojectRoot \u7684\u522B\u540D")
+};
+var statusSchema = external_exports.enum(V5_STATUS_LIST);
+var headerFields = {
+  status: statusSchema.optional(),
+  customLabel: external_exports.string().optional().describe("status=custom \u65F6\u5FC5\u586B"),
+  confidence: external_exports.enum(V5_CONFIDENCE_LIST).optional(),
+  scope: external_exports.array(external_exports.string()).optional(),
+  triggers: external_exports.array(external_exports.string()).optional(),
+  files: external_exports.array(external_exports.string()).optional(),
+  supersedes: external_exports.array(external_exports.string()).optional(),
+  summary: external_exports.string().optional(),
+  progress: external_exports.string().optional(),
+  rationale: external_exports.string().optional()
+};
+var hotStateSchema = external_exports.object({
+  cursor: external_exports.string().optional(),
+  nextAction: external_exports.string().optional(),
+  deadEnds: external_exports.array(external_exports.string()).optional(),
+  tempRules: external_exports.array(external_exports.string()).optional()
+}).strict().optional().describe("V5\uFF1A\u5199\u5165\u6210\u529F\u65F6\u540C\u6B65\u5237\u65B0 STATE.md \u5F53\u524D\u4F1A\u8BDD\u7684\u70ED\u73B0\u573A\uFF1B\u9884\u89C8\u4E0D\u5237\u65B0");
+var defaultPlatform = process.env.LEDGER_PLATFORM || (path23.basename(process.argv[1] || "") === "mcp-bridge.mjs" ? "codex" : null);
 
 // packages/daemon/src/audit-stream.js
-import fs13 from "node:fs";
-import path17 from "node:path";
+import fs19 from "node:fs";
+import path24 from "node:path";
 var MAX_BYTES = 4 * 1024 * 1024;
 var auditCache = { filePath: "", mtimeMs: -1, size: -1, parsed: [] };
 function toolUsageLogPath() {
-  return path17.join(getLedgerMemoryHome(), "tool-usage.jsonl");
+  return path24.join(getLedgerMemoryHome(), "tool-usage.jsonl");
 }
 function rotateIfNeeded(filePath) {
   try {
-    if (!fs13.existsSync(filePath) || fs13.statSync(filePath).size <= MAX_BYTES) return;
+    if (!fs19.existsSync(filePath) || fs19.statSync(filePath).size <= MAX_BYTES) return;
     withFileLock(
       "audit-log-rotate",
       () => {
-        if (fs13.existsSync(filePath) && fs13.statSync(filePath).size > MAX_BYTES) {
+        if (fs19.existsSync(filePath) && fs19.statSync(filePath).size > MAX_BYTES) {
           const prev = filePath.replace(/\.jsonl$/, ".prev.jsonl");
           try {
-            if (fs13.existsSync(prev)) fs13.unlinkSync(prev);
+            if (fs19.existsSync(prev)) fs19.unlinkSync(prev);
           } catch {
           }
-          fs13.renameSync(filePath, prev);
+          fs19.renameSync(filePath, prev);
           auditCache = { filePath: "", mtimeMs: -1, size: -1, parsed: [] };
         }
       },
@@ -18284,7 +24284,7 @@ function recordToolUsage({
 } = {}) {
   try {
     const filePath = toolUsageLogPath();
-    ensureDir(path17.dirname(filePath));
+    ensureDir(path24.dirname(filePath));
     rotateIfNeeded(filePath);
     const now = Date.now();
     const record2 = {
@@ -18301,17 +24301,24 @@ function recordToolUsage({
       error: error2 ? String(error2).slice(0, 260) : null,
       summary: summary ? String(summary).slice(0, 240) : ""
     };
-    fs13.appendFileSync(filePath, JSON.stringify(record2) + "\n", "utf8");
+    fs19.appendFileSync(filePath, JSON.stringify(record2) + "\n", "utf8");
     return record2;
   } catch {
     return null;
   }
 }
 
+// packages/daemon/src/hook-engine.js
+function dispatchUnifiedHook(rawEventName, payload = {}) {
+  const event = rawEventName === "HookLifecycleV5" ? payload.hookEventName : rawEventName;
+  const result = dispatchHookLifecycle(event, payload, { audit: recordToolUsage });
+  return { ...result, hookProtocol: 5 };
+}
+
 // packages/daemon/src/plugin-discovery.js
-import path18 from "node:path";
+import path25 from "node:path";
 function platformStatePath() {
-  return path18.join(getLedgerMemoryHome(), "platform-state.json");
+  return path25.join(getLedgerMemoryHome(), "platform-state.json");
 }
 function loadPlatformStates() {
   return readJsonSafe(platformStatePath(), { enabled: {} });
@@ -18320,315 +24327,6 @@ function isPlatformEnabled(platformId) {
   const st = loadPlatformStates();
   if (platformId in (st.enabled || {})) return Boolean(st.enabled[platformId]);
   return true;
-}
-
-// packages/daemon/src/hook-engine.js
-var EVENT_ALIASES = {
-  SessionStart: "SessionStart",
-  PreInvocation: "BeforeTurn",
-  UserPromptSubmit: "BeforeTurn",
-  PreModelRequest: "BeforeTurn",
-  BeforeTurn: "BeforeTurn",
-  PreToolUse: "BeforeTool",
-  "tool.execute.before": "BeforeTool",
-  BeforeTool: "BeforeTool",
-  PostToolUse: "AfterTool",
-  "tool.execute.after": "AfterTool",
-  AfterTool: "AfterTool",
-  PreCompact: "BeforeCompact",
-  BeforeCompact: "BeforeCompact",
-  PostCompact: "AfterCompact",
-  AfterCompact: "AfterCompact",
-  Stop: "TurnStop",
-  TurnStop: "TurnStop"
-};
-function appendDiag(enabled, line) {
-  if (!enabled) return;
-  try {
-    const p = path19.join(getPluginDataDir(), "diag.log");
-    fs14.appendFileSync(p, `[${formatLocalTime(/* @__PURE__ */ new Date(), true)}] ${line}
-`, "utf8");
-  } catch {
-  }
-}
-function extractFilePathFromToolArgs(args = {}) {
-  if (!args || typeof args !== "object") return null;
-  return args.Path || args.path || args.filePath || args.TargetFile || args.file_path || null;
-}
-function isFileMutationTool(toolName = "") {
-  const n = String(toolName).toLowerCase();
-  return n.includes("write_file") || n.includes("edit_file") || n.includes("replace_file") || n.includes("multi_replace") || n === "write" || n === "edit" || n === "patch" || n.includes("apply_patch");
-}
-function isPrincipleWriteAttempt(projectRoot, cwd, toolName = "", args = {}) {
-  const n = String(toolName).toLowerCase();
-  if (n.includes("ledger_write") && String(args?.target || "").toLowerCase() === "principles") {
-    return {
-      matched: true,
-      channel: "ledger_write",
-      targetName: "PRINCIPLES.MD",
-      reason: "\u68C0\u6D4B\u5230\u5C1D\u8BD5\u901A\u8FC7 ledger_write \u4FEE\u6539\u6839\u672C\u539F\u5219\uFF0C\u8BF7\u5148\u901A\u8FC7 ledger_principles_access \u7533\u8BF7\u9650\u65F6\u6388\u6743\u6216\u7528 ledger_propose_principle \u63D0\u4EA4\u63D0\u6848\u3002"
-    };
-  }
-  return detectPrincipleMutation(projectRoot, toolName, args, { cwd });
-}
-function dispatchUnifiedHook(rawEventName, payload = {}) {
-  const ev = EVENT_ALIASES[rawEventName || payload.hookEventName || payload.event] || rawEventName || "";
-  const platform = String(payload.platform || "generic").toLowerCase();
-  const rawCid = payload.conversationId || payload.sessionId || "default";
-  const sessionKey = normalizeSessionKey(rawCid, platform);
-  const cwd = payload.cwd || (Array.isArray(payload.workspacePaths) ? payload.workspacePaths[0] : process.cwd());
-  const workspacePaths = Array.isArray(payload.workspacePaths) ? payload.workspacePaths : [];
-  const transcriptPath = payload.transcriptPath || null;
-  if (platform && platform !== "generic" && !isPlatformEnabled(platform)) {
-    if (ev === "BeforeTool") return { ok: true, event: ev, decision: "allow", blocked: false, bypassed: true };
-    if (ev === "TurnStop") return { ok: true, event: ev, decision: "stop", bypassed: true };
-    return { ok: true, event: ev, injectText: null, injectSteps: [], bypassed: true };
-  }
-  if (ev === "SessionStart" || ev === "BeforeTurn" || ev === "AfterTool") {
-    recordSessionContext(rawCid, { cwd, workspacePaths, transcriptPath, platform });
-  }
-  if (ev === "SessionStart") {
-    const text = buildSessionStartInjection({
-      conversationId: sessionKey,
-      cwd,
-      workspacePaths
-    });
-    if (!text) return { ok: true, event: ev, injectText: null, injectSteps: [] };
-    return {
-      ok: true,
-      event: ev,
-      injectText: text,
-      injectSteps: [{ systemMessage: { systemMessage: text } }]
-    };
-  }
-  if (ev === "BeforeTurn") {
-    const resolved = resolveProjectRoot({ cwd, conversationId: sessionKey, platform });
-    const manifest = readManifest(resolved.projectRoot);
-    const settings = resolveEffectiveSettings(manifest, null, platform);
-    const userText = payload.lastUserInput || payload.prompt || "";
-    const preSt = loadSessionState(sessionKey);
-    const userSig = `${payload.invocationNum ?? ""}:${userText.slice(0, 200)}`;
-    if (userText && preSt.lastUserTurnSig !== userSig) {
-      preSt.lastUserTurnSig = userSig;
-      preSt.queriedMemoryThisTurn = false;
-      preSt.epilogueSentThisTurn = false;
-      saveSessionState(sessionKey, preSt);
-    }
-    recordCapsuleMatter(
-      sessionKey,
-      {
-        userQuote: userText,
-        transcriptPath,
-        seq: payload.initialNumSteps
-      },
-      settings
-    );
-    if (userText.trim()) {
-      appendActivityLog(resolved.projectRoot, "L4", {
-        conversationId: rawCid,
-        invocationNum: payload.invocationNum,
-        userInput: userText
-      });
-    }
-    const injectMeta = { justCompacted: false };
-    const mainInject = buildPreInvocationInjection({
-      conversationId: sessionKey,
-      cwd,
-      workspacePaths,
-      transcriptPath,
-      platform,
-      outMeta: injectMeta
-    });
-    const curSt = loadSessionState(sessionKey);
-    const epilogueRes = manifest ? renderEpilogueHook({
-      userText,
-      enabled: settings.epilogueHook !== false,
-      queriedMemoryThisTurn: Boolean(curSt.queriedMemoryThisTurn),
-      alreadySentThisTurn: Boolean(curSt.epilogueSentThisTurn),
-      justCompacted: Boolean(injectMeta.justCompacted)
-    }) : null;
-    if (epilogueRes) {
-      curSt.epilogueSentThisTurn = true;
-      saveSessionState(sessionKey, curSt);
-    }
-    const finalParts = [mainInject, epilogueRes?.text].filter(Boolean);
-    appendDiag(
-      settings.diagFile,
-      `[${platform}] BeforeTurn cid=${rawCid.slice(0, 8)} mainLen=${mainInject ? mainInject.length : 0} epilogue=${epilogueRes ? epilogueRes.triggers.join(",") : "none"} compacted=${injectMeta.justCompacted}`
-    );
-    if (finalParts.length === 0) {
-      return { ok: true, event: ev, injectText: null, injectSteps: [] };
-    }
-    const merged = finalParts.join("\n\n");
-    return {
-      ok: true,
-      event: ev,
-      injectText: merged,
-      injectSteps: [{ systemMessage: { systemMessage: merged } }]
-    };
-  }
-  if (ev === "BeforeTool") {
-    const toolCall = payload.toolCall || { name: payload.toolName, args: payload.toolArgs };
-    const resolved = resolveProjectRoot({ cwd, conversationId: sessionKey, platform });
-    const settings = resolveEffectiveSettings(readManifest(resolved.projectRoot), null, platform);
-    const guardEnabled = platform === "codex" ? settings.codexBlockPrinciplesExit2 !== false : platform === "opencode" ? settings.opencodeToolExecuteGuard !== false : true;
-    const authWin = getPrincipleAuthStatus(resolved.projectRoot);
-    const hit = guardEnabled && !authWin?.active ? isPrincipleWriteAttempt(resolved.projectRoot, cwd, toolCall.name, toolCall.args) : { matched: false };
-    if (hit.matched) {
-      recordToolUsage({
-        platform,
-        source: "hook:BeforeTool",
-        tool: toolCall.name || "unknown",
-        conversationId: rawCid,
-        projectRoot: resolved.projectRoot || cwd,
-        ok: true,
-        blocked: true,
-        summary: `\u539F\u5219\u9632\u624B\u6ED1\u62E6\u622A\uFF08${hit.channel || "file"}\uFF09\uFF1A\u5C1D\u8BD5\u4FEE\u6539 ${hit.targetName || "PRINCIPLES.md"}`
-      });
-      return {
-        ok: true,
-        event: ev,
-        decision: "force_ask",
-        blocked: true,
-        reason: `\u3010\u9879\u76EE\u53F0\u8D26\u5B89\u5168\u9632\u7EBF\u3011${hit.reason || "\u68C0\u6D4B\u5230\u5C1D\u8BD5\u4FEE\u6539\u6839\u672C\u539F\u5219\uFF08PRINCIPLES.md\uFF09\uFF0C\u5FC5\u987B\u7ECF\u7531\u4F7F\u7528\u8005\u672C\u4EBA\u786E\u8BA4\u3002"}`
-      };
-    }
-    return { ok: true, event: ev, decision: "allow", blocked: false };
-  }
-  if (ev === "AfterTool") {
-    const toolCall = payload.toolCall || { name: payload.toolName, args: payload.toolArgs };
-    const toolName = String(toolCall.name || "");
-    const args = toolCall.args || {};
-    const resolved = resolveProjectRoot({ cwd, conversationId: sessionKey, platform });
-    const manifest = readManifest(resolved.projectRoot);
-    const settings = resolveEffectiveSettings(manifest, null, platform);
-    const filePath = extractFilePathFromToolArgs(args);
-    if (isMemoryQueryTool(toolName)) {
-      markMemoryQueried(sessionKey);
-    }
-    if (payload.error) {
-      recordCapsuleMatter(
-        sessionKey,
-        {
-          errorText: `[${toolName}] ${payload.error}`,
-          transcriptPath,
-          seq: payload.stepIdx
-        },
-        settings
-      );
-    }
-    if (filePath) {
-      const isMut = isFileMutationTool(toolName);
-      appendActivityLog(resolved.projectRoot, "L2", {
-        conversationId: rawCid,
-        stepIdx: payload.stepIdx,
-        tool: toolName,
-        op: isMut ? "write" : "read",
-        file: filePath
-      });
-      if (isMut && !String(filePath).includes("-ledger-memory")) {
-        markFileModified(sessionKey, filePath);
-        recordCapsuleMatter(sessionKey, { changedFile: filePath, transcriptPath, seq: payload.stepIdx }, settings);
-      }
-    }
-    appendActivityLog(resolved.projectRoot, "L3", {
-      conversationId: rawCid,
-      stepIdx: payload.stepIdx,
-      tool: toolName,
-      error: payload.error || void 0
-    });
-    recordToolUsage({
-      platform,
-      source: "hook:AfterTool",
-      tool: toolName || "unknown",
-      conversationId: rawCid,
-      projectRoot: resolved.projectRoot,
-      ok: !payload.error,
-      blocked: false,
-      error: payload.error || null,
-      summary: filePath ? `\u64CD\u4F5C\u6587\u4EF6 ${path19.basename(String(filePath))}` : ""
-    });
-    if (toolName.includes("ledger_write") || toolName.includes("ledger_log_write")) {
-      markLedgerProgress(sessionKey, { kind: "write" });
-    } else if (toolName.includes("ledger_triage")) {
-      markLedgerProgress(sessionKey, { kind: "triage" });
-    }
-    return { ok: true, event: ev };
-  }
-  if (ev === "BeforeCompact") {
-    const resolved = resolveProjectRoot({ cwd, conversationId: sessionKey, platform });
-    const manifest = readManifest(resolved.projectRoot);
-    if (!manifest) return { ok: true, event: ev, skipped: true };
-    const settings = resolveEffectiveSettings(manifest, null, platform);
-    if (platform === "codex" && settings.codexPreCompactSolidify === false) {
-      return { ok: true, event: ev, skipped: true, reason: "disabled_by_codex_setting" };
-    }
-    const gate = evaluateCompactionGate(sessionKey, settings);
-    const outcome = runHighFidelityCompaction({
-      projectRoot: resolved.projectRoot,
-      conversationId: sessionKey,
-      source: `${platform}:pre-compact`,
-      force: true,
-      transcriptPath,
-      tokensBefore: payload.tokensBefore || 0,
-      tokensLimit: payload.tokensLimit || settings.compactionLimitTokens || 0
-    });
-    return { ok: true, event: ev, gate, outcome };
-  }
-  if (ev === "AfterCompact") {
-    const resolved = resolveProjectRoot({ cwd, conversationId: sessionKey, platform });
-    const settings = resolveEffectiveSettings(readManifest(resolved.projectRoot), null, platform);
-    if (platform === "codex" && settings.codexPostCompactReinject === false) {
-      return { ok: true, event: ev, injectText: null, injectSteps: [], skipped: true };
-    }
-    const injectMeta = { justCompacted: true };
-    const text = buildPreInvocationInjection({
-      conversationId: sessionKey,
-      cwd,
-      workspacePaths,
-      transcriptPath,
-      platform,
-      outMeta: injectMeta
-    });
-    return {
-      ok: true,
-      event: ev,
-      injectText: text || null,
-      injectSteps: text ? [{ systemMessage: { systemMessage: text } }] : []
-    };
-  }
-  if (ev === "TurnStop") {
-    const resolved = resolveProjectRoot({ cwd, conversationId: sessionKey, platform });
-    const manifest = readManifest(resolved.projectRoot);
-    if (!manifest) return { ok: true, event: ev, decision: "stop" };
-    const settings = resolveEffectiveSettings(manifest, null, platform);
-    const st = loadSessionState(sessionKey);
-    const shouldRecover = settings.stopRecoveryGate && !payload.continuationActive && (payload.terminationReason === "NO_TOOL_CALL" || !payload.terminationReason) && st.turnOwed && st.touchedFilesThisTurn.length > 0;
-    appendDiag(
-      settings.diagFile,
-      `[${platform}] TurnStop cid=${rawCid.slice(0, 8)} recover=${shouldRecover} owed=${st.turnOwed} files=${st.touchedFilesThisTurn.length}`
-    );
-    if (shouldRecover) {
-      recordToolUsage({
-        platform,
-        source: "hook:TurnStop",
-        tool: "StopRecoveryGate",
-        conversationId: rawCid,
-        projectRoot: resolved.projectRoot,
-        ok: true,
-        blocked: true,
-        summary: `Stop \u5F3A\u8FFD\u56DE\uFF1A\u6539\u8FC7 ${st.touchedFilesThisTurn.length} \u4E2A\u6587\u4EF6\u672A\u66F4\u65B0\u53F0\u8D26`
-      });
-      return {
-        ok: true,
-        event: ev,
-        decision: "continue",
-        reason: `\u3010\u9879\u76EE\u53F0\u8D26 \xB7 Stop \u5F3A\u8FFD\u56DE\u3011\u672C\u56DE\u5408\u4FEE\u6539\u4E86 ${st.touchedFilesThisTurn.length} \u4E2A\u5DE5\u4F5C\u533A\u6587\u4EF6\u4F46\u5C1A\u672A\u66F4\u65B0\u53F0\u8D26\uFF0C\u8BF7\u8C03\u7528 ledger_write \u4E0E ledger_log_write \u5B8C\u6210\u843D\u76D8\u540E\u518D\u7ED3\u675F\u3002`
-      };
-    }
-    return { ok: true, event: ev, decision: "stop" };
-  }
-  return { ok: true, event: ev, unhandled: true };
 }
 
 // packages/daemon/src/ecosystem.js
@@ -18653,7 +24351,7 @@ var ECOSYSTEM_PRODUCTS = [
     updateChannel: "npm",
     npmPackage: "dsh-ledger-memory",
     githubUrl: "https://github.com/18477514055/dsh-ledger-memory",
-    description: "\u539F\u751F\u6302\u8F7D DSH 6 \u7C7B\u540C\u6B65\u4E8B\u4EF6\u3001\u591A\u5C42\u9AD8\u4FDD\u771F\u538B\u7F29\u3001/ledger 12 \u5B50\u547D\u4EE4\u3001\u4EA4\u4E92\u5361\u7247\u4E0E\u539F\u751F\u770B\u677F\uFF0C\u5DF2\u652F\u6301 V4 \u4E2D\u7ACB\u534F\u8BAE\u4E0E Daemon \u534F\u540C\u3002"
+    description: "DSH \u539F\u751F\u9AD8\u4FDD\u771F\u538B\u7F29\u3001/ledger 12 \u5B50\u547D\u4EE4\u3001\u4EA4\u4E92\u5361\u7247\u4E0E\u539F\u751F\u770B\u677F\uFF0C\u652F\u6301 V5 \u52A8\u6001\u5524\u9192\u3001\u72B6\u6001\u951A\u70B9\u548C\u9009\u5757\u5F52\u6863\u3002"
   },
   {
     id: "agy-ledger-memory",
@@ -18663,7 +24361,7 @@ var ECOSYSTEM_PRODUCTS = [
     updateChannel: "npm",
     npmPackage: "agy-ledger-memory",
     githubUrl: "https://github.com/18477514055/agy-ledger-memory",
-    description: "\u63D0\u4F9B 23 \u5DE5\u5177 + 17 \u5DE5\u4F5C\u53F0\u5DE5\u5177\u30015 \u5927\u751F\u547D\u5468\u671F\u94A9\u5B50\u3001\u538B\u540E\u7126\u70B9\u4FDD\u62A4\u4E0E\u5916\u90E8\u9AD8\u4FDD\u771F\u538B\u7F29\u5668\u3002"
+    description: "\u63D0\u4F9B 23 \u4E2A\u53F0\u8D26\u5DE5\u5177\u548C\u72EC\u7ACB\u5DE5\u4F5C\u53F0\uFF0C5 \u4E2A\u751F\u547D\u5468\u671F\u94A9\u5B50\u652F\u6301\u52A8\u6001\u5524\u9192\u3001\u538B\u524D\u9884\u56FA\u5316\u4E0E\u538B\u540E\u7126\u70B9\u6062\u590D\u3002"
   },
   {
     id: "codex-ledger-memory",
@@ -18673,7 +24371,7 @@ var ECOSYSTEM_PRODUCTS = [
     updateChannel: "npm",
     npmPackage: "codex-ledger-memory",
     githubUrl: "https://github.com/18477514055/codex-ledger-memory",
-    description: "\u901A\u8FC7 config.toml \u63A5\u5165\u672C\u5730 MCP \u6865\u63A5\u5668\uFF0823 \u6807\u51C6\u6A21\u578B\u5DE5\u5177\uFF09\u4E0E hooks.json \u62E6\u622A PRINCIPLES.md\u3001\u91C7\u96C6\u6D3B\u52A8\u65E5\u5FD7\u5E76\u7F16\u6392\u538B\u7F29\u524D\u540E\u91CD\u6CE8\u3002"
+    description: "\u672C\u5730 MCP \u6865\u63A5\u5668\u63D0\u4F9B 23 \u4E2A\u5DE5\u5177\uFF1B\u901A\u8FC7\u53D7\u4FE1\u4EFB\u7684 hooks.json \u4E8B\u4EF6\u62E6\u622A\u539F\u5219\u8BEF\u6539\u3001\u91C7\u96C6\u6D3B\u52A8\u65E5\u5FD7\u5E76\u5728\u538B\u540E\u4E0B\u4E2A\u53EF\u6CE8\u5165\u4E8B\u4EF6\u6062\u590D\u3002"
   },
   {
     id: "pi-ledger-memory",
@@ -18683,20 +24381,20 @@ var ECOSYSTEM_PRODUCTS = [
     updateChannel: "npm",
     npmPackage: "pi-ledger-memory",
     githubUrl: "https://github.com/18477514055/pi-ledger-memory",
-    description: "\u539F\u751F\u6CE8\u518C\u53F0\u8D26\u6838\u5FC3\u5DE5\u5177\u4E0E /ledger \u547D\u4EE4\uFF0C\u901A\u8FC7 tool_call \u963B\u65AD\u8BEF\u6539\u539F\u5219\u3001\u6302\u8F7D\u4F1A\u8BDD\u5468\u671F\u94A9\u5B50\u5E76\u4E0E\u8BB0\u5FC6\u67A2\u7EBD\u540C\u6B65\u72B6\u6001\u3002"
+    description: "\u539F\u751F\u6CE8\u518C 23 \u4E2A\u53F0\u8D26\u5DE5\u5177\u4E0E /ledger \u547D\u4EE4\uFF0C\u901A\u8FC7\u6269\u5C55\u4E8B\u4EF6\u5B8C\u6210\u4E0A\u4E0B\u6587\u6CE8\u5165\u3001\u538B\u540E\u6062\u590D\u3001\u539F\u5219\u4FDD\u62A4\u548C\u6536\u5C3E\u63D0\u9192\u3002"
   }
 ];
 
 // packages/daemon/src/daemon-client.js
-import fs15 from "node:fs";
-import path20 from "node:path";
+import fs20 from "node:fs";
+import path26 from "node:path";
 import http from "node:http";
 import { spawn } from "node:child_process";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
-var __dirname2 = path20.dirname(fileURLToPath2(import.meta.url));
+var __dirname2 = path26.dirname(fileURLToPath2(import.meta.url));
 var DAEMON_STATE_FILENAME = "daemon.json";
 function daemonStateFilePath() {
-  return path20.join(getLedgerMemoryHome(), DAEMON_STATE_FILENAME);
+  return path26.join(getLedgerMemoryHome(), DAEMON_STATE_FILENAME);
 }
 function readDaemonState() {
   const st = readJsonSafe(daemonStateFilePath(), null);
@@ -18771,7 +24469,7 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 async function ensureDaemonRunning({
-  cliScriptPath = path20.resolve(__dirname2, "../bin/ledger-memory.mjs"),
+  cliScriptPath = path26.resolve(__dirname2, "../bin/ledger-memory.mjs"),
   waitTimeoutMs = 3500,
   autoSpawn = true
 } = {}) {
@@ -18779,7 +24477,7 @@ async function ensureDaemonRunning({
   if (existing.running) {
     return { ok: true, spawned: false, state: existing.state, health: existing.health };
   }
-  if (!autoSpawn || !fs15.existsSync(cliScriptPath)) {
+  if (!autoSpawn || !fs20.existsSync(cliScriptPath)) {
     return { ok: false, fallback: true, error: "daemon_not_running" };
   }
   let spawned = false;
@@ -18835,64 +24533,147 @@ async function dispatchHookViaDaemon(eventName, payload = {}, opts = {}) {
 }
 
 // packages/daemon/src/server.js
-var __dirname3 = path21.dirname(fileURLToPath3(import.meta.url));
-var WEB_UI_DIR = path21.join(__dirname3, "web-ui");
+var __dirname3 = path27.dirname(fileURLToPath3(import.meta.url));
+var WEB_UI_DIR = path27.join(__dirname3, "web-ui");
 var MAX_BODY_BYTES = 8 * 1024 * 1024;
 
 // adapters/codex/hook-dispatch.mjs
-function readStdin() {
-  try {
-    const raw = fs16.readFileSync(0, "utf8").trim();
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
+var contextEvents = /* @__PURE__ */ new Set(["SessionStart", "SubagentStart", "UserPromptSubmit", "PostToolUse"]);
+var stopEvents = /* @__PURE__ */ new Set(["Stop", "SubagentStop"]);
+function normalizeCodexInput(ev, payload) {
+  const cwd = payload.cwd || process.cwd();
+  const transcriptPath = payload.agent_transcript_path || payload.transcript_path || payload.transcriptPath || null;
+  const conversationId = payload.agent_id || payload.session_id || payload.sessionId || payload.conversationId || `anonymous-${shaHex(transcriptPath || cwd)}`;
+  const userMessage = ev === "UserPromptSubmit" ? payload.prompt || payload.user_prompt || payload.userMessage || payload.lastUserInput || "" : "";
+  const input = {
+    platform: "codex",
+    conversationId,
+    cwd,
+    transcriptPath,
+    userMessage,
+    workspacePaths: payload.workspace_roots || payload.workspacePaths || [],
+    turnId: payload.turn_id ?? payload.turnId,
+    invocationNum: payload.invocationNum,
+    stepIdx: payload.stepIdx,
+    initialNumSteps: payload.initialNumSteps,
+    trigger: payload.trigger,
+    tokensBefore: payload.tokensBefore,
+    continuationActive: Boolean(payload.stop_hook_active || payload.continuationActive),
+    terminationReason: payload.terminationReason,
+    error: payload.error
+  };
+  if (ev === "PreToolUse" || ev === "PostToolUse") {
+    const name = payload.tool_name || payload.toolName || payload.toolCall?.name || "";
+    let args = payload.tool_input ?? payload.toolArgs ?? payload.toolCall?.args ?? {};
+    if (name === "apply_patch") {
+      const patch = typeof args === "string" ? args : args.command ?? args.patch ?? args.input;
+      if (typeof patch === "string") args = { patch };
+    }
+    input.toolCall = { name, args };
+    if (ev === "PostToolUse") {
+      input.error = hookToolFailure(payload);
+      input.preview = hookToolSkipped(payload);
+      input.changedFiles = payload.changedFiles;
+    }
   }
+  if (ev === "PostModelRequest") input.outputTokens = payload.token_usage?.output_tokens;
+  return input;
 }
-function getEventArg() {
-  const flag = process.argv.find((a) => a.startsWith("--event="));
-  return flag ? flag.slice("--event=".length) : "";
+async function dispatch2(event, input) {
+  if (process.env.LEDGER_NO_DAEMON_BRIDGE !== "1") {
+    try {
+      const via = await dispatchHookViaDaemon(
+        "HookLifecycleV5",
+        { ...input, hookEventName: event },
+        { autoSpawn: false, requestTimeoutMs: 1500 }
+      );
+      if (via.ok && via.result?.hookProtocol === 5 && !via.result.unhandled) return via.result;
+    } catch {
+    }
+  }
+  return dispatchUnifiedHook(event, input);
+}
+function markerFor(input) {
+  return path28.join(getLedgerMemoryHome(), `codex-compact-${shaHex(JSON.stringify([input.conversationId, input.cwd]))}.pending`);
+}
+function takeMarker(file) {
+  try {
+    fs21.unlinkSync(file);
+    return true;
+  } catch (e) {
+    if (e.code === "ENOENT") return false;
+    throw e;
+  }
 }
 async function runCodexHook(eventName, payload = {}) {
-  const enriched = {
-    ...payload,
-    platform: "codex",
-    conversationId: payload.session_id || payload.sessionId || payload.conversationId || "codex-default",
-    cwd: payload.cwd || process.cwd(),
-    lastUserInput: payload.prompt || payload.user_prompt || payload.lastUserInput || "",
-    toolCall: payload.toolCall || {
-      name: payload.tool_name || payload.toolName || "",
-      args: payload.tool_input || payload.toolArgs || {}
+  const ev = eventName || payload.hook_event_name;
+  const input = normalizeCodexInput(ev, payload);
+  if (ev === "PostModelRequest" && (payload.kind !== "sampling" || payload.status !== "completed" || !Number.isSafeInteger(input.outputTokens) || input.outputTokens <= 0)) return { ok: true, skipped: true };
+  if (ev === "PostCompact") {
+    if (!isPlatformEnabled("codex")) return { ok: true, bypassed: true };
+    fs21.writeFileSync(markerFor(input), "", { mode: 384 });
+    return { ok: true, event: ev, deferred: true };
+  }
+  if (!contextEvents.has(ev)) return dispatch2(stopEvents.has(ev) ? "Stop" : ev, input);
+  const marker = markerFor(input);
+  const pending = takeMarker(marker) || ev === "SessionStart" && payload.source === "compact";
+  const pieces = [];
+  let result;
+  if (pending) {
+    try {
+      result = await dispatch2("PostCompact", input);
+      if (result.injectText) pieces.push(result.injectText);
+    } catch (error2) {
+      fs21.writeFileSync(marker, "", { mode: 384 });
+      throw error2;
     }
-  };
-  let res = null;
-  if (process.env.LEDGER_NO_DAEMON_BRIDGE !== "1") {
-    const via = await dispatchHookViaDaemon(eventName, enriched, { autoSpawn: false, requestTimeoutMs: 900 });
-    if (via.ok && via.result) res = via.result;
   }
-  if (!res) {
-    res = dispatchUnifiedHook(eventName, enriched);
+  if (ev === "PostToolUse") {
+    result = await dispatch2(ev, input);
+    if (!pending && !result.bypassed) {
+      const sync = await dispatch2("BeforeTurn", { ...input, toolCall: void 0, error: void 0 });
+      if (sync.injectText) pieces.push(sync.injectText);
+    }
+  } else if (!pending || ev === "UserPromptSubmit") {
+    result = await dispatch2(ev === "SubagentStart" ? "SessionStart" : ev, input);
+    if (result.injectText) pieces.push(result.injectText);
   }
-  return res;
+  return { ...result, injectText: pieces.join("\n\n") || null };
 }
-if (process.argv[1] && process.argv[1].endsWith("hook-dispatch.mjs")) {
+function codexOutput(ev, payload, res) {
+  if (contextEvents.has(ev) && res.injectText) {
+    return { hookSpecificOutput: { hookEventName: ev, additionalContext: res.injectText } };
+  }
+  if (stopEvents.has(ev) && !payload.stop_hook_active && res.decision === "continue" && res.reason) {
+    return { decision: "block", reason: res.reason };
+  }
+  if (ev === "PreCompact" && res.gate?.allowed === false) {
+    return payload.trigger === "manual" ? { continue: false, stopReason: res.gate.reason } : { systemMessage: `\u81EA\u52A8\u538B\u7F29\u5DF2\u9884\u56FA\u5316\uFF0C\u8BF7\u5728\u6062\u590D\u540E\u8865\u8BB0\u3002${res.gate.missing.join("\uFF1B")}` };
+  }
+  return null;
+}
+if (process.argv[1] && fs21.realpathSync(process.argv[1]) === fileURLToPath4(import.meta.url)) {
+  let ev = process.argv.find((a) => a.startsWith("--event="))?.slice(8);
   try {
-    const ev = getEventArg();
-    const payload = readStdin();
+    const payload = JSON.parse(fs21.readFileSync(0, "utf8"));
+    ev ||= payload.hook_event_name;
+    if (!ev || payload.hook_event_name && payload.hook_event_name !== ev) throw new Error("event mismatch");
     const res = await runCodexHook(ev, payload);
-    if (ev === "PreToolUse" && (res?.blocked || res?.decision === "force_ask")) {
-      process.stderr.write((res.reason || "\u3010\u9879\u76EE\u53F0\u8D26\u5B89\u5168\u9632\u7EBF\u3011\u7981\u6B62\u64C5\u81EA\u4FEE\u6539 PRINCIPLES.md") + "\n");
-      process.exit(2);
-    }
-    if (res?.injectText) {
-      process.stdout.write(res.injectText + "\n");
-    } else if (ev === "Stop" && res?.decision === "continue" && res?.reason) {
-      process.stdout.write(JSON.stringify({ decision: "block", reason: res.reason }));
+    if (ev === "PreToolUse" && (res.blocked || res.decision === "force_ask")) {
+      process.stderr.write((res.reason || "\u9879\u76EE\u53F0\u8D26\uFF1A\u7981\u6B62\u76F4\u63A5\u4FEE\u6539 PRINCIPLES.md") + "\n");
+      process.exitCode = 2;
+    } else {
+      const out = codexOutput(ev, payload, res);
+      if (out) process.stdout.write(JSON.stringify(out) + "\n");
     }
   } catch {
-    process.exit(0);
+    process.stderr.write("Ledger Memory\uFF1ACodex \u4E8B\u4EF6\u89E3\u6790\u6216\u5206\u53D1\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u94A9\u5B50\u4E0E\u672C\u5730\u8FD0\u884C\u65F6\u3002\n");
+    process.exitCode = ev === "PreToolUse" ? 2 : 1;
   }
 }
 export {
+  codexOutput,
+  normalizeCodexInput,
   runCodexHook
 };
 /*! Bundled license information:
