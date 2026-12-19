@@ -20638,6 +20638,7 @@ function runHighFidelityCompaction({
   platform = null
 } = {}) {
   const cid = conversationId || "default";
+  if (projectRoot) projectRoot = resolveRealSafe(projectRoot);
   const manifest = projectRoot ? readManifest(projectRoot) : null;
   const settings = resolveEffectiveSettings(manifest, null, platform);
   const now = /* @__PURE__ */ new Date();
