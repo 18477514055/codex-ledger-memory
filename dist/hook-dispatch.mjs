@@ -11528,6 +11528,7 @@ function loadPrincipleState() {
   return readJsonSafe(principleStatePath(), { proposals: [], authWindows: {} });
 }
 function getPrincipleAuthStatus(projectRoot) {
+  projectRoot = resolveRealSafe(projectRoot);
   const state = loadPrincipleState();
   const win = state.authWindows[projectRoot];
   if (!win || win.remainingUses <= 0 || Date.now() > win.expiresAt) {
