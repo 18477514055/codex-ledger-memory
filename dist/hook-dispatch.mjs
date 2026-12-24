@@ -164,9 +164,9 @@ var require_code = __commonJS({
     };
     exports.Name = Name;
     var _Code = class extends _CodeOrName {
-      constructor(code) {
+      constructor(code2) {
         super();
-        this._items = typeof code === "string" ? [code] : code;
+        this._items = typeof code2 === "string" ? [code2] : code2;
       }
       toString() {
         return this.str;
@@ -193,13 +193,13 @@ var require_code = __commonJS({
     exports._Code = _Code;
     exports.nil = new _Code("");
     function _(strs, ...args) {
-      const code = [strs[0]];
+      const code2 = [strs[0]];
       let i = 0;
       while (i < args.length) {
-        addCodeArg(code, args[i]);
-        code.push(strs[++i]);
+        addCodeArg(code2, args[i]);
+        code2.push(strs[++i]);
       }
-      return new _Code(code);
+      return new _Code(code2);
     }
     exports._ = _;
     var plus = new _Code("+");
@@ -215,13 +215,13 @@ var require_code = __commonJS({
       return new _Code(expr);
     }
     exports.str = str;
-    function addCodeArg(code, arg) {
+    function addCodeArg(code2, arg) {
       if (arg instanceof _Code)
-        code.push(...arg._items);
+        code2.push(...arg._items);
       else if (arg instanceof Name)
-        code.push(arg);
+        code2.push(arg);
       else
-        code.push(interpolate(arg));
+        code2.push(interpolate(arg));
     }
     exports.addCodeArg = addCodeArg;
     function optimize(expr) {
@@ -405,7 +405,7 @@ var require_scope = __commonJS({
         }, usedValues, getCode);
       }
       _reduceValues(values, valueCode, usedValues = {}, getCode) {
-        let code = code_1.nil;
+        let code2 = code_1.nil;
         for (const prefix in values) {
           const vs = values[prefix];
           if (!vs)
@@ -418,16 +418,16 @@ var require_scope = __commonJS({
             let c = valueCode(name);
             if (c) {
               const def = this.opts.es5 ? exports.varKinds.var : exports.varKinds.const;
-              code = (0, code_1._)`${code}${def} ${name} = ${c};${this.opts._n}`;
+              code2 = (0, code_1._)`${code2}${def} ${name} = ${c};${this.opts._n}`;
             } else if (c = getCode === null || getCode === void 0 ? void 0 : getCode(name)) {
-              code = (0, code_1._)`${code}${c}${this.opts._n}`;
+              code2 = (0, code_1._)`${code2}${c}${this.opts._n}`;
             } else {
               throw new ValueError(name);
             }
             nameSet.set(name, UsedValueState.Completed);
           });
         }
-        return code;
+        return code2;
       }
     };
     exports.ValueScope = ValueScope;
@@ -587,9 +587,9 @@ var require_codegen = __commonJS({
       }
     };
     var AnyCode = class extends Node {
-      constructor(code) {
+      constructor(code2) {
         super();
-        this.code = code;
+        this.code = code2;
       }
       render({ _n }) {
         return `${this.code};` + _n;
@@ -611,7 +611,7 @@ var require_codegen = __commonJS({
         this.nodes = nodes;
       }
       render(opts) {
-        return this.nodes.reduce((code, n) => code + n.render(opts), "");
+        return this.nodes.reduce((code2, n) => code2 + n.render(opts), "");
       }
       optimizeNodes() {
         const { nodes } = this;
@@ -659,10 +659,10 @@ var require_codegen = __commonJS({
         this.condition = condition;
       }
       render(opts) {
-        let code = `if(${this.condition})` + super.render(opts);
+        let code2 = `if(${this.condition})` + super.render(opts);
         if (this.else)
-          code += "else " + this.else.render(opts);
-        return code;
+          code2 += "else " + this.else.render(opts);
+        return code2;
       }
       optimizeNodes() {
         super.optimizeNodes();
@@ -783,12 +783,12 @@ var require_codegen = __commonJS({
     Return.kind = "return";
     var Try = class extends BlockNode {
       render(opts) {
-        let code = "try" + super.render(opts);
+        let code2 = "try" + super.render(opts);
         if (this.catch)
-          code += this.catch.render(opts);
+          code2 += this.catch.render(opts);
         if (this.finally)
-          code += this.finally.render(opts);
-        return code;
+          code2 += this.finally.render(opts);
+        return code2;
       }
       optimizeNodes() {
         var _a, _b;
@@ -905,18 +905,18 @@ var require_codegen = __commonJS({
       }
       // returns code for object literal for the passed argument list of key-value pairs
       object(...keyValues) {
-        const code = ["{"];
+        const code2 = ["{"];
         for (const [key, value] of keyValues) {
-          if (code.length > 1)
-            code.push(",");
-          code.push(key);
+          if (code2.length > 1)
+            code2.push(",");
+          code2.push(key);
           if (key !== value || this.opts.es5) {
-            code.push(":");
-            (0, code_1.addCodeArg)(code, value);
+            code2.push(":");
+            (0, code_1.addCodeArg)(code2, value);
           }
         }
-        code.push("}");
-        return new code_1._Code(code);
+        code2.push("}");
+        return new code_1._Code(code2);
       }
       // `if` clause (or statement if `thenBody` and, optionally, `elseBody` are passed)
       if(condition, thenBody, elseBody) {
@@ -3235,22 +3235,22 @@ var require_utils = __commonJS({
     }
     function stringArrayToHexStripped(input) {
       let acc = "";
-      let code = 0;
+      let code2 = 0;
       let i = 0;
       for (i = 0; i < input.length; i++) {
-        code = input[i].charCodeAt(0);
-        if (code === 48) {
+        code2 = input[i].charCodeAt(0);
+        if (code2 === 48) {
           continue;
         }
-        if (!(code >= 48 && code <= 57 || code >= 65 && code <= 70 || code >= 97 && code <= 102)) {
+        if (!(code2 >= 48 && code2 <= 57 || code2 >= 65 && code2 <= 70 || code2 >= 97 && code2 <= 102)) {
           return "";
         }
         acc += input[i];
         break;
       }
       for (i += 1; i < input.length; i++) {
-        code = input[i].charCodeAt(0);
-        if (!(code >= 48 && code <= 57 || code >= 65 && code <= 70 || code >= 97 && code <= 102)) {
+        code2 = input[i].charCodeAt(0);
+        if (!(code2 >= 48 && code2 <= 57 || code2 >= 65 && code2 <= 70 || code2 >= 97 && code2 <= 102)) {
           return "";
         }
         acc += input[i];
@@ -3364,8 +3364,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path29) {
-      let input = path29;
+    function removeDotSegments(path36) {
+      let input = path36;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -3439,11 +3439,11 @@ var require_utils = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path29) {
-      if (path29 === "" || path29[0] === "/") {
-        return removeDotSegments(path29);
+    function removeDotSegmentsRelative(path36) {
+      if (path36 === "" || path36[0] === "/") {
+        return removeDotSegments(path36);
       }
-      const segments = path29.split("/");
+      const segments = path36.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -3523,15 +3523,15 @@ var require_utils = __commonJS({
         if (isPathCharacter(ch)) {
           output += ch;
         } else {
-          const code = input.charCodeAt(i);
-          if (code < 128) {
-            output += isEscapeSafe(code) ? ch : BYTE_HEX[code];
-          } else if (code < 55296 || code > 57343) {
-            output += percentEncodeNonAscii(code);
-          } else if (code <= 56319 && i + 1 < input.length) {
+          const code2 = input.charCodeAt(i);
+          if (code2 < 128) {
+            output += isEscapeSafe(code2) ? ch : BYTE_HEX[code2];
+          } else if (code2 < 55296 || code2 > 57343) {
+            output += percentEncodeNonAscii(code2);
+          } else if (code2 <= 56319 && i + 1 < input.length) {
             const low = input.charCodeAt(i + 1);
             if (low >= 56320 && low <= 57343) {
-              output += percentEncodeNonAscii(65536 + (code - 55296 << 10) + (low - 56320));
+              output += percentEncodeNonAscii(65536 + (code2 - 55296 << 10) + (low - 56320));
               i++;
             } else {
               output += percentEncodeNonAscii(65533);
@@ -3562,15 +3562,15 @@ var require_utils = __commonJS({
         if (isPathCharacter(ch) && (ch !== ":" || !firstSegment)) {
           output += ch;
         } else {
-          const code = input.charCodeAt(i);
-          if (code < 128) {
-            output += BYTE_HEX[code];
-          } else if (code < 55296 || code > 57343) {
-            output += percentEncodeNonAscii(code);
-          } else if (code <= 56319 && i + 1 < input.length) {
+          const code2 = input.charCodeAt(i);
+          if (code2 < 128) {
+            output += BYTE_HEX[code2];
+          } else if (code2 < 55296 || code2 > 57343) {
+            output += percentEncodeNonAscii(code2);
+          } else if (code2 <= 56319 && i + 1 < input.length) {
             const low = input.charCodeAt(i + 1);
             if (low >= 56320 && low <= 57343) {
-              output += percentEncodeNonAscii(65536 + (code - 55296 << 10) + (low - 56320));
+              output += percentEncodeNonAscii(65536 + (code2 - 55296 << 10) + (low - 56320));
               i++;
             } else {
               output += percentEncodeNonAscii(65533);
@@ -3597,15 +3597,15 @@ var require_utils = __commonJS({
         if (isAllowed(ch)) {
           output += ch;
         } else {
-          const code = input.charCodeAt(i);
-          if (code < 128) {
-            output += BYTE_HEX[code];
-          } else if (code < 55296 || code > 57343) {
-            output += percentEncodeNonAscii(code);
-          } else if (code <= 56319 && i + 1 < input.length) {
+          const code2 = input.charCodeAt(i);
+          if (code2 < 128) {
+            output += BYTE_HEX[code2];
+          } else if (code2 < 55296 || code2 > 57343) {
+            output += percentEncodeNonAscii(code2);
+          } else if (code2 <= 56319 && i + 1 < input.length) {
             const low = input.charCodeAt(i + 1);
             if (low >= 56320 && low <= 57343) {
-              output += percentEncodeNonAscii(65536 + (code - 55296 << 10) + (low - 56320));
+              output += percentEncodeNonAscii(65536 + (code2 - 55296 << 10) + (low - 56320));
               i++;
             } else {
               output += percentEncodeNonAscii(65533);
@@ -3650,15 +3650,15 @@ var require_utils = __commonJS({
         if (isQueryFragmentCharacter(ch)) {
           output += ch;
         } else {
-          const code = input.charCodeAt(i);
-          if (code < 128) {
-            output += isEscapeSafe(code) ? ch : BYTE_HEX[code];
-          } else if (code < 55296 || code > 57343) {
-            output += percentEncodeNonAscii(code);
-          } else if (code <= 56319 && i + 1 < input.length) {
+          const code2 = input.charCodeAt(i);
+          if (code2 < 128) {
+            output += isEscapeSafe(code2) ? ch : BYTE_HEX[code2];
+          } else if (code2 < 55296 || code2 > 57343) {
+            output += percentEncodeNonAscii(code2);
+          } else if (code2 <= 56319 && i + 1 < input.length) {
             const low = input.charCodeAt(i + 1);
             if (low >= 56320 && low <= 57343) {
-              output += percentEncodeNonAscii(65536 + (code - 55296 << 10) + (low - 56320));
+              output += percentEncodeNonAscii(65536 + (code2 - 55296 << 10) + (low - 56320));
               i++;
             } else {
               output += percentEncodeNonAscii(65533);
@@ -3806,8 +3806,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path29 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path29 && path29 !== "/" ? path29 : void 0;
+        const path36 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path36 && path36 !== "/" ? path36 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -6616,8 +6616,8 @@ var require_format = __commonJS({
             }
           }
           function getFormat(fmtDef) {
-            const code = fmtDef instanceof RegExp ? (0, codegen_1.regexpCode)(fmtDef) : opts.code.formats ? (0, codegen_1._)`${opts.code.formats}${(0, codegen_1.getProperty)(schema)}` : void 0;
-            const fmt = gen.scopeValue("formats", { key: schema, ref: fmtDef, code });
+            const code2 = fmtDef instanceof RegExp ? (0, codegen_1.regexpCode)(fmtDef) : opts.code.formats ? (0, codegen_1._)`${opts.code.formats}${(0, codegen_1.getProperty)(schema)}` : void 0;
+            const fmt = gen.scopeValue("formats", { key: schema, ref: fmtDef, code: code2 });
             if (typeof fmtDef == "object" && !(fmtDef instanceof RegExp)) {
               return [fmtDef.type || "string", fmtDef.validate, (0, codegen_1._)`${fmt}.validate`];
             }
@@ -7046,8 +7046,8 @@ var require_formats = __commonJS({
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.formatNames = exports.fastFormats = exports.fullFormats = void 0;
-    function fmtDef(validate, compare) {
-      return { validate, compare };
+    function fmtDef(validate, compare2) {
+      return { validate, compare: compare2 };
     }
     exports.fullFormats = {
       // date: http://tools.ietf.org/html/rfc3339#section-5.6
@@ -7344,12 +7344,12 @@ var require_dist = __commonJS({
         throw new Error(`Unknown format "${name}"`);
       return f;
     };
-    function addFormats(ajv, list, fs22, exportName) {
+    function addFormats(ajv, list, fs28, exportName) {
       var _a;
       var _b;
       (_a = (_b = ajv.opts.code).formats) !== null && _a !== void 0 ? _a : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f of list)
-        ajv.addFormat(f, fs22[f]);
+        ajv.addFormat(f, fs28[f]);
     }
     module.exports = exports = formatsPlugin;
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -7358,8 +7358,8 @@ var require_dist = __commonJS({
 });
 
 // adapters/codex/hook-dispatch.mjs
-import fs21 from "node:fs";
-import path28 from "node:path";
+import fs27 from "node:fs";
+import path35 from "node:path";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 
 // packages/core/src/protocol.js
@@ -7372,7 +7372,7 @@ var PROTOCOL_V5 = 5;
 var PROTOCOL_V4 = 4;
 var PROTOCOL_V3 = 3;
 var PROTOCOL_V2 = 2;
-var CORE_VERSION = "3.2.0";
+var CORE_VERSION = "3.3.0";
 function findManifestFile(projectRoot) {
   if (!projectRoot || typeof projectRoot !== "string") return null;
   for (const fileName of MANIFEST_CANDIDATES) {
@@ -7567,8 +7567,8 @@ function tryAcquireLockFile(lockPath, staleMs) {
       return { acquired: false, fatal: err };
     }
     try {
-      const stat = fs2.statSync(lockPath);
-      if (Date.now() - stat.mtimeMs > staleMs) {
+      const stat2 = fs2.statSync(lockPath);
+      if (Date.now() - stat2.mtimeMs > staleMs) {
         fs2.unlinkSync(lockPath);
       }
     } catch {
@@ -7647,6 +7647,7 @@ import crypto4 from "node:crypto";
 // packages/core/src/v5-io.js
 import fs3 from "node:fs";
 import path3 from "node:path";
+import { createHash } from "node:crypto";
 
 // packages/core/src/v5-codec.js
 import crypto3 from "node:crypto";
@@ -7657,8 +7658,8 @@ var FP_RE_LEGACY = /<!--\s*(?:dsh-ledger-fp|ledger-memory-fp):\s*v=(\d+)\s+kind=
 function sha8Of(text) {
   return crypto3.createHash("sha256").update(text, "utf8").digest("hex").slice(0, 8);
 }
-function identityCheck(v, kind, project, key) {
-  return sha8Of(`${v}|${kind}|${project}|${key}`);
+function identityCheck(v, kind, project2, key) {
+  return sha8Of(`${v}|${kind}|${project2}|${key}`);
 }
 var KIND_RE = /^[a-z][a-z0-9_-]*$/;
 var PROJ_RE = /^[0-9a-f]{16}$/;
@@ -7672,15 +7673,15 @@ function keyIsSafe(key) {
 function renderFingerprintLine(f) {
   const v = Number.isFinite(f?.v) ? f.v : FP_VERSION;
   const kind = String(f?.kind ?? "");
-  const project = String(f?.project ?? "");
+  const project2 = String(f?.project ?? "");
   const key = String(f?.key ?? "-") || "-";
   if (!KIND_RE.test(kind)) throw new Error(`\u6307\u7EB9 kind \u975E\u6CD5: ${kind}`);
-  if (!PROJ_RE.test(project)) throw new Error(`\u6307\u7EB9 project \u975E\u6CD5: ${project}`);
+  if (!PROJ_RE.test(project2)) throw new Error(`\u6307\u7EB9 project \u975E\u6CD5: ${project2}`);
   if (!keyIsSafe(key)) throw new Error(`\u6307\u7EB9 key \u975E\u6CD5\uFF08\u542B\u7A7A\u767D/\u5C16\u62EC\u53F7/\u63A7\u5236\u5B57\u7B26\uFF09: ${key}`);
-  const check2 = identityCheck(v, kind, project, key);
+  const check3 = identityCheck(v, kind, project2, key);
   const seal = SHA8_RE.test(String(f?.seal ?? "")) ? String(f.seal) : sha8Of("");
   const tag = f?.brand === "v4" ? "ledger-memory-fp" : "dsh-ledger-fp";
-  return `<!-- ${tag}: v=${v} kind=${kind} project=${project} key=${key} check=${check2} seal=${seal} -->`;
+  return `<!-- ${tag}: v=${v} kind=${kind} project=${project2} key=${key} check=${check3} seal=${seal} -->`;
 }
 function isFingerprintLine(line) {
   return typeof line === "string" && (line.includes(FP_MARK) || line.includes("<!-- ledger-memory-fp:"));
@@ -7799,8 +7800,8 @@ function verifySeal(text, parsed) {
   }
   return { ok: true };
 }
-function fpPayload(v, kind, project, key, check2, seal) {
-  return `v=${v} kind=${kind} project=${project} key=${key} check=${check2} seal=${seal}`;
+function fpPayload(v, kind, project2, key, check3, seal) {
+  return `v=${v} kind=${kind} project=${project2} key=${key} check=${check3} seal=${seal}`;
 }
 var PAYLOAD_RE = /v=(\d+)\s+kind=([a-z][a-z0-9_-]*)\s+project=([0-9a-f]{16})\s+key=(\S+?)\s+check=([0-9a-f]{8})\s+seal=([0-9a-f]{8})/;
 function parsePayload(s) {
@@ -7876,19 +7877,19 @@ ${keep2.join("\n")}
   }
   const v = Number.isFinite(id?.v) ? id.v : FP_VERSION;
   const kind = String(id?.kind ?? "");
-  const project = String(id?.project ?? "");
+  const project2 = String(id?.project ?? "");
   const key = String(id?.key ?? "-") || "-";
   if (!KIND_RE.test(kind)) throw new Error(`\u6307\u7EB9 kind \u975E\u6CD5: ${kind}`);
-  if (!PROJ_RE.test(project)) throw new Error(`\u6307\u7EB9 project \u975E\u6CD5: ${project}`);
+  if (!PROJ_RE.test(project2)) throw new Error(`\u6307\u7EB9 project \u975E\u6CD5: ${project2}`);
   if (!keyIsSafe(key)) throw new Error(`\u6307\u7EB9 key \u975E\u6CD5\uFF08\u542B\u7A7A\u767D/\u5C16\u62EC\u53F7/\u63A7\u5236\u5B57\u7B26\uFF09: ${key}`);
-  const check2 = identityCheck(v, kind, project, key);
+  const check3 = identityCheck(v, kind, project2, key);
   const seal = sha8Of(s);
   const isV4Brand = opts.brand === "v4";
   const inlineTag = isV4Brand ? "ledger-id" : "dsh-id";
   const frontKey = isV4Brand ? "ledger-fp-front" : "dsh-fp-front";
   const linkKey = isV4Brand ? "ledger-fp-link" : "dsh-fp-link";
   const linkTag = isV4Brand ? "ledger-memory-fp" : "dsh-ledger-fp";
-  const payload = fpPayload(v, kind, project, key, check2, seal);
+  const payload = fpPayload(v, kind, project2, key, check3, seal);
   const lines = s.split("\n");
   const bodyFencedSet = computeFencedLineSetForFp(lines);
   let placed = false;
@@ -7897,7 +7898,7 @@ ${keep2.join("\n")}
     const mTrail = /[ \t]*$/.exec(lines[i]);
     const trail = mTrail === null ? "" : mTrail[0];
     const content = lines[i].slice(0, lines[i].length - trail.length);
-    lines[i] = `${content} <!--${inlineTag}:${project}:${key}-->${trail}`;
+    lines[i] = `${content} <!--${inlineTag}:${project2}:${key}-->${trail}`;
     placed = true;
     break;
   }
@@ -7907,13 +7908,13 @@ ${keep2.join("\n")}
       const mTrail = /[ \t]*$/.exec(lines[i]);
       const trail = mTrail === null ? "" : mTrail[0];
       const content = lines[i].slice(0, lines[i].length - trail.length);
-      lines[i] = `${content} <!--${inlineTag}:${project}:${key}-->${trail}`;
+      lines[i] = `${content} <!--${inlineTag}:${project2}:${key}-->${trail}`;
       placed = true;
       break;
     }
   }
   let body = lines.join("\n");
-  if (!placed) body = `<!--${inlineTag}:${project}:${key}-->`;
+  if (!placed) body = `<!--${inlineTag}:${project2}:${key}-->`;
   const keep = fmInner.split("\n").filter((l) => {
     const t = l.trimStart();
     return l.trim() !== "" && !t.startsWith("dsh-fp-front:") && !t.startsWith("ledger-fp-front:");
@@ -8067,8 +8068,22 @@ function readFingerprint3(text, opts = {}) {
 
 // packages/core/src/v5-io.js
 var toGitRel = (root, file) => path3.relative(root, file).split(path3.sep).join("/");
+var isUnder = (base, target) => {
+  const rel = path3.relative(path3.resolve(base), path3.resolve(target));
+  return rel === "" || !rel.startsWith("..") && !path3.isAbsolute(rel);
+};
 var isUnderReal2 = (base, file) => ({ ok: isUnderReal(base, file) });
 var readTextSafe2 = (file) => readTextSafe(file) ?? void 0;
+function memoryBaseOf(info, fallback) {
+  const b = info?.memoryBase;
+  if (typeof b === "string" && b !== "") return b;
+  if (typeof fallback === "string" && fallback !== "") return fallback;
+  return typeof info?.projectRoot === "string" ? info.projectRoot : "";
+}
+function stampSec(now = /* @__PURE__ */ new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${formatLocalTime(now, false)}:${pad(now.getSeconds())}`;
+}
 function readLocalCard(file, info, kind) {
   try {
     if (!fs3.lstatSync(file).isFile()) return;
@@ -8084,6 +8099,13 @@ function readLocalCard(file, info, kind) {
   } catch {
     return void 0;
   }
+}
+function projectOf(root) {
+  const file = findManifestFile(root);
+  return file && isUnderReal(root, file.absPath) ? readJsonSafe(file.absPath)?.projectId : void 0;
+}
+function signalId(data) {
+  return createHash("sha256").update(JSON.stringify(data)).digest("hex");
 }
 function verifySeal2(text, parsed = readFingerprint3(text)) {
   const result = verifySeal(text, parsed);
@@ -8123,10 +8145,10 @@ var INLINE_RE2 = /<!--(ledger-id|dsh-id):([0-9a-f]{16}):([^\s<>]+?)-->/;
 function sha8Of2(text) {
   return crypto4.createHash("sha256").update(String(text ?? ""), "utf8").digest("hex").slice(0, 8);
 }
-function identityCheck2(v, kind, project, key) {
-  return sha8Of2(`${v}|${kind}|${project}|${key}`);
+function identityCheck2(v, kind, project2, key) {
+  return sha8Of2(`${v}|${kind}|${project2}|${key}`);
 }
-function encodeKey(raw) {
+function encodeKey2(raw) {
   let s = String(raw ?? "");
   s = s.replace(/%/g, "%25");
   s = s.replace(/ /g, "%20").replace(/</g, "%3C").replace(/>/g, "%3E");
@@ -8154,16 +8176,16 @@ function stripFingerprints(rawText) {
 function stampFingerprint(rawText, meta) {
   const v = Number.isFinite(meta?.v) ? meta.v : FP_VERSION2;
   const kind = String(meta?.kind ?? "");
-  const project = String(meta?.project ?? "");
-  const encodedKey = encodeKey(meta?.key ?? "-");
+  const project2 = String(meta?.project ?? "");
+  const encodedKey = encodeKey2(meta?.key ?? "-");
   const brand = resolveBrand(meta?.brand);
   if (!KIND_RE2.test(kind)) throw new Error(`\u6307\u7EB9 kind \u975E\u6CD5: ${kind}`);
-  if (!PROJ_RE2.test(project)) throw new Error(`\u6307\u7EB9 project \u975E\u6CD5: ${project}`);
+  if (!PROJ_RE2.test(project2)) throw new Error(`\u6307\u7EB9 project \u975E\u6CD5: ${project2}`);
   if (!keyIsSafe2(encodedKey)) throw new Error(`\u6307\u7EB9 key \u975E\u6CD5: ${encodedKey}`);
   const clean = stripFingerprints(rawText);
   const yaml = clean.match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
   const body = yaml ? clean.slice(yaml[0].length) : clean;
-  const sealed = applyFingerprint3(body, { v, kind, project, key: encodedKey }, { brand }).text;
+  const sealed = applyFingerprint3(body, { v, kind, project: project2, key: encodedKey }, { brand }).text;
   return yaml ? `---
 ${yaml[1]}
 ${sealed.slice(4)}` : sealed;
@@ -8171,22 +8193,22 @@ ${sealed.slice(4)}` : sealed;
 function parseMatchedFields(m, offset, source, brandToken) {
   const v = Number(m[offset]);
   const kind = m[offset + 1];
-  const project = m[offset + 2];
+  const project2 = m[offset + 2];
   const encodedKey = m[offset + 3];
-  const check2 = m[offset + 4];
+  const check3 = m[offset + 4];
   const seal = m[offset + 5];
-  const expectedCheck = identityCheck2(v, kind, project, encodedKey);
+  const expectedCheck = identityCheck2(v, kind, project2, encodedKey);
   const brand = String(brandToken || "").startsWith("dsh") ? "v3" : "v4";
   return {
     v,
     kind,
-    project,
+    project: project2,
     key: decodeKey2(encodedKey),
     encodedKey,
-    check: check2,
+    check: check3,
     seal,
     brand,
-    valid: check2 === expectedCheck,
+    valid: check3 === expectedCheck,
     source
   };
 }
@@ -8276,8 +8298,8 @@ function scanFingerprints(scanRoot, expectedProjectId = null) {
         walk(full);
       } else if (ent.isFile()) {
         try {
-          const stat = fs4.statSync(full);
-          if (stat.size > 2 * 1024 * 1024) continue;
+          const stat2 = fs4.statSync(full);
+          if (stat2.size > 2 * 1024 * 1024) continue;
           const text = fs4.readFileSync(full, "utf8");
           const fp = extractFingerprint(text);
           if (!fp) continue;
@@ -9124,7 +9146,7 @@ var SETTING_SPECS = [
     key: "stopRecoveryGate",
     page: "exclusive",
     group: "agy-hook",
-    platforms: ["antigravity", "codex", "pi"],
+    platforms: ["antigravity", "codex", "pi", "opencode"],
     exclusive: true,
     kind: "boolean",
     label: "\u56DE\u5408\u6536\u5C3E\u9632\u6F0F\u8FFD\u56DE",
@@ -9905,8 +9927,8 @@ function detectActualCompactionLimit({ modelWindowTokens = 1e6 } = {}) {
         if (!ent.isDirectory()) continue;
         const p = path7.join(brainDir, ent.name, ".system_generated", "logs", "transcript.jsonl");
         if (!fs6.existsSync(p)) continue;
-        const stat = fs6.statSync(p);
-        if (binaryMtime > 0 && stat.mtimeMs < binaryMtime) continue;
+        const stat2 = fs6.statSync(p);
+        if (binaryMtime > 0 && stat2.mtimeMs < binaryMtime) continue;
         const parsed = [];
         for (const line of fs6.readFileSync(p, "utf8").split(/\r?\n/)) {
           if (!line) continue;
@@ -9964,7 +9986,7 @@ function estimateTranscriptPressure(transcriptPath, estimatedContextChars = 4e5,
     return { available: false, totalChars: 0, stepCount: 0, ratio: 0 };
   }
   try {
-    const stat = fs6.statSync(transcriptPath);
+    const stat2 = fs6.statSync(transcriptPath);
     const raw = fs6.readFileSync(transcriptPath, "utf8");
     const lines = raw.split(/\r?\n/).filter(Boolean);
     const parsed = [];
@@ -10031,7 +10053,7 @@ function estimateTranscriptPressure(transcriptPath, estimatedContextChars = 4e5,
         }
       }
     }
-    const totalChars = stat.size;
+    const totalChars = stat2.size;
     const activeContextTokens = lastCacheReadTokens + lastInputTokens;
     const nextTurnEstimatedTokens = activeContextTokens + lastOutputTokens;
     if (hasTokenMetrics && activeContextTokens > 0) {
@@ -10129,13 +10151,13 @@ function isPluginInstallDir(dirPath) {
 function recordSessionContext(conversationId, { cwd = null, workspacePaths = [], transcriptPath = null, platform = null } = {}) {
   try {
     return withFileLock("session-context", () => {
-      const store = readJsonSafe(sessionContextFilePath(), { sessions: {}, lastActive: null });
+      const store2 = readJsonSafe(sessionContextFilePath(), { sessions: {}, lastActive: null });
       const cleanWs = (Array.isArray(workspacePaths) ? workspacePaths : []).filter((p) => typeof p === "string" && p.trim() && !isPluginInstallDir(p) && fs7.existsSync(p)).map((p) => resolveRealSafe(p));
       const cleanCwd = cwd && !isPluginInstallDir(cwd) && fs7.existsSync(cwd) ? resolveRealSafe(cwd) : cleanWs[0] || null;
       const now = Date.now();
       const rawCid = conversationId || "default";
       const key = normalizeSessionKey(rawCid, platform);
-      const prev = store.sessions?.[key] || {};
+      const prev = store2.sessions?.[key] || {};
       const entry = {
         conversationId: rawCid,
         sessionKey: key,
@@ -10145,14 +10167,14 @@ function recordSessionContext(conversationId, { cwd = null, workspacePaths = [],
         transcriptPath: transcriptPath || prev.transcriptPath || null,
         updatedAt: now
       };
-      store.sessions = store.sessions || {};
-      store.sessions[key] = entry;
-      const entries = Object.entries(store.sessions).sort((a, b) => (b[1]?.updatedAt || 0) - (a[1]?.updatedAt || 0)).slice(0, 80);
-      store.sessions = Object.fromEntries(entries);
+      store2.sessions = store2.sessions || {};
+      store2.sessions[key] = entry;
+      const entries = Object.entries(store2.sessions).sort((a, b) => (b[1]?.updatedAt || 0) - (a[1]?.updatedAt || 0)).slice(0, 80);
+      store2.sessions = Object.fromEntries(entries);
       if (entry.cwd || entry.workspacePaths.length > 0) {
-        store.lastActive = entry;
+        store2.lastActive = entry;
       }
-      writeJsonAtomic(sessionContextFilePath(), store);
+      writeJsonAtomic(sessionContextFilePath(), store2);
       return entry;
     });
   } catch {
@@ -10160,12 +10182,12 @@ function recordSessionContext(conversationId, { cwd = null, workspacePaths = [],
   }
 }
 function getSessionContext(conversationId = null, platform = null) {
-  const store = readJsonSafe(sessionContextFilePath(), { sessions: {}, lastActive: null });
+  const store2 = readJsonSafe(sessionContextFilePath(), { sessions: {}, lastActive: null });
   if (conversationId) {
     const key = normalizeSessionKey(conversationId, platform);
-    return store.sessions?.[key] || null;
+    return store2.sessions?.[key] || null;
   }
-  return store.lastActive || null;
+  return store2.lastActive || null;
 }
 function loadLocks() {
   return readJsonSafe(locksFilePath(), {});
@@ -11017,7 +11039,7 @@ function listCards(projectRoot, kind, { includeRetired = false } = {}) {
     const absPath = path11.join(dir, ent.name);
     const raw = readLocalCard(absPath, { manifest }, kind);
     if (raw === void 0) continue;
-    const stat = fs9.statSync(absPath);
+    const stat2 = fs9.statSync(absPath);
     const parsed = parseCardContent(raw, key);
     if (!includeRetired && parsed.isRetired) continue;
     cards.push({
@@ -11026,8 +11048,8 @@ function listCards(projectRoot, kind, { includeRetired = false } = {}) {
       fileName: ent.name,
       absPath,
       etag: computeEtag(raw),
-      mtimeMs: stat.mtimeMs,
-      updatedAt: formatLocalTime(stat.mtimeMs, true),
+      mtimeMs: stat2.mtimeMs,
+      updatedAt: formatLocalTime(stat2.mtimeMs, true),
       ...parsed
     });
   }
@@ -11313,9 +11335,9 @@ function triageStatePath() {
   return path13.join(getPluginDataDir(), "triage-state.json");
 }
 function assertRoleSafe(memoryRoot, manifest, role, absPath, { writing = false } = {}) {
-  const check2 = refuseMemoryRoleCollision(memoryRoot, manifest, role, absPath, { writing });
-  if (!check2.ok) {
-    throw new Error(check2.reason || `\u89D2\u8272\u9632\u6DF7\u7528\u62D2\u7EDD: ${role}`);
+  const check3 = refuseMemoryRoleCollision(memoryRoot, manifest, role, absPath, { writing });
+  if (!check3.ok) {
+    throw new Error(check3.reason || `\u89D2\u8272\u9632\u6DF7\u7528\u62D2\u7EDD: ${role}`);
   }
 }
 function readCoreDocument(projectRoot, target = "active") {
@@ -11586,9 +11608,2670 @@ function listExtensions(projectRoot) {
   return readRegistryRaw(registryPath(projectRoot, manifest));
 }
 
-// packages/core/src/file-anchor.js
+// packages/core/src/continuity-cache.js
 import fs12 from "node:fs";
 import path15 from "node:path";
+import { createHash as createHash2 } from "node:crypto";
+var cache = /* @__PURE__ */ new Map();
+var MAX_WEIGHT = 64 * 1024 * 1024;
+var weight = 0;
+function fileStamp(st) {
+  return `${st.dev}:${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}:${st.birthtimeNs}:${st.mode}:${st.nlink}`;
+}
+function evict(key) {
+  const old = cache.get(key);
+  if (old) {
+    weight -= old.cost;
+    cache.delete(key);
+  }
+}
+function cachedFile(key, stamp, build, enabled) {
+  const old = cache.get(key);
+  evict(key);
+  const hit = enabled && old?.stamp === stamp;
+  const value = hit ? old.value : build();
+  const cost = 1024 + 2 * key.length + value.cost;
+  if (enabled && cost <= MAX_WEIGHT) {
+    while (weight + cost > MAX_WEIGHT) evict(cache.keys().next().value);
+    cache.set(key, { stamp, value, cost });
+    weight += cost;
+  }
+  return { value, hit };
+}
+function assertFile(ok, code2) {
+  if (!ok) throw Object.assign(new Error(code2), { code: code2 });
+}
+function readVerified(abs, real, st, allowHardlink = false) {
+  assertFile(st.isFile() && (allowHardlink || st.nlink === 1n), "unsafe-file");
+  const stamp = fileStamp(st);
+  const fd = fs12.openSync(abs, fs12.constants.O_RDONLY | (fs12.constants.O_NOFOLLOW ?? 0) | (fs12.constants.O_NONBLOCK ?? 0));
+  try {
+    const unchanged = () => fileStamp(fs12.fstatSync(fd, { bigint: true })) === stamp;
+    assertFile(unchanged() && path15.relative(real, fs12.realpathSync.native(abs)) === "", "changed");
+    const bytes = Buffer.allocUnsafe(Number(st.size));
+    let pos = 0;
+    while (pos < bytes.length) {
+      const n = fs12.readSync(fd, bytes, pos, bytes.length - pos, pos);
+      assertFile(n > 0, "changed");
+      pos += n;
+    }
+    assertFile(unchanged() && fileStamp(fs12.lstatSync(abs, { bigint: true })) === stamp, "changed");
+    assertFile(!bytes.includes(0), "binary");
+    const version2 = createHash2("sha256").update(bytes).digest("hex");
+    const raw = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    return { raw, version: version2 };
+  } finally {
+    fs12.closeSync(fd);
+  }
+}
+var mask = (value) => value.replace(/[^\r\n]+/g, (run) => "*".repeat(run.length));
+function redactContinuityText(text) {
+  return String(text ?? "").replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g, mask).replace(/(\b(?:authorization|(?:set-)?cookie)[ \t]*:[ \t]*)[^\r\n]+/gi, (s, prefix) => prefix + mask(s.slice(prefix.length))).replace(/(\b(?:bearer|basic)[ \t]+)[a-z0-9_.+\/=~-]+/gi, (s, prefix) => prefix + mask(s.slice(prefix.length))).replace(/(\b[a-z][\w+.-]{0,30}:\/\/)[^\s\/@]+@/gi, (s, prefix) => prefix + mask(s.slice(prefix.length, -1)) + "@").replace(/\b(?:sk-[\w-]{8,}|gh[pousr]_[\w-]{8,}|github_pat_[\w-]+|sec_[\w-]{8,}|xox[baprs]-[\w-]+|(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[\w-]{30,}|eyJ[\w-]+\.[\w-]+\.[\w-]+)/g, mask).replace(
+    /((?:\b(?:[\w-]{1,48}[_-])?(?:(?:api|access|private)[_ -]?key|(?:access|refresh|auth|id|session)?[_-]?token|password|passwd|pwd|passphrase|(?:client|access)?[_-]?secret(?:[_-]?key)?|authorization|(?:set-)?cookie|credentials?)|密码|密钥|秘钥|私钥|令牌|口令|凭据)["'`]?[ \t]*[:=：][ \t]*)(?:"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|`[^`\r\n]*`|[^\s,;&}]+)/gi,
+    (s, prefix) => prefix + mask(s.slice(prefix.length))
+  );
+}
+var SEGMENT_CHARS = 6144;
+var SEGMENT_LINES = 128;
+function segmentHeading(text, fallback) {
+  const head = text.slice(0, SEGMENT_CHARS).replace(/^\uFEFF/, "").replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "");
+  return (head.match(/^#{1,6}[ \t]+([^\r\n]+)/m)?.[1] ?? fallback ?? head.match(/\S[^\r\n]*/)?.[0] ?? "").replace(/<!--(?:dsh|ledger)-id:.*?-->/g, "").replace(/\*\*|`/g, "").trim().slice(0, 120);
+}
+function segmentFile(raw, meta) {
+  const text = redactContinuityText(raw);
+  const redacted = text !== raw;
+  const title = segmentHeading(text) || path15.posix.basename(meta.ref);
+  const parts = [];
+  let start = 0, startLine = 1, startColumn = 1;
+  let line = 1, lineStart = 0;
+  const emit = (end, endLine, endColumn) => {
+    const chunk = text.slice(start, end);
+    parts.push(Object.freeze({
+      ...meta,
+      redacted,
+      title: parts.length ? segmentHeading(chunk, title) : title,
+      text: chunk,
+      startLine,
+      endLine,
+      startColumn,
+      endColumn,
+      startOffset: start,
+      endOffset: end
+    }));
+    start = end;
+  };
+  const breaks = /\r\n?|\n/g;
+  let previousEnd = 1;
+  while (lineStart < text.length) {
+    const br = breaks.exec(text);
+    const end = br ? breaks.lastIndex : text.length;
+    const columns = (br?.index ?? end) - lineStart;
+    if (lineStart > start && (end - start > SEGMENT_CHARS || line - startLine >= SEGMENT_LINES)) {
+      emit(lineStart, line - 1, previousEnd);
+      startLine = line;
+      startColumn = 1;
+    }
+    while (end - start > SEGMENT_CHARS) {
+      let cut = Math.min(start + SEGMENT_CHARS, lineStart + columns - 1);
+      if (/[\uD800-\uDBFF]/.test(text[cut - 1])) cut--;
+      emit(cut, line, cut - lineStart);
+      startLine = line;
+      startColumn = cut - lineStart + 1;
+    }
+    previousEnd = Math.max(1, columns);
+    lineStart = end;
+    line++;
+  }
+  if (start < text.length) emit(text.length, line - 1, previousEnd);
+  return { parts, redacted, cost: text.length * 2 + parts.length * 768 };
+}
+
+// packages/core/src/map-store.js
+import fs14 from "node:fs";
+import path17 from "node:path";
+
+// packages/core/src/map-origin.js
+import fs13 from "node:fs";
+import path16 from "node:path";
+import { createHash as createHash3, randomUUID } from "node:crypto";
+var MEMORY_MAP_DIR = "_memory-map";
+var MAP_LOCK_REL = `${MEMORY_MAP_DIR}/.write.lock`;
+var MAP_ORIGIN_COMPAT_REL = `${MEMORY_MAP_DIR}/origin-compat.json`;
+var MAP_ORIGIN_BACKUP_DIR = `${MEMORY_MAP_DIR}/_origin-fork-backups`;
+var MANIFEST_V4 = ".ledger-memory.json";
+var MANIFEST_LEGACY = ".dsh-ledger.json";
+function sha256Hex(text) {
+  return createHash3("sha256").update(String(text ?? ""), "utf8").digest("hex");
+}
+function normRel(p) {
+  return String(p ?? "").replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").replace(/\/+$/, "");
+}
+function detectManifestFileName(projectRoot) {
+  if (typeof projectRoot !== "string" || projectRoot === "") return MANIFEST_LEGACY;
+  try {
+    if (fs13.existsSync(path16.join(projectRoot, MANIFEST_V4))) return MANIFEST_V4;
+  } catch {
+  }
+  return MANIFEST_LEGACY;
+}
+function readAuthoritativeManifest(projectRoot) {
+  if (typeof projectRoot !== "string" || projectRoot === "") {
+    return { ok: false, exists: false, reason: "projectRoot \u4E3A\u7A7A" };
+  }
+  const fileName = detectManifestFileName(projectRoot);
+  const abs = path16.join(projectRoot, fileName);
+  let lstatOk = false;
+  let isLink = false;
+  try {
+    const st = fs13.lstatSync(abs);
+    lstatOk = true;
+    isLink = st.isSymbolicLink();
+  } catch {
+    lstatOk = false;
+  }
+  if (!lstatOk) return { ok: true, exists: false, abs, fileName };
+  if (isLink) {
+    return { ok: false, exists: true, abs, fileName, unreadable: true, reason: "\u6E05\u5355\u6587\u4EF6\u662F\u7B26\u53F7\u94FE\u63A5\uFF0C\u62D2\u7EDD\u8BFB\u53D6" };
+  }
+  const text = readTextSafe2(abs);
+  if (text === void 0) {
+    return { ok: false, exists: true, abs, fileName, unreadable: true, reason: "\u6E05\u5355\u6587\u4EF6\u5B58\u5728\u4F46\u65E0\u6CD5\u8BFB\u53D6" };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (e) {
+    return { ok: false, exists: true, abs, fileName, text, corrupt: true, reason: `\u6E05\u5355 JSON \u635F\u574F\uFF1A${String(e?.message || e)}` };
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, exists: true, abs, fileName, text, corrupt: true, reason: "\u6E05\u5355\u9876\u5C42\u4E0D\u662F\u5BF9\u8C61" };
+  }
+  if (typeof parsed.active !== "string" || parsed.active === "") {
+    return { ok: false, exists: true, abs, fileName, text, corrupt: true, reason: "\u6E05\u5355\u7F3A\u5C11\u5FC5\u586B\u5B57\u6BB5 active" };
+  }
+  return { ok: true, exists: true, abs, fileName, text, manifest: parsed };
+}
+function manifestMirrorAbs(projectRoot, manifest, fileName) {
+  if (typeof projectRoot !== "string" || projectRoot === "") return void 0;
+  const raw = typeof manifest?.memoryRoot === "string" ? manifest.memoryRoot.trim() : "";
+  if (raw === "" || isAbsoluteAnywhere(raw)) return void 0;
+  const norm = raw.replace(/\\/g, "/").replace(/^(?:\.\/+)+/, "").replace(/\/+$/, "");
+  if (norm === "" || norm === ".") return void 0;
+  if (norm.split("/").some((seg) => seg === "" || seg === "." || seg === "..")) return void 0;
+  return path16.join(projectRoot, ...norm.split("/"), fileName || detectManifestFileName(projectRoot));
+}
+function serializeManifest(manifest) {
+  const clean = manifest && typeof manifest === "object" ? { ...manifest } : manifest;
+  if (clean && typeof clean === "object") delete clean._manifestFile;
+  return `${JSON.stringify(clean, null, 2)}
+`;
+}
+function verifyManifestMirrorState(projectRoot, manifest, text, fileName) {
+  const target = manifestMirrorAbs(projectRoot, manifest, fileName);
+  if (target === void 0) return { hasMirror: false, state: "v2" };
+  const chk = isUnderReal2(projectRoot, target);
+  if (chk.ok !== true) return { hasMirror: false, path: target, state: "unsafe", detail: chk.why };
+  const body = typeof text === "string" && text !== "" ? text : serializeManifest(manifest);
+  const got = readTextSafe2(target);
+  if (got === void 0) {
+    let exists = false;
+    try {
+      exists = fs13.existsSync(target);
+    } catch {
+      exists = false;
+    }
+    return exists ? { hasMirror: true, path: target, state: "unreadable", detail: "\u6587\u4EF6\u5B58\u5728\u4F46\u8BFB\u4E0D\u51FA\u5185\u5BB9" } : { hasMirror: false, path: target, state: "missing" };
+  }
+  if (got === body) return { hasMirror: true, path: target, state: "in-sync" };
+  return { hasMirror: true, path: target, state: "stale", detail: `\u955C\u50CF ${Buffer.byteLength(got)} B / \u6743\u5A01 ${Buffer.byteLength(body)} B` };
+}
+function readOriginCompatFromDisk(memBase) {
+  if (typeof memBase !== "string" || memBase === "") return { ok: false, reason: "memBase \u4E3A\u7A7A" };
+  const abs = path16.resolve(memBase, MAP_ORIGIN_COMPAT_REL);
+  const raw = readTextSafe2(abs);
+  if (raw === void 0) return { ok: true, exists: false, files: {} };
+  try {
+    const parsed = JSON.parse(raw);
+    const files = parsed && typeof parsed.files === "object" && parsed.files ? parsed.files : {};
+    return {
+      ok: true,
+      exists: true,
+      abs,
+      fromProjectId: parsed?.fromProjectId ?? null,
+      toProjectId: parsed?.toProjectId ?? null,
+      forkedAt: parsed?.forkedAt ?? null,
+      files
+    };
+  } catch (e) {
+    return { ok: false, exists: true, abs, reason: `\u517C\u5BB9\u51ED\u636E JSON \u635F\u574F\uFF1A${String(e?.message || e)}`, files: {} };
+  }
+}
+function readOriginCompat(info) {
+  const decl = info?.manifest?.originCompat;
+  if (!decl || typeof decl !== "object") return { ok: true, declared: false, files: {} };
+  const memBase = info?.memoryBase;
+  const disk = readOriginCompatFromDisk(memBase);
+  if (!disk.ok) return { ok: false, declared: true, reason: disk.reason, files: {} };
+  if (!disk.exists) return { ok: true, declared: true, exists: false, files: {} };
+  if (String(disk.fromProjectId || "").toLowerCase() !== String(decl.fromProjectId || "").toLowerCase() || String(disk.toProjectId || "").toLowerCase() !== String(decl.toProjectId || "").toLowerCase()) {
+    return { ok: false, declared: true, reason: "\u517C\u5BB9\u51ED\u636E\u4E0E\u6E05\u5355\u767B\u8BB0\u4E0D\u4E00\u81F4", files: {} };
+  }
+  return { ok: true, declared: true, exists: true, ...disk };
+}
+function originCompatAllowsRaw(info, rawText) {
+  const compat = readOriginCompat(info);
+  if (!compat.ok) return { ok: false, reason: compat.reason || "\u517C\u5BB9\u51ED\u636E\u4E0D\u53EF\u7528" };
+  if (!compat.declared || !compat.exists) return { ok: false, reason: "\u6E05\u5355\u672A\u767B\u8BB0\u540C\u6E90\u517C\u5BB9\u51ED\u636E" };
+  const raw = typeof rawText === "string" ? rawText : "";
+  const hash = sha256Hex(raw);
+  const matches = Object.entries(compat.files ?? {}).filter(([, b]) => String(b?.sha256 || "") === hash);
+  if (matches.length === 0) return { ok: false, reason: "\u6CA1\u6709\u9010\u6587\u4EF6\u7248\u672C\u7ED1\u5B9A\uFF08\u5185\u5BB9\u4E0E\u5206\u5BB6\u65F6\u4E0D\u4E00\u81F4\uFF09" };
+  const fp = readFingerprint3(raw);
+  if (!fp.ok) return { ok: false, reason: `\u6307\u7EB9\u4E0D\u53EF\u8BFB\uFF1A${fp.reason}` };
+  const proj = String(fp.id?.project || "").toLowerCase();
+  const hit = matches.find(([, b]) => String(b?.projectId || "").toLowerCase() === proj);
+  if (!hit) return { ok: false, reason: "\u6307\u7EB9\u9879\u76EE\u6807\u8BC6\u4E0E\u7ED1\u5B9A\u4E0D\u7B26" };
+  if (!verifySeal2(raw, fp).ok) return { ok: false, reason: "\u5185\u5BB9\u6821\u9A8C\u4F4D\u4E0D\u7B26" };
+  return { ok: true, reason: "\u540C\u6E90\u4E14\u9010\u6587\u4EF6\u7248\u672C\u7ED1\u5B9A\u7684\u672A\u6539\u5199\u6587\u4EF6", rel: hit[0], projectId: hit[1].projectId };
+}
+
+// packages/core/src/map-store.js
+var MAP_STORE_REL = `${MEMORY_MAP_DIR}/store.json`;
+var MAP_OPINIONS_REL = `${MEMORY_MAP_DIR}/opinions.json`;
+var MAP_AUDIT_REL = `${MEMORY_MAP_DIR}/audit.jsonl`;
+var MAP_DOC_REL = `${MEMORY_MAP_DIR}/MAP.md`;
+var MAP_THREADS_DIR = `${MEMORY_MAP_DIR}/threads`;
+var MAP_HAND_EDITED_DIR = `${MEMORY_MAP_DIR}/_hand-edited-backups`;
+var MAP_RELATION_KINDS = Object.freeze([
+  "revises",
+  // 明确修订（改决定：当时用 A，后来改为 B）
+  "corrects_error",
+  // 纠正误记（当时记作 A，后核实实际为 B —— M41）
+  "supersedes",
+  // 整卡/整条替代
+  "revokes",
+  // 撤销/废止某项决定
+  "extends",
+  // 沿用/补充条件或理由（不改变原效力）
+  "same_origin",
+  // 共同依据/同源（仅展示来路，绝不推断替代 —— M24）
+  "contradicts",
+  // 互相矛盾且尚未判定（先查原依据，仍不能判则并列未决 —— M43）
+  "unrelated",
+  // 明确负面关联：阻止同一证据下再次错连（M55 / M58）
+  "merged_into",
+  // 确认同一判断后合并指向规范条目（M37 / M38）
+  "alias_of"
+  // 同一对象的历史别称与出处（M71）
+]);
+var MAP_RELATION_SOURCES = Object.freeze([
+  "structured_tag",
+  // 明确结构标记（如 [corrects:...] / supersedes）直接连
+  "model_verified",
+  // 主模型结合原文证据确认
+  "user_confirmed",
+  // 用户本人确认
+  "user_oral_correction"
+  // L4 原话明确改口但尚未建正式卡（M110）
+]);
+var MAP_EFFECT_CHANGING_KINDS = /* @__PURE__ */ new Set([
+  "revises",
+  "corrects_error",
+  "supersedes",
+  "revokes",
+  "contradicts"
+]);
+var MAP_AUDIT_STAGES = Object.freeze([
+  "not_indexed",
+  "not_retrieved",
+  "retrieved",
+  "filtered_out",
+  "delivery_failed",
+  "delivered_visibility_unknown",
+  "fetched_original",
+  "cited",
+  "verified",
+  "adoption_unknown"
+]);
+function resolveMapPath(memBase, rel) {
+  if (typeof memBase !== "string" || !memBase.trim()) return { ok: false, reason: "memBase \u4E3A\u7A7A" };
+  const clean = normRel(rel);
+  if (!clean || clean.includes("..") || path17.isAbsolute(clean)) {
+    return { ok: false, reason: `\u975E\u6CD5\u76F8\u5BF9\u8DEF\u5F84\uFF1A${rel}` };
+  }
+  const abs = path17.resolve(memBase, clean);
+  const guard = isUnderReal2(memBase, abs);
+  if (!guard.ok) return { ok: false, reason: `\u8DEF\u5F84\u8D8A\u51FA\u8BB0\u5FC6\u76EE\u5F55\uFF1A${rel}` };
+  return { ok: true, abs, rel: clean };
+}
+function emptyMapStore(projectId = "", projectRoot = "") {
+  const now = stampSec(/* @__PURE__ */ new Date());
+  return {
+    schemaVersion: 1,
+    projectId: projectId || "",
+    createdAt: now,
+    updatedAt: now,
+    originAnchor: {
+      projectId: projectId || "",
+      firstSeenRoot: projectRoot ? path17.resolve(projectRoot) : "",
+      knownRoots: projectRoot ? [{ root: path17.resolve(projectRoot), firstSeenAt: now, lastSeenAt: now, mode: "primary" }] : []
+    },
+    registeredNotes: [],
+    threads: [],
+    relations: [],
+    merges: [],
+    curation: {
+      status: "not_started",
+      totalManageable: 0,
+      processedKeys: [],
+      batches: [],
+      flaggedQuestions: [],
+      skippedProtected: [],
+      staleAfterExternalEdit: [],
+      updatedAt: now
+    },
+    offlineHashes: {}
+  };
+}
+function normalizeStore(raw, projectId, projectRoot) {
+  const base = emptyMapStore(projectId, projectRoot);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
+  const out = {
+    ...base,
+    ...raw,
+    schemaVersion: 1,
+    projectId: raw.projectId || projectId || base.projectId,
+    originAnchor: {
+      ...raw.originAnchor && typeof raw.originAnchor === "object" ? raw.originAnchor : {},
+      projectId: raw.originAnchor?.projectId || raw.projectId || projectId || "",
+      firstSeenRoot: raw.originAnchor?.firstSeenRoot || (projectRoot ? path17.resolve(projectRoot) : ""),
+      knownRoots: Array.isArray(raw.originAnchor?.knownRoots) ? raw.originAnchor.knownRoots : base.originAnchor.knownRoots
+    },
+    registeredNotes: Array.isArray(raw.registeredNotes) ? raw.registeredNotes : [],
+    threads: Array.isArray(raw.threads) ? raw.threads : [],
+    relations: Array.isArray(raw.relations) ? raw.relations : [],
+    merges: Array.isArray(raw.merges) ? raw.merges : [],
+    curation: {
+      ...base.curation,
+      ...raw.curation && typeof raw.curation === "object" ? raw.curation : {},
+      processedKeys: Array.isArray(raw.curation?.processedKeys) ? raw.curation.processedKeys : [],
+      batches: Array.isArray(raw.curation?.batches) ? raw.curation.batches : [],
+      flaggedQuestions: Array.isArray(raw.curation?.flaggedQuestions) ? raw.curation.flaggedQuestions : [],
+      skippedProtected: Array.isArray(raw.curation?.skippedProtected) ? raw.curation.skippedProtected : [],
+      staleAfterExternalEdit: Array.isArray(raw.curation?.staleAfterExternalEdit) ? raw.curation.staleAfterExternalEdit : []
+    },
+    offlineHashes: raw.offlineHashes && typeof raw.offlineHashes === "object" ? raw.offlineHashes : {}
+  };
+  return out;
+}
+var LOCK_WAIT = Object.freeze({ waitMs: 5e3, retryMs: 20 });
+var readTokens = /* @__PURE__ */ new WeakMap();
+var lastSeen = /* @__PURE__ */ new Map();
+function diskState(abs) {
+  let st;
+  try {
+    st = fs14.lstatSync(abs);
+  } catch {
+    return { state: "missing" };
+  }
+  if (st.isSymbolicLink()) return { state: "unsafe", reason: "\u5730\u56FE\u5B58\u50A8\u6587\u4EF6\u662F\u7B26\u53F7\u94FE\u63A5\uFF0C\u62D2\u7EDD\u8BFB\u5199" };
+  if (!st.isFile()) return { state: "unsafe", reason: "\u5730\u56FE\u5B58\u50A8\u8DEF\u5F84\u4E0D\u662F\u666E\u901A\u6587\u4EF6\uFF0C\u62D2\u7EDD\u8BFB\u5199" };
+  const text = readTextSafe2(abs);
+  if (text === void 0) return { state: "unreadable", reason: "\u5730\u56FE\u5B58\u50A8\u6587\u4EF6\u5B58\u5728\u4F46\u65E0\u6CD5\u8BFB\u53D6" };
+  return { state: "present", text, sha256: sha256Hex(text) };
+}
+function readMapStore(memBase, info = {}) {
+  const pid = info?.manifest?.projectId || (info?.projectRoot ? projectOf(info.projectRoot) : "") || "";
+  const root = info?.projectRoot || "";
+  const loc = resolveMapPath(memBase, MAP_STORE_REL);
+  if (!loc.ok) return { ok: false, reason: loc.reason, store: emptyMapStore(pid, root), storeIsFallback: true };
+  const disk = diskState(loc.abs);
+  if (disk.state === "missing") {
+    const store3 = emptyMapStore(pid, root);
+    readTokens.set(store3, { abs: loc.abs, sha256: null });
+    lastSeen.set(loc.abs, null);
+    return { ok: true, exists: false, abs: loc.abs, store: store3 };
+  }
+  if (disk.state !== "present") {
+    const store3 = emptyMapStore(pid, root);
+    readTokens.set(store3, { abs: loc.abs, corrupt: true, reason: disk.reason });
+    return { ok: false, exists: true, abs: loc.abs, unreadable: true, corrupt: true, reason: disk.reason, store: store3, storeIsFallback: true };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(disk.text);
+  } catch (e) {
+    const store3 = emptyMapStore(pid, root);
+    const reason = `\u5730\u56FE\u5B58\u50A8 JSON \u635F\u574F\uFF1A${e.message}`;
+    readTokens.set(store3, { abs: loc.abs, corrupt: true, reason });
+    return { ok: false, exists: true, abs: loc.abs, corrupt: true, reason, store: store3, storeIsFallback: true, sha256: disk.sha256 };
+  }
+  const store2 = normalizeStore(parsed, pid, root);
+  readTokens.set(store2, { abs: loc.abs, sha256: disk.sha256 });
+  lastSeen.set(loc.abs, disk.sha256);
+  return { ok: true, exists: true, abs: loc.abs, store: store2, sha256: disk.sha256 };
+}
+function normRootKey(p) {
+  const resolved = path17.resolve(String(p || ""));
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+}
+function checkProjectOriginConflict(projectRoot, memBase, info = {}) {
+  const res = readMapStore(memBase, info);
+  if (!res.ok) {
+    return { ok: false, conflict: false, reason: res.reason, corrupt: res.corrupt === true, unreadable: res.unreadable === true };
+  }
+  const store2 = res.store;
+  const man = projectRoot ? readAuthoritativeManifest(projectRoot) : { ok: true, exists: false };
+  const manifestProjectId = man.ok && man.exists ? String(man.manifest.projectId || "") : "";
+  const manifestMirror = man.ok && man.exists ? verifyManifestMirrorState(projectRoot, man.manifest, man.text, man.fileName) : { state: "unknown" };
+  const identityDrift = Boolean(
+    manifestProjectId && store2.projectId && manifestProjectId.toLowerCase() !== String(store2.projectId).toLowerCase()
+  );
+  const base = {
+    ok: true,
+    projectId: store2.projectId,
+    manifestProjectId,
+    manifestMirror: manifestMirror.state,
+    identityDrift,
+    knownRoots: store2.originAnchor.knownRoots
+  };
+  if (identityDrift) {
+    return { ...base, conflict: false, reason: `\u5730\u56FE projectId=${store2.projectId} \u4E0E\u6E05\u5355 ${manifestProjectId} \u4E0D\u4E00\u81F4\uFF0C\u9700\u5148\u4EBA\u5DE5\u6838\u5BF9` };
+  }
+  if (!projectRoot) return { ...base, conflict: false };
+  const curKey = normRootKey(projectRoot);
+  const known = store2.originAnchor.knownRoots || [];
+  if (known.length === 0) {
+    return { ...base, conflict: false, knownRoots: [] };
+  }
+  const matched = known.find((r) => normRootKey(r.root) === curKey);
+  if (matched) {
+    return { ...base, conflict: false, mode: matched.mode || "primary" };
+  }
+  const alivePrevious = known.filter((r) => {
+    try {
+      return fs14.existsSync(r.root);
+    } catch {
+      return false;
+    }
+  });
+  return {
+    ok: true,
+    conflict: true,
+    projectId: store2.projectId,
+    currentRoot: path17.resolve(projectRoot),
+    previousRoots: known,
+    likelyMoved: alivePrevious.length === 0,
+    choices: [
+      { mode: "branch", label: "\u540C\u9879\u76EE\u5206\u652F\uFF08\u4FDD\u7559\u6765\u6E90\uFF0C\u6309\u5206\u652F/\u4F4D\u7F6E\u533A\u5206\u8BC1\u636E\uFF09" },
+      { mode: "independent_copy", label: "\u72EC\u7ACB\u526F\u672C\uFF08\u4FDD\u7559\u6765\u5386\uFF0C\u751F\u6210\u72EC\u7ACB\u9879\u76EE\u6807\u8BC6\u5E76\u5206\u5F00\u6F14\u8FDB\uFF09" },
+      { mode: "moved", label: "\u9879\u76EE\u642C\u5BB6\uFF08\u66F4\u65B0\u4E3B\u76EE\u5F55\u5730\u5740\uFF0C\u5EF6\u7EED\u539F\u6709\u9879\u76EE\u8EAB\u4EFD\uFF09" }
+    ],
+    prompt: "\u68C0\u6D4B\u5230\u76F8\u540C\u7684\u9879\u76EE\u6807\u8BC6\u51FA\u73B0\u5728\u65B0\u7684\u76EE\u5F55\u4F4D\u7F6E\u3002\u8BF7\u660E\u786E\u9009\u62E9\uFF1A\u540C\u9879\u76EE\u5206\u652F\u3001\u72EC\u7ACB\u526F\u672C\uFF0C\u8FD8\u662F\u9879\u76EE\u642C\u5BB6\uFF08\u672A\u786E\u8BA4\u524D\u4E0D\u81EA\u52A8\u5408\u5E76\u8FDB\u5C55\uFF09\u3002"
+  };
+}
+function readOpinions(memBase) {
+  const loc = resolveMapPath(memBase, MAP_OPINIONS_REL);
+  if (!loc.ok) return { ok: false, reason: loc.reason, opinions: [] };
+  const disk = diskState(loc.abs);
+  if (disk.state === "missing") return { ok: true, exists: false, abs: loc.abs, opinions: [] };
+  if (disk.state !== "present") {
+    return { ok: false, exists: true, abs: loc.abs, unreadable: true, corrupt: true, reason: disk.reason, opinions: [] };
+  }
+  try {
+    const parsed = JSON.parse(disk.text);
+    const list = Array.isArray(parsed?.opinions) ? parsed.opinions : Array.isArray(parsed) ? parsed : [];
+    return { ok: true, exists: true, abs: loc.abs, opinions: list, sha256: disk.sha256 };
+  } catch (e) {
+    return { ok: false, exists: true, abs: loc.abs, corrupt: true, reason: `\u610F\u89C1\u6682\u5B58 JSON \u635F\u574F\uFF1A${e.message}`, opinions: [] };
+  }
+}
+function queryMapAudit(memBase, opts = {}) {
+  const loc = resolveMapPath(memBase, MAP_AUDIT_REL);
+  if (!loc.ok) return { ok: false, reason: loc.reason, records: [], total: 0, auditTriggered: false };
+  const raw = readTextSafe2(loc.abs);
+  if (raw === void 0) {
+    return { ok: true, rel: loc.rel, records: [], total: 0, returned: 0, badLines: 0, audited: false, auditTriggered: false };
+  }
+  const limit = Math.max(1, Math.min(200, Number(opts.limit) || 50));
+  const targetRef = typeof opts.ref === "string" && opts.ref.trim() ? normRel(opts.ref).toLowerCase() : "";
+  const targetSession = typeof opts.sessionId === "string" && opts.sessionId.trim() ? opts.sessionId.trim() : "";
+  const targetStage = typeof opts.stage === "string" && opts.stage.trim() ? opts.stage.trim() : "";
+  const onlyMismatch = opts.onlyDeliveryMismatch === true;
+  const parsed = [];
+  let badLines = 0;
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try {
+      const obj = JSON.parse(line);
+      if (obj && typeof obj === "object") parsed.push(obj);
+    } catch {
+      badLines++;
+    }
+  }
+  const outcomes = /* @__PURE__ */ new Map();
+  for (const r of parsed) {
+    if (r.kind === "outcome_update" && r.targetAuditId) {
+      const list = outcomes.get(r.targetAuditId);
+      if (list) list.push(r);
+      else outcomes.set(r.targetAuditId, [r]);
+    }
+  }
+  const merged = parsed.filter((r) => r.kind !== "outcome_update").map((r) => {
+    const list = outcomes.get(r.id);
+    const upd = list ? list[list.length - 1] : void 0;
+    return upd ? {
+      ...r,
+      continuationOk: upd.continuationOk ?? r.continuationOk,
+      adoption: upd.adoption || r.adoption,
+      stage: upd.stage || r.stage,
+      outcomeNote: upd.note || "",
+      outcomeAt: upd.at,
+      // ★ 更新只补它自己带的字段，绝不覆盖原记录的独立字段（constructed / selected / model / visibility / deliveryOk）
+      outcomeUpdates: list.map((u) => ({
+        id: u.id,
+        at: u.at,
+        continuationOk: u.continuationOk ?? null,
+        adoption: u.adoption || "unknown",
+        stage: u.stage ?? null,
+        note: u.note || ""
+      }))
+    } : r;
+  });
+  const filtered = merged.filter((r) => {
+    if (targetSession && r.sessionId !== targetSession) return false;
+    if (targetStage && r.stage !== targetStage) return false;
+    if (onlyMismatch && !(r.deliveryOk === true && r.continuationOk === false)) return false;
+    if (targetRef) {
+      const hitMatch = (r.hits || []).some((h) => String(h?.ref || h || "").toLowerCase().includes(targetRef));
+      const exMatch = (r.excludedReasons || []).some((x) => String(x?.ref || x || "").toLowerCase().includes(targetRef));
+      if (!hitMatch && !exMatch && !String(r.query || "").toLowerCase().includes(targetRef)) return false;
+    }
+    return true;
+  });
+  const sliced = filtered.slice(-limit).reverse();
+  return {
+    ok: true,
+    rel: loc.rel,
+    total: filtered.length,
+    returned: sliced.length,
+    badLines,
+    records: sliced,
+    // M104：显式标注本查询不产生新审计
+    auditTriggered: false
+  };
+}
+
+// packages/core/src/map-engine.js
+import fs18 from "node:fs";
+import path21 from "node:path";
+
+// packages/core/src/continuity-index.js
+import fs17 from "node:fs";
+import path20 from "node:path";
+import { createHash as createHash6 } from "node:crypto";
+import { getHeapStatistics } from "node:v8";
+
+// packages/core/src/work-storage.js
+import { createHash as createHash4, randomUUID as randomUUID2 } from "node:crypto";
+var store = "_work-items";
+var digest = (text) => createHash4("sha256").update(text).digest("hex");
+var project = (info) => info.manifest?.projectId ?? null;
+var itemPrefix = (id) => digest(id || "").slice(0, 8);
+function check(ok, message, extra = {}) {
+  if (!ok) throw Object.assign(new Error(message), { details: extra });
+}
+var WORK_READ = Object.freeze({ allowExternalHardLink: true });
+function makeRecord(info, data, original, session) {
+  const key = JSON.stringify([project(info), data.item ?? data.mode, data.previous ?? null, data.baseHash, original]);
+  return {
+    ...data,
+    v: 1,
+    ref: itemPrefix(data.item?.id) + digest(key).slice(0, 24),
+    project: project(info),
+    created: (/* @__PURE__ */ new Date()).toISOString(),
+    session: session ?? null,
+    original
+  };
+}
+var boundary = "\n```\n\n## \u539F\u6587\uFF08\u9010\u5B57\uFF1B\u73B0\u573A\u7248\u672C\u4E0E\u8BC1\u636E\u89C1\u4E0A\u65B9\u8BB0\u5F55\uFF09\n\n";
+function encode(record2) {
+  const { original, ...meta } = record2;
+  const text = "# \u5DE5\u4F5C\u4E8B\u9879 \xB7 " + record2.ref + "\n\n```json\n" + JSON.stringify(meta, null, 2) + boundary + original;
+  return `<!-- ledger-work:v1 ${digest(text)} -->
+${text}`;
+}
+function verifyRecordText(raw, ref, info) {
+  try {
+    decode(raw, ref, info);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function decode(raw, ref, info) {
+  const text = raw.slice(raw.indexOf("\n") + 1);
+  const pos = text.indexOf(boundary);
+  check(
+    raw.startsWith(`<!-- ledger-work:v1 ${digest(text)} -->
+`) && pos > 0,
+    `\u4E8B\u9879\u539F\u4EF6 ${ref} \u5DF2\u53D8\u5316\u6216\u635F\u574F\uFF1B\u5148\u6838\u5BF9 ${store}/ \u4E0B\u7684 ${ref}.md\u3002`
+  );
+  const record2 = JSON.parse(text.slice(text.indexOf("```json\n") + 8, pos));
+  record2.original = text.slice(pos + boundary.length);
+  info ??= { manifest: { projectId: record2.project } };
+  const sameProject = record2.project === project(info);
+  const compat = sameProject || (record2.project ? originCompatAllowsRaw(info, raw).ok === true : false);
+  const effectiveInfo = sameProject ? info : { manifest: { ...info.manifest ?? {}, projectId: record2.project } };
+  check(record2.v === 1 && record2.ref === ref && compat && makeRecord(effectiveInfo, record2, record2.original).ref === ref && encode(record2) === raw, `\u4E8B\u9879 ${ref} \u8EAB\u4EFD\u4E0D\u4E00\u81F4\u3002`);
+  return record2;
+}
+
+// packages/core/src/continuity-sources.js
+import fs16 from "node:fs";
+import path19 from "node:path";
+
+// packages/core/src/continuity-session.js
+import fs15 from "node:fs";
+import os4 from "node:os";
+import path18 from "node:path";
+import { createHash as createHash5 } from "node:crypto";
+var sessionEvidenceDigest = (value) => createHash5("sha256").update(value).digest("hex");
+var seqOK = (seq) => Number.isSafeInteger(seq) && seq >= 0;
+var sidOK = (sid) => typeof sid === "string" && /^[a-z0-9_-]{1,100}$/i.test(sid) && !secret.test(sid) && redactContinuityText(sid) === sid;
+var kinds = /* @__PURE__ */ new Map([["user/message", "\u7528\u6237\u539F\u8BDD"], ["assistant/message", "\u516C\u5F00\u56DE\u590D"], ["tool/result", "\u5DE5\u5177\u56DE\u6267"]]);
+var secret = /(?:-----BEGIN [^-]*PRIVATE KEY|\b(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-|AKIA|AIza|sec_)[\w-]{8,}|(?:password|passwd|passphrase|credentials?|authorization|cookies?|token|secret|api[-_ ]?key|access[-_ ]?key|private[-_ ]?key|pwd|密钥|秘钥|口令|密码|凭据|令牌|私钥)["']?(?:\s*[:=：]|\s+[a-z0-9_.+\/-]{6,}|是)|<\/?(?:think|thinking|reasoning|analysis|system-reminder)\b|\[推理\]|["'](?:reasoning|thinking|encrypted_content)["']\s*:|["']type["']\s*:\s*["'](?:reasoning|thinking)["'])/i;
+var excludedTool = /(?:session|ledger_(?:recall|log|search)|secret|credential|password|token|keychain|workspaces_|connector|clipboard|browser_|terminal_read|cua_run_code)/i;
+var testCounters = ["tests", "pass", "fail", "cancelled", "skipped", "todo"];
+var receipt = new RegExp(`^(?:# (?:${testCounters.join("|")}) \\d{1,7}|\\[exit code: -?\\d{1,10}\\]|PASS|FAIL|\\d{1,7} (?:passed|failed))$`, "i");
+function owned(root, session) {
+  if (!root) return false;
+  const header = session?.header;
+  return sidOK(header?.id) && typeof header.cwd === "string" && path18.isAbsolute(header.cwd) && !path18.relative(root, header.cwd) && (session.id == null || session.id === header.id);
+}
+function visible(node) {
+  return node != null && !node.hidden && !node.private && !node.internal && !node.sensitive && !node.noStore && node.visible !== false && node.public !== false && (node.visibility == null || ["public", "visible"].includes(node.visibility)) && (node.channel == null || ["final", "commentary", "public"].includes(node.channel));
+}
+function publicText(event, sid, onSensitive) {
+  if (!kinds.has(event?.type) || !seqOK(event.seq) || !visible(event)) return;
+  const d = event.data;
+  if (!visible(d)) return;
+  const msg = d.message ?? d;
+  if (!visible(msg)) return;
+  const role = event.type.split("/")[0];
+  for (const node of [event, d, msg]) {
+    if (node.sessionId != null && node.sessionId !== sid) return;
+    if (node.role != null && node.role !== role) return;
+  }
+  if (role === "user" && (d.source ?? msg.source)?.kind !== "user") return;
+  if (role === "tool" && [d.name, d.toolName, msg.name, msg.toolName].some((tool) => typeof tool === "string" && excludedTool.test(tool))) return;
+  const content = msg.content;
+  const text = Array.isArray(content) ? content.filter((b) => b?.type === "text" && visible(b) && typeof b.text === "string").map((b) => b.text).join("\n") : typeof content === "string" ? content : "";
+  if (!text.trim()) return;
+  if (secret.test(text) || redactContinuityText(text) !== text) {
+    onSensitive?.();
+    return;
+  }
+  return text;
+}
+var eventTime = (time3) => seqOK(time3) && time3 && time3 <= 864e13 ? ` ${new Date(time3).toISOString()}` : "";
+function document(sid, seq, title, text) {
+  const ref = `session:${sid}#${seq}`;
+  const endLine = Math.max(1, (text.match(/\r\n?|\n/g)?.length ?? 0) + (/[\r\n]$/.test(text) ? 0 : 1));
+  return {
+    scope: "sessions",
+    ref,
+    title,
+    text,
+    startLine: 1,
+    endLine,
+    version: sessionEvidenceDigest(`${ref}\0${title}\0${text}`)
+  };
+}
+function permitted(info, level) {
+  const raw = info?.manifest?.logLevels;
+  return !!info?.manifest?.logDir && !!info.logRel && info.logLevels?.[level] === true && (Array.isArray(raw) ? raw.includes(level) : raw?.[level] === true);
+}
+function evidenceDir(root, info, create) {
+  const home = process.env.DSH_HOME || path18.join(os4.homedir(), ".dsh");
+  if (!path18.isAbsolute(home) || /(?:^|[\\/])(?:sessions|storages)(?:[\\/]|$)/i.test(home)) throw new Error("unsafe home");
+  const id = sessionEvidenceDigest(JSON.stringify([root, info.manifest.projectId, info.memoryRoot, info.activeRel]));
+  let dir = path18.resolve(home);
+  const rel = path18.relative(root, dir);
+  if (!rel || !(rel.startsWith(`..${path18.sep}`) || rel === ".." || path18.isAbsolute(rel))) throw new Error("project-local home");
+  for (const child of ["", "plugin-data", "dsh-ledger-memory", "continuity-evidence", id]) {
+    dir = path18.join(dir, child);
+    if (!path18.relative(dir, root)) throw new Error("project-local storage");
+    let stat2 = fs15.lstatSync(dir, { throwIfNoEntry: false });
+    if (!stat2 && !create) return;
+    if (!stat2 && child) {
+      try {
+        fs15.mkdirSync(dir, { mode: 448 });
+      } catch (e) {
+        if (e.code !== "EEXIST") throw e;
+      }
+      stat2 = fs15.lstatSync(dir);
+    }
+    if (!stat2?.isDirectory() || path18.relative(dir, fs15.realpathSync.native(dir))) throw new Error("unsafe evidence path");
+  }
+  return dir;
+}
+function evidenceFileName(dir, sid, seq) {
+  return sessionEvidenceDigest(`${path18.basename(dir)}:${sid}:${seq}`) + ".json";
+}
+function appendEvidence(root, info, docs2, gaps) {
+  if (!permitted(info, "L3") && !permitted(info, "L4")) return;
+  let skipped = 0;
+  try {
+    const dir = evidenceDir(root, info, false);
+    if (!dir) return;
+    for (const basename of fs15.readdirSync(dir).sort()) {
+      if (!/^[a-f0-9]{64}\.json$/.test(basename)) continue;
+      try {
+        const file = path18.join(dir, basename), stat2 = fs15.lstatSync(file, { bigint: true });
+        if (!stat2.isFile() || stat2.nlink !== 1n || stat2.size > 2048) {
+          skipped++;
+          continue;
+        }
+        const { sid, seq, level, time: time3, lines, error: error2, branch = "unknown" } = JSON.parse(readVerified(file, file, stat2).raw);
+        if (!sidOK(sid) || !seqOK(seq) || !seqOK(time3) || !["L3", "L4"].includes(level) || typeof branch !== "string" || !/^[\p{L}\p{N}_./:-]{1,160}$/u.test(branch) || secret.test(branch) || redactContinuityText(branch) !== branch || basename !== evidenceFileName(dir, sid, seq) || !Array.isArray(lines) || lines.length > 8 || !lines.every((line) => typeof line === "string" && receipt.test(line))) {
+          skipped++;
+          continue;
+        }
+        if (!permitted(info, level) || docs2.has(`session:${sid}#${seq}`)) continue;
+        const at = eventTime(time3);
+        const title = level === "L4" ? "\u5386\u53F2\u7528\u6237\u7EA0\u6B63\u7EBF\u7D22\uFF08\u4EC5\u5730\u5740\uFF09" : "\u5386\u53F2\u5DE5\u5177\u56DE\u6267\uFF08\u7247\u6BB5\uFF0C\u9700\u590D\u9A8C\uFF09";
+        const tag = sid.replace(/^session-/, "").slice(0, 4).toLowerCase();
+        const text = level === "L4" ? `\u8BF7\u6309 ${tag} \u548C\u65F6\u95F4\u6838\u5BF9\u9879\u76EE L4 \u7528\u6237\u539F\u8BDD\u3002` : [error2 === true ? "\u5DE5\u5177\u62A5\u544A\u5931\u8D25\u3002" : "\u5DE5\u5177\u7ED3\u679C\u7247\u6BB5\uFF0C\u4E0D\u4EE3\u8868\u6574\u4F53\u9A8C\u6536\u901A\u8FC7\u3002", ...lines].join("\n");
+        const item = document(sid, seq, `${title}${at} \xB7 ${branch}`, text);
+        item.branch = branch;
+        docs2.set(item.ref, item);
+      } catch {
+        skipped++;
+      }
+    }
+  } catch {
+    skipped++;
+  }
+  if (skipped) gaps.push(`${skipped} \u5904\u672C\u5730\u4FDD\u5168\u8BB0\u5F55\u4E0D\u53EF\u8BFB\u6216\u6821\u9A8C\u5931\u8D25\u3002`);
+}
+function collectVisibleEvents(root, info, session, query) {
+  const docs2 = /* @__PURE__ */ new Map(), gaps = ["\u8DE8\u4F1A\u8BDD\u672A\u5B8C\u6574\u8986\u76D6\uFF1A\u53EA\u6838\u5BF9\u5F53\u524D\u5BBF\u4E3B\u4F1A\u8BDD\u7684\u516C\u5F00\u4E8B\u4EF6\u548C\u672C\u9879\u76EE\u83B7\u51C6\u4FDD\u5168\u7684\u5730\u5740\u6216\u7247\u6BB5\uFF1B\u672A\u904D\u5386\u5176\u4ED6\u4F1A\u8BDD\u3002"];
+  const result = () => ({ docs: [...docs2.values()], gaps, complete: false });
+  try {
+    if (!owned(root, session)) {
+      gaps.push("\u672A\u786E\u8BA4\u4F1A\u8BDD\u5DE5\u4F5C\u76EE\u5F55\u4E0E\u72EC\u7ACB\u9879\u76EE\u6839\u4E00\u81F4\uFF0C\u672A\u8BFB\u53D6\u4F1A\u8BDD\u3002");
+      return result();
+    }
+    const sid = session.header.id;
+    let omitted = 0, filtered = 0;
+    const add = (seq, source) => {
+      try {
+        if (!seqOK(seq)) {
+          omitted++;
+          return;
+        }
+        const event = typeof session.eventAt === "function" ? session.eventAt(seq) : source;
+        if (!event || event.seq !== seq) {
+          omitted++;
+          return;
+        }
+        const text = publicText(event, sid, () => {
+          filtered++;
+        });
+        if (!text) return;
+        const item = document(sid, seq, kinds.get(event.type) + eventTime(event.time), text);
+        docs2.set(item.ref, item);
+      } catch {
+        omitted++;
+      }
+    };
+    const log = session.log;
+    if (Array.isArray(log)) {
+      for (const e of log) if (kinds.has(e?.type) && visible(e)) add(e.seq, e);
+    } else if (Array.isArray(session.surface?.nodes)) {
+      for (const seq of session.surface.nodes) add(seq);
+      gaps.push("\u4EC5\u5F53\u524D\u53EF\u89C1\u8282\u70B9\uFF0C\u672A\u6838\u9A8C\u66F4\u65E9\u7684\u4F1A\u8BDD\u4E8B\u4EF6\u3002");
+    } else {
+      const match = typeof query === "string" && /^session:([\w-]+)#(\d+)$/.exec(query);
+      if (match && match[1] === sid) add(Number(match[2]));
+      gaps.push("\u5BBF\u4E3B\u672A\u63D0\u4F9B\u4E8B\u4EF6\u76EE\u5F55\uFF0C\u4EC5\u53EF\u6309\u5F53\u524D\u4F1A\u8BDD\u5730\u5740\u56DE\u67E5\u3002");
+    }
+    if (omitted) gaps.push(`${omitted} \u4E2A\u4E8B\u4EF6\u4E0D\u53EF\u8BFB\u53D6\u6216\u5730\u5740\u4E0D\u7B26\u3002`);
+    if (filtered) gaps.push(`${filtered} \u6761\u7591\u4F3C\u542B\u654F\u611F\u5185\u5BB9\u7684\u6D88\u606F\u5DF2\u6574\u6761\u6392\u9664\u3002`);
+    appendEvidence(root, info, docs2, gaps);
+  } catch {
+    gaps.push("\u5BBF\u4E3B\u4F1A\u8BDD\u63A5\u53E3\u4E0D\u53EF\u7528\uFF0C\u672A\u6838\u5B9E\u5168\u90E8\u4E8B\u4EF6\u3002");
+  }
+  return result();
+}
+
+// packages/core/src/continuity-sources.js
+var docs = /\.(?:md|mdx|markdown|rst|adoc|asciidoc|txt)$/i;
+var code = /\.(?:[cm]?[jt]sx?|vue|svelte|astro|html?|css|scss|sass|less|pyi?|rb|php|lua|go|rs|[ch]|[ch](?:pp|xx|h)|cc|cs|fsx?|vb|java|kt[s]?|swift|scala|dart|exs?|erl|hrl|hs|clj|sql|sh|bash|zsh|ps1|psm1|cmd|bat|r|jl|zig|sol|proto|graphql|gql|gradle|cmake)$/i;
+var config = /^(?:package\.json|(?:ts|js)config(?:\.[\w-]+)?\.json|(?:eslint|prettier|babel|jest|vitest|vite|webpack|rollup|postcss|tailwind)\.config\.json|pnpm-workspace\.yaml|pyproject\.toml|cargo\.toml|go\.(?:mod|work)|pom\.xml|[\w.-]+\.(?:csproj|fsproj|vbproj)|requirements(?:-dev)?\.txt|cmakelists\.txt|makefile|dockerfile|gemfile)$/i;
+var generated = /^(?:node_modules|bower_components|vendor|third[_-]?party|dist|build|out|bin|obj|target|coverage|__pycache__|__snapshots__|venv|env|cache|logs?|test-results|playwright-report|artifacts?|generated|releases?|packages-cache|temp|tmp|sessions|storages|plugin-data|backups?|备份|临时|产物|生成物)$/i;
+var sensitive = /(?:secret|credentials?|password|passwd|passphrase|private|api[-_ .]?key|access[-_ .]?key|token|session[-_ .]?key|cookies?|keystore|keychain|id[_-](?:rsa|ed25519|ecdsa|dsa)|(?:^|[_. -])(?:auth|oauth|keys?|pwd|certs?|ssh|local|env|vault|sensitive)(?:[_. -]|$)|密钥|密码|凭据|令牌|口令|私钥|敏感)/i;
+var temporary = /(?:^[.~#]|[\x00-\x1f\\:]|^_*(?:tmp|temp|bak|backup|cache|临时|备份)(?:$|[-_. ])|(?:^|[_. -])(?:bak|tmp|temp|old|orig|copy|backup|min|bundle|compiled|generated|designer)(?:\.|$)|\.g\.cs$|\(\d+\)(?:\.|$)|-ledger-memory$)/i;
+var projectMarker = /^(?:\.git|\.ledger-memory\.json|\.dsh-ledger\.json)$/i;
+function isSensitiveSourceName(name) {
+  return typeof name !== "string" || sensitive.test(name) || /\.(?:pem|key|p12|pfx|jks|kdbx|crt|cer|der|keystore)$/i.test(name) || redactContinuityText(name) !== name;
+}
+function rootOf(info) {
+  const root = info?.projectRoot;
+  if (typeof root !== "string" || !path19.isAbsolute(root) || info.isContainer || info.manifestBroken || info.memoryRootUnsafe || info.unsafePaths?.length || !(info.activeRel || info.manifest?.active || info.isGitRepo)) return;
+  const abs = path19.resolve(root);
+  if (abs === path19.parse(abs).root || /(?:^|[\\/])(?:sessions|storages|\.dsh)(?:[\\/]|$)/i.test(abs)) return;
+  try {
+    if (fs16.lstatSync(abs).isDirectory() && !path19.relative(abs, fs16.realpathSync.native(abs))) return abs;
+  } catch {
+  }
+}
+function memoryPaths(info, root) {
+  const paths = /* @__PURE__ */ new Set();
+  const base = path19.resolve(root, info.memoryBase || info.memoryRoot || info.manifest?.memoryRoot || ".");
+  const add = (rel) => {
+    if (typeof rel === "string" && rel) paths.add(path19.resolve(base, rel).toLowerCase());
+  };
+  if (path19.relative(root, base)) add(".");
+  else {
+    for (const key of [
+      "activeRel",
+      "decisionsRel",
+      "principlesRel",
+      "goalsRel",
+      "lessonsRel",
+      "journalRel",
+      "decisionsDir",
+      "goalsDir",
+      "lessonsDir",
+      "logRel",
+      "archiveRel",
+      "handoffRel"
+    ]) add(info[key]);
+    for (const key of [
+      "active",
+      "decisions",
+      "principles",
+      "goals",
+      "lessons",
+      "journal",
+      "decisionsDir",
+      "goalsDir",
+      "lessonsDir",
+      "logDir",
+      "archiveDir",
+      "handoffDir"
+    ]) add(info.manifest?.[key]);
+    for (const rel of ["extensions", "capsules", "_stash", "_handoff", "_work-items", "_ledger-log", "_ledger-archive", "STATE.md"]) add(rel);
+  }
+  return paths;
+}
+function metadata(file, limit) {
+  const stat2 = fs16.lstatSync(file, { bigint: true });
+  if (!stat2.isFile() || stat2.nlink !== 1n || stat2.size > limit) throw new Error("unexpected metadata");
+  return readVerified(file, file, stat2).raw.replace(/^\uFEFF/, "");
+}
+function branchOf(root, info, gaps) {
+  if (!info.isGitRepo) return "";
+  try {
+    const git = path19.join(root, ".git");
+    if (fs16.lstatSync(git).isDirectory()) {
+      const head = metadata(path19.join(git, "HEAD"), 1024).trim();
+      const branch = /^ref: refs\/heads\/([^\s\x00-\x1f]+)$/.exec(head)?.[1];
+      if (branch && branch.length <= 160 && !isSensitiveSourceName(branch)) return branch;
+      if (/^(?:[\da-f]{40}|[\da-f]{64})$/i.test(head)) return `detached:${head}`;
+    }
+  } catch {
+  }
+  gaps.push("\u4EC5\u5F53\u524D\u9879\u76EE\u5DE5\u4F5C\u6811\uFF1B\u672C\u5730 HEAD \u4E0D\u53EF\u786E\u8BA4\uFF0C\u5206\u652F\u672A\u77E5\u3002");
+  return "";
+}
+function ignores(dir, entries, inherited) {
+  if (!entries.some((e) => e.name === ".gitignore")) return inherited;
+  const rules = metadata(path19.join(dir, ".gitignore"), 256 * 1024).split(/\r?\n/).map((s) => s.trim()).filter((s) => s && !/^[#!]/.test(s)).map((s) => s.replace(/\/$/, "")).filter(Boolean);
+  return [...inherited, (abs, name) => {
+    const rel = path19.relative(dir, abs).split(path19.sep).join("/");
+    return rules.some((glob) => path19.matchesGlob(glob.includes("/") ? rel : name, glob.replace(/^\//, "")));
+  }];
+}
+function collectProjectSources(info, scopes) {
+  const files = [], gaps = [];
+  const wanted = new Set(Array.isArray(scopes) ? scopes : []);
+  if (!wanted.has("docs") && !wanted.has("code")) return { files, gaps, branch: "" };
+  const root = rootOf(info);
+  if (!root) return { files, gaps: ["\u4E0D\u662F\u53EF\u786E\u8BA4\u7684\u72EC\u7ACB\u9879\u76EE\u6216\u9879\u76EE\u8DEF\u5F84\u4E0D\u5B89\u5168\uFF0C\u672A\u626B\u63CF\u5DE5\u7A0B\u3002"], branch: "" };
+  const memory = memoryPaths(info, root);
+  const branch = branchOf(root, info, gaps);
+  const pending = [{ dir: root, rules: [] }];
+  let unavailable = 0, linked = 0, nested = 0;
+  while (pending.length) {
+    const { dir, rules } = pending.pop();
+    try {
+      if (!fs16.lstatSync(dir).isDirectory() || path19.relative(dir, fs16.realpathSync.native(dir))) {
+        linked++;
+        continue;
+      }
+      const entries = fs16.readdirSync(dir, { withFileTypes: true });
+      if (dir !== root && entries.some((e) => projectMarker.test(e.name))) {
+        nested++;
+        continue;
+      }
+      const ignore = ignores(dir, entries, rules);
+      for (const entry of entries) {
+        const name = entry.name;
+        if (generated.test(name) || isSensitiveSourceName(name) || temporary.test(name)) continue;
+        const abs = path19.join(dir, name);
+        if (memory.has(abs.toLowerCase()) || ignore.some((test) => test(abs, name))) continue;
+        if (entry.isSymbolicLink()) {
+          linked++;
+          continue;
+        }
+        if (entry.isDirectory()) {
+          pending.push({ dir: abs, rules: ignore });
+          continue;
+        }
+        const scope = config.test(name) || code.test(name) ? "code" : docs.test(name) ? "docs" : null;
+        if (!wanted.has(scope) || !scope || !entry.isFile()) continue;
+        try {
+          const stat2 = fs16.lstatSync(abs);
+          if (!stat2.isFile() || stat2.nlink !== 1) {
+            linked++;
+            continue;
+          }
+          fs16.accessSync(abs, fs16.constants.R_OK);
+          files.push({ scope, abs, ref: path19.relative(root, abs).split(path19.sep).join("/") });
+        } catch {
+          unavailable++;
+        }
+      }
+    } catch {
+      unavailable++;
+    }
+  }
+  if (unavailable) gaps.push(`\u6709 ${unavailable} \u5904\u6587\u4EF6\u3001\u76EE\u5F55\u6216\u6392\u9664\u89C4\u5219\u4E0D\u53EF\u8BFB\uFF0C\u672A\u5B8C\u6574\u626B\u63CF\u3002`);
+  if (linked || nested) gaps.push(`\u5DF2\u9694\u79BB ${linked} \u5904\u94FE\u63A5\u3001${nested} \u4E2A\u5D4C\u5957\u9879\u76EE\uFF0C\u672A\u6838\u9A8C\u5176\u5185\u5BB9\u3002`);
+  files.sort((a, b) => a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0);
+  return { files, gaps, branch };
+}
+function collectSessionSources(info, agent, query) {
+  return collectVisibleEvents(rootOf(info), info, agent?.session, query);
+}
+
+// packages/core/src/continuity-index.js
+var CONTINUITY_SCOPES = Object.freeze([
+  "decisions",
+  "lessons",
+  "goals",
+  "archive",
+  "stash",
+  "ledger",
+  "journal",
+  "principles",
+  "state",
+  "extensions",
+  "handoff",
+  "logs",
+  "capsules"
+]);
+var external = ["docs", "code"];
+var textFile = /\.(?:md|markdown|txt|text|rst|org|log|jsonl?|ndjson|ya?ml|csv|tsv)$/i;
+var artifact = /^(?:\.|~|node_modules$|coverage$|dist$|build$|board-validation-|_?(?:backups?|bak|tmp|temp|arch|recover|cache|备份|临时)(?:[._-]|$))|\.(?:bak|backup|tmp|temp|old|orig|swp|stdout|stderr)(?:\.|$)|~$|^summary\.json$/i;
+var privatePath = /(?:^|[._ -])(?:env|secrets?|credentials?|passwords?|passwd|private[-_]?keys?|api[-_]?keys?|tokens?|cookies?|id_(?:rsa|ed25519|ecdsa)|keychain|keystore|auth|kubeconfig|npmrc|netrc|htpasswd|sessions|storages|密码|密钥|凭据)(?:$|[._ -])|\.(?:pem|key|p12|pfx|jks|kdbx|der|crt|cer|pub|gpg|asc|ppk)$/i;
+var workReceiptPath = /^_work-items\/(?:pending|history)\/([a-f0-9]{32})\.md$/;
+var memoryMetadata = /^(?:(?:INDEX|README|SECURITY)\.(?:md|markdown|txt)|registry\.json)$/i;
+var markers = [".git", ".dsh-ledger.json", ".ledger-memory.json"];
+var stat = (abs) => fs17.lstatSync(abs, { bigint: true });
+var slash = (s) => s.replaceAll("\\", "/");
+var compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+function safeRef(input) {
+  assertFile(typeof input === "string" && !/[\x00-\x1f:]/.test(input), "unsafe-path");
+  const ref = slash(input).replace(/^(?:\.\/)+/, "").replace(/\/+$/, "");
+  for (const name of ref.split("/")) {
+    assertFile(name && !/[. ]$/.test(name) && !artifact.test(name) && !privatePath.test(name), "excluded-path");
+    assertFile(!/^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(name), "reserved-path");
+  }
+  return ref;
+}
+function makeInventory(info) {
+  assertFile(path20.isAbsolute(info.projectRoot) && path20.isAbsolute(info.memoryBase) && !info.memoryRootUnsafe && !info.manifestBroken, "unsafe-root");
+  const project2 = path20.resolve(info.projectRoot), memory = path20.resolve(info.memoryBase);
+  const real = fs17.realpathSync.native(project2);
+  const privateRoot = /(?:^|[\\/])(?:\.dsh|sessions|storages)(?:[\\/]|$)/i;
+  assertFile(project2 !== path20.parse(project2).root && isUnder(project2, memory) && !privateRoot.test(memory) && !privateRoot.test(real), "unsafe-root");
+  const dirs = /* @__PURE__ */ new Map();
+  function checkDir(abs) {
+    if (dirs.has(abs)) return;
+    assertFile(isUnder(project2, abs), "unsafe-path");
+    if (abs !== project2) {
+      checkDir(path20.dirname(abs));
+      const st = stat(abs);
+      assertFile(st.isDirectory() && !st.isSymbolicLink(), "unsafe-directory");
+      for (const marker of markers) {
+        if (abs === memory && marker !== ".git") continue;
+        assertFile(!fs17.lstatSync(path20.join(abs, marker), { throwIfNoEntry: false }), "nested-project");
+      }
+      dirs.set(abs, fileStamp(st));
+    } else {
+      assertFile(fs17.lstatSync(abs).isDirectory(), "unsafe-root");
+      dirs.set(abs, null);
+    }
+  }
+  checkDir(memory);
+  return { project: project2, memory, real, checkDir, dirs };
+}
+function getContinuityIndex(info, opts = {}) {
+  const explicit = Array.isArray(opts.scopes) && opts.scopes.length > 0;
+  const requested = new Set(explicit ? opts.scopes : [...CONTINUITY_SCOPES, ...opts.external ? external : []]);
+  const selected = [...CONTINUITY_SCOPES, ...external].filter((s) => requested.has(s));
+  const scopes = Object.fromEntries(selected.map((s) => [s, { complete: true, files: 0, segments: 0, gaps: 0 }]));
+  const coverage = { complete: true, scopes, files: 0, segments: 0, bytes: 0, cacheHits: 0, redacted: 0, gaps: [], gapCount: 0 };
+  const docs2 = [], files = /* @__PURE__ */ new Map();
+  const version2 = createHash6("sha256");
+  const addVersion = (value) => version2.update(JSON.stringify(value) + "\n");
+  const finish = () => {
+    addVersion([coverage.gapCount, coverage.gaps]);
+    return { docs: docs2, coverage, version: version2.digest("hex") };
+  };
+  function gap(which, reason) {
+    const affected = which.filter((s) => Object.hasOwn(scopes, s));
+    if (!affected.length && which.length) return;
+    for (const s of affected) {
+      scopes[s].complete = false;
+      scopes[s].gaps++;
+    }
+    coverage.complete = false;
+    coverage.gapCount++;
+    if (coverage.gaps.length < 80) coverage.gaps.push(`${affected.join("/") || "index"}: ${redactContinuityText(reason).slice(0, 320)}`);
+  }
+  const issue2 = (which, err, ref) => gap(which, `${ref ? ref + ": " : ""}${err?.code || "read-failed"}`);
+  if (selected.length !== requested.size) gap([], "unknown-scope");
+  let tree;
+  try {
+    tree = makeInventory(info);
+  } catch (e) {
+    issue2(selected, e);
+    return finish();
+  }
+  const { memory, project: project2, real, dirs, checkDir } = tree;
+  const projectId = info.manifest?.projectId;
+  addVersion([real, memory, projectId, selected]);
+  const want = (scope) => selected.includes(scope);
+  let bytes = 0, segments = 0;
+  const listed = /* @__PURE__ */ new Map();
+  function progress(phase, scope) {
+    try {
+      opts.onProgress?.({ phase, scope, files: files.size, segments, bytes });
+    } catch {
+    }
+  }
+  const heap = getHeapStatistics();
+  const budget = Math.min(1024 ** 3, Math.max(0, (heap.heap_size_limit - heap.used_heap_size) / 3));
+  let consumed = 0;
+  const normPath = (p) => process.platform === "win32" ? path20.resolve(p).toLowerCase() : path20.resolve(p);
+  let projectLinks;
+  function linksInProject() {
+    if (projectLinks) return projectLinks;
+    const found = /* @__PURE__ */ new Map(), seenDirs = /* @__PURE__ */ new Set(), queue = [project2];
+    const fail = (e) => {
+      throw Object.assign(new Error("hardlink-scan-failed"), { code: "hardlink-scan-failed", cause: e });
+    };
+    const gone = (e) => e?.code === "ENOENT";
+    for (let i = 0; i < queue.length; i++) {
+      let entries;
+      try {
+        entries = fs17.readdirSync(queue[i], { withFileTypes: true });
+      } catch (e) {
+        if (gone(e)) continue;
+        fail(e);
+      }
+      for (const ent of entries) {
+        const abs = path20.join(queue[i], ent.name);
+        let st;
+        try {
+          st = stat(abs);
+        } catch (e) {
+          if (gone(e)) continue;
+          fail(e);
+        }
+        if (st.isSymbolicLink()) continue;
+        if (st.isDirectory()) {
+          const id2 = `${st.dev}:${st.ino}`;
+          if (!seenDirs.has(id2)) {
+            seenDirs.add(id2);
+            queue.push(abs);
+          }
+          continue;
+        }
+        if (!st.isFile() || st.nlink < 2n) continue;
+        const id = `${st.dev}:${st.ino}`, list = found.get(id);
+        if (list) list.push(normPath(abs));
+        else found.set(id, [normPath(abs)]);
+      }
+    }
+    projectLinks = found;
+    return found;
+  }
+  function locate(base, ref, supplied, internal = true) {
+    const abs = path20.resolve(base, ref);
+    assertFile(abs !== base && isUnder(base, abs), "unsafe-path");
+    if (supplied !== void 0) {
+      assertFile(typeof supplied === "string" && path20.isAbsolute(supplied) && path20.relative(abs, supplied) === "", "path-mismatch");
+      assertFile(memory === project2 || !isUnder(memory, abs), "memory-alias");
+    }
+    checkDir(path20.dirname(abs));
+    const st = stat(abs);
+    assertFile(st.isFile(), "not-regular-file");
+    const hardlinked = st.nlink > 1n;
+    if (hardlinked) {
+      assertFile(internal && isUnder(memory, abs), "hardlink-excluded");
+      const paths = linksInProject().get(`${st.dev}:${st.ino}`) ?? [];
+      assertFile(paths.includes(normPath(abs)) && !paths.some((p) => p !== normPath(abs)), "hardlink-excluded");
+    }
+    return { abs, st, realFile: path20.resolve(real, path20.relative(project2, abs)), hardlinked };
+  }
+  function file(scope, input, optional3 = false, supplied) {
+    if (!want(scope) || input == null) return;
+    let ref;
+    try {
+      ref = safeRef(input);
+      const outside = external.includes(scope);
+      if (outside) {
+        assertFile(supplied != null, "missing-path");
+        assertFile(!ref.split("/").some(isSensitiveSourceName), "sensitive-name");
+      }
+      const { abs, st, realFile, hardlinked } = locate(outside ? project2 : memory, ref, supplied, !outside);
+      if (files.has(abs)) {
+        assertFile(files.get(abs).scope === scope, "role-collision");
+        return;
+      }
+      const stamp = fileStamp(st), size = Number(st.size);
+      assertFile(size <= budget - consumed, "memory-limit");
+      const key = JSON.stringify([real, projectId, abs, scope, ref]);
+      const { value, hit } = cachedFile(key, stamp, () => {
+        const { raw, version: version3 } = readVerified(abs, realFile, st, hardlinked);
+        const work = workReceiptPath.exec(ref);
+        if (!outside && work) assertFile(verifyRecordText(raw, work[1], info), "invalid-receipt");
+        else if (!outside && projectId && /(?:dsh|ledger)-fp-(?:front|link)|<!--(?:dsh|ledger)-id:|<!--\s*(?:dsh-ledger|ledger-memory)-fp:/.test(raw.slice(0, 4096))) {
+          const fp = readFingerprint3(raw);
+          assertFile(fp.ok ? fp.id.project === projectId : !fp.all && !fp.corrupt, "foreign-or-invalid-identity");
+        }
+        const meta = { scope, ref, version: version3, stamp, size, mtimeMs: Number(st.mtimeNs) / 1e6, historical: scope === "archive" };
+        if (hardlinked) meta.hardlinked = true;
+        return { ...segmentFile(raw, meta), version: version3 };
+      }, opts.cache !== false && !opts.directScopes?.has(scope));
+      consumed += value.cost + 1024;
+      bytes += size;
+      segments += value.parts.length;
+      files.set(abs, { scope, ref, stamp, size, value, hit });
+      if (files.size % 128 === 0) progress("index", scope);
+    } catch (e) {
+      if (!optional3 || e.code !== "ENOENT") issue2([scope], e, ref);
+    }
+  }
+  function walk(which, input, optional3 = false, kind = "") {
+    if (!which.some(want) || input == null) return;
+    let root;
+    try {
+      root = safeRef(input);
+    } catch (e) {
+      issue2(which, e);
+      return;
+    }
+    const queue = [root];
+    for (let i = 0; i < queue.length; i++) {
+      const dir = queue[i];
+      try {
+        const abs = path20.resolve(memory, dir);
+        checkDir(abs);
+        listed.set(abs, which);
+        const entries = fs17.readdirSync(abs, { withFileTypes: true }).sort((a, b) => compare(a.name, b.name));
+        for (const ent of entries) {
+          const name = ent.name, ref = `${dir}/${name}`;
+          if (artifact.test(name) || privatePath.test(name) || memoryMetadata.test(name)) continue;
+          if (ent.isSymbolicLink()) {
+            gap(which, "link-excluded");
+            continue;
+          }
+          if (ent.isDirectory()) {
+            if (kind !== "work" && !(kind === "logs" && !want("capsules") && /^capsules$/i.test(name))) queue.push(ref);
+            continue;
+          }
+          if (!ent.isFile() || !textFile.test(name) || kind === "work" && !workReceiptPath.test(ref)) continue;
+          const scope = kind === "logs" ? /(?:^|\/)capsules\//i.test(ref.slice(root.length + 1)) ? "capsules" : "logs" : which[0];
+          if (opts.automatic && scope === "logs" && info.logLevels?.[/^(L[0-4])-/.exec(name)?.[1]] !== true) continue;
+          if (opts.automatic && scope === "capsules" && !info.logLevels?.L4) continue;
+          file(scope, ref);
+        }
+      } catch (e) {
+        if (!optional3 || i !== 0 || e.code !== "ENOENT") issue2(which, e, dir);
+      }
+    }
+  }
+  let registry2;
+  function extensions() {
+    if (!want("extensions")) return;
+    const ref = "extensions/registry.json";
+    try {
+      const { abs, st, realFile, hardlinked } = locate(memory, ref);
+      assertFile(st.size <= budget, "memory-limit");
+      const { raw, version: version3 } = readVerified(abs, realFile, st, hardlinked);
+      const rows = JSON.parse(raw.replace(/^\uFEFF/, "")).extensions;
+      assertFile(Array.isArray(rows), "invalid-registry");
+      registry2 = { abs, stamp: fileStamp(st) };
+      addVersion([ref, version3]);
+      for (const row of rows) {
+        if (typeof row?.id !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(row.id)) {
+          gap(["extensions"], "invalid-id");
+          continue;
+        }
+        if (opts.automatic && row.inject !== true) continue;
+        const base = `extensions/${row.id}`;
+        const single = { active: "LEDGER.md", journal: "JOURNAL.md", plain: "content.md" };
+        if (Object.hasOwn(single, row.mode)) file("extensions", `${base}/${single[row.mode]}`);
+        else if (["decisions", "goals", "lessons"].includes(row.mode)) walk(["extensions"], `${base}/cards`);
+        else gap(["extensions"], `unsupported-mode: ${row.id}`);
+      }
+    } catch (e) {
+      if (e.code !== "ENOENT") issue2(["extensions"], e, ref);
+    }
+  }
+  const location = (prop, field, fallback) => prop in info ? info[prop] : info.manifest?.[field] ?? fallback;
+  for (const { field } of info.unsafePaths ?? []) {
+    const scope = field === "active" ? "ledger" : String(field).replace(/Dir$/, "");
+    gap(scope === "log" ? ["logs", "capsules"] : [scope], "unsafe-manifest-path");
+  }
+  progress("start");
+  for (const scope of ["decisions", "lessons", "goals", "ledger", "journal", "principles", "state"]) {
+    const field = scope === "ledger" ? "active" : scope;
+    const singleton = location(`${field}Rel`, field);
+    const cards = ["decisions", "lessons", "goals"].includes(scope);
+    const dir = cards && location(`${field}Dir`, `${field}Dir`);
+    const rejected = info.unsafePaths?.some((p) => p.field === field);
+    if (!rejected) file(dir ? "archive" : scope, singleton ?? `${scope.toUpperCase()}.md`, !singleton || scope === "principles");
+    if (cards) walk([scope], dir ?? (info.manifest ? void 0 : scope), !dir);
+  }
+  walk(["ledger"], "_work-items/pending", true, "work");
+  walk(["archive"], "_work-items/history", true, "work");
+  const archive = location("archiveRel", "archiveDir");
+  walk(["archive"], archive ?? (info.manifest ? void 0 : "_ledger-archive"), !archive);
+  walk(["stash"], "_stash", true);
+  walk(["handoff"], location("handoffRel", "handoffDir", "_handoff"), !info.manifest?.handoffDir);
+  extensions();
+  const log = location("logRel", "logDir");
+  if (log) walk(["logs", "capsules"], log, false, "logs");
+  progress("internal");
+  if (external.some(want)) {
+    const src = opts.external;
+    if (!Array.isArray(src?.files)) gap(external, "missing-adapter");
+    else {
+      addVersion(["branch", src.branch]);
+      for (const g of src.gaps ?? []) gap(external, String(g));
+      for (const entry of [...src.files].sort((a, b) => compare(a?.ref, b?.ref))) {
+        if (!external.includes(entry?.scope) || typeof entry.ref !== "string") gap(external, "invalid-entry");
+        else file(entry.scope, entry.ref, false, entry.abs);
+      }
+    }
+    progress("external");
+  }
+  const same = (abs, stamp) => {
+    try {
+      return fileStamp(stat(abs)) === stamp;
+    } catch {
+      return false;
+    }
+  };
+  const replacedDirs = [];
+  for (const [abs, stamp] of dirs) {
+    if (stamp && !same(abs, stamp)) {
+      if (listed.has(abs)) gap(listed.get(abs), "directory-changed");
+      try {
+        const st = stat(abs);
+        if (st.isDirectory() && stamp.startsWith(`${st.dev}:${st.ino}:`)) continue;
+      } catch {
+      }
+      replacedDirs.push(abs);
+      gap(listed.get(abs) ?? selected, "directory-replaced");
+    }
+  }
+  const invalidRegistry = registry2 && !same(registry2.abs, registry2.stamp);
+  if (invalidRegistry) gap(["extensions"], "registry-changed");
+  for (const [abs, f] of files) {
+    const { scope, ref, stamp, size, value, hit } = f;
+    if (scope === "extensions" && invalidRegistry) continue;
+    if (replacedDirs.some((dir) => isUnder(dir, abs)) || !same(abs, stamp)) {
+      gap([scope], `${ref}: changed`);
+      continue;
+    }
+    addVersion([scope, ref, value.version]);
+    coverage.files++;
+    coverage.bytes += size;
+    if (hit) coverage.cacheHits++;
+    if (value.redacted) coverage.redacted++;
+    scopes[scope].files++;
+    scopes[scope].segments += value.parts.length;
+    for (const part of value.parts) docs2.push(part);
+  }
+  coverage.segments = docs2.length;
+  progress("done");
+  return finish();
+}
+
+// packages/core/src/continuity-search.js
+var common = new Set("\u7684\u662F \u7684\u4E00 \u7684\u65F6 \u65F6\u5019 \u8FD9\u4E2A \u4E00\u4E0B \u6211\u4EEC \u4E00\u4E2A \u8FD8\u662F \u90A3\u4E2A \u5DF2\u7ECF \u6709\u4E9B \u95EE\u9898 \u4EC0\u4E48 \u5982\u4F55 \u4E3A\u4EC0 \u4E48\u4E0D \u4E0D\u662F \u73B0\u5728 \u5F53\u65F6 \u4E00\u4E9B \u53EF\u4EE5 \u8FD9\u6B21 \u8FD9\u6837 \u7684\u8BDD \u8FC7\u7684 \u7684\u5730 \u8FDB\u884C \u611F\u89C9 \u5C31\u662F \u4EE3\u7801 \u90A3\u53E5 \u53E5\u8BDD \u662F\u90A3 \u8FD8\u6709 \u7684\u4EE3 \u8FD9\u4E2A \u4F7F\u7528 \u6587\u4EF6 \u4E4B\u524D \u9700\u8981".split(" "));
+
+// packages/core/src/continuity-evidence.js
+var evidenceScopes = [...CONTINUITY_SCOPES, "docs", "code", "sessions"];
+function evidenceInventory(info, agent, query, requested = evidenceScopes, onProgress, automatic = false) {
+  const scopes = [...new Set(requested)];
+  if (!scopes.length || scopes.some((s) => !evidenceScopes.includes(s))) throw Error("\u672A\u77E5\u68C0\u7D22\u8303\u56F4");
+  const local = scopes.filter((s) => s !== "sessions");
+  const external2 = local.some((s) => s === "docs" || s === "code") ? collectProjectSources(info, local) : void 0;
+  const empty = { docs: [], version: "", coverage: { scopes: {}, files: 0, segments: 0, complete: true, gaps: [], gapCount: 0 } };
+  let idx = empty;
+  if (local.length) {
+    try {
+      idx = getContinuityIndex(info, { scopes: local, external: external2, onProgress, automatic });
+    } catch {
+      idx = getContinuityIndex(info, { scopes: local, external: external2, onProgress, automatic, cache: false });
+    }
+    const c = idx.coverage;
+    const affected = local.filter((s) => c.scopes[s]?.complete === false && (c.gapCount > c.gaps.length || c.gaps.some((g) => g.split(":")[0].split("/").includes(s) && !/link-excluded$/.test(g))));
+    if (affected.length) {
+      idx = getContinuityIndex(info, { scopes: local, external: external2, automatic, directScopes: new Set(affected) });
+      for (const s of affected) idx.coverage.scopes[s].direct = true;
+      idx.coverage.directScopes = affected;
+    }
+  }
+  if (scopes.includes("sessions")) {
+    const extra = collectSessionSources(info, agent, query);
+    const parts = extra.docs.flatMap(({ text, ...meta }) => segmentFile(text, meta).parts);
+    idx.docs = idx.docs.concat(parts);
+    idx.coverage.scopes.sessions = { complete: extra.complete, files: extra.docs.length, segments: parts.length, gaps: extra.gaps.length };
+    idx.coverage.gaps.push(...extra.gaps);
+    idx.coverage.gapCount += extra.gaps.length;
+    idx.coverage.complete &&= extra.complete;
+    idx.coverage.files += extra.docs.length;
+    idx.version = signalId([idx.version, extra.docs.map((d) => d.version)]);
+  }
+  idx.coverage.segments = idx.docs.length;
+  idx.branch = external2?.branch || "";
+  return idx;
+}
+
+// packages/core/src/map-relations.js
+function stableId(text, len = 10) {
+  const s = String(text ?? "");
+  let h1 = 2166136261;
+  let h2 = 16777619;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
+    h2 = Math.imul(h2 ^ c + (i & 255) & 65535, 2246822507) >>> 0;
+  }
+  const hex = h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
+  return hex.slice(0, Math.max(4, Math.min(16, len)));
+}
+function cardKeyInfo(ref) {
+  const base = normRel(ref).split("/").pop() || "";
+  const m = /^([A-Za-z]\d+)\.md$/i.exec(base);
+  if (!m) return null;
+  return { key: m[1], lookup: m[1].toUpperCase() };
+}
+function extractDateFromText(text, fallback = "") {
+  const m = /\b(20\d{2}-\d{2}-\d{2})\b/.exec(String(text ?? ""));
+  return m ? m[1] : fallback;
+}
+var RELATION_BLOCK_START = "<!-- ledger-map-relations:start -->";
+var RELATION_BLOCK_END = "<!-- ledger-map-relations:end -->";
+var EFFECT_CHANGING_KINDS = /* @__PURE__ */ new Set([
+  "revises",
+  "corrects_error",
+  "supersedes",
+  "revokes",
+  "contradicts"
+]);
+var RELATION_KINDS = Object.freeze([
+  "revises",
+  "corrects_error",
+  "supersedes",
+  "revokes",
+  "extends",
+  "same_origin",
+  "contradicts",
+  "unrelated",
+  "merged_into",
+  "alias_of"
+]);
+var OPEN_WORK_STATUSES = /* @__PURE__ */ new Set(["active", "blocked", "paused"]);
+var ENDED_WORK_STATUSES = /* @__PURE__ */ new Set(["done", "cancelled"]);
+var V5_HEADER_LINE_RE = /^>\s*\*\*(?:V5抬头|范围与触发|替代关系|结论与边界|进度与去向|为何如此[^*]*)\*\*/;
+function buildLineIndex(raw, baseLine = 1) {
+  const src = String(raw ?? "").replace(/^\uFEFF/, "");
+  const lines = src.split(/\r\n?|\n/);
+  const out = [];
+  let inFrontmatter = false;
+  let inFence = false;
+  let inRelBlock = false;
+  let titleSeen = false;
+  for (let i = 0; i < lines.length; i++) {
+    const text = lines[i];
+    const n = baseLine + i;
+    let skip = false;
+    let why = "";
+    if (i === 0 && /^---\s*$/.test(text)) {
+      inFrontmatter = true;
+      skip = true;
+      why = "frontmatter";
+    } else if (inFrontmatter) {
+      skip = true;
+      why = "frontmatter";
+      if (/^---\s*$/.test(text)) inFrontmatter = false;
+    } else if (inRelBlock) {
+      skip = true;
+      why = "relation-block";
+      if (text.includes(RELATION_BLOCK_END)) inRelBlock = false;
+    } else if (text.includes(RELATION_BLOCK_START)) {
+      inRelBlock = true;
+      skip = true;
+      why = "relation-block";
+    } else if (/^ {0,3}(?:`{3,}|~{3,})/.test(text)) {
+      inFence = !inFence;
+      skip = true;
+      why = "fence";
+    } else if (inFence) {
+      skip = true;
+      why = "fence";
+    } else if (/^\s*\[(?:dsh|ledger)-fp-link\]:/.test(text) || /^\s*(?:dsh|ledger)-fp-front:/.test(text)) {
+      skip = true;
+      why = "fingerprint-anchor";
+    } else if (V5_HEADER_LINE_RE.test(text)) {
+      skip = true;
+      why = "v5-header";
+    } else if (!titleSeen && /^#{1,3}\s/.test(text)) {
+      titleSeen = true;
+      skip = true;
+      why = "card-title";
+    }
+    out.push({ n, i, text, skip, why });
+  }
+  return out;
+}
+var REVISE_HINT_RE = /改为|改按|改成|不再默认|不再采用|仅在.{0,12}才|已变|修订|推翻|废止|替代|取代|改口|撤销|取消|停止使用/;
+var ERROR_FIX_HINT_RE = /误记|写反|读反|就地更正|纠错|纠正.{0,24}(?:错|误|漏|那条|事实)|其实当时已有|不是没有|当时已有|旧事实|事实错误|记错/;
+var EXTEND_HINT_RE = /沿用|同一风险|补充|延续|保留.{0,12}(?:防|隔离|原则|措施)|未改|未取消|原话就是|见\s*[DELG]\d+|参考|援引|引用/;
+var UNCHANGED_HINT_RE = /未取消|未改|仍保留|不变|依旧|依然|保留|不改变|并未改变/;
+var NEGATION_RE = /(?:不应|不要|不得|不会|不能|不可|无法|不是|并非|并未|没有|未|别|勿|禁止|严禁|只读|仅参考|只参考|不用|无需|不)/;
+var SESSION_INSTRUCTION_RE = /(?:只读|仅阅读|只查看|只参考|仅参考|不要(?:修改|改动|动|写|改)(?:任何)?(?:文件|内容|记忆|台账|代码|东西)?|别(?:改|动)(?:任何)?文件|禁止修改|不要动)/;
+var ORAL_CHANGE_RE = /(?:以后|从现在起|今后|以后都|别再|不要再|不再|改为|改成|换成|取消|撤销|废止|停止|不用再|恢复为)/;
+var ORAL_ERROR_FIX_RE = /(?:记错|写错|说错|其实当时|当时其实|不是没有|纠正一下|我纠正|错了)/;
+var QUESTION_RE = /(?:[?？]\s*$)|(?:^(?:为什么|怎么|如何|是否|能不能|请问|我想问|问一下|帮我查|查一下))/;
+var PROHIBIT_EDIT_RE = /(?:不要|别|禁止|严禁|不得|不用|无需)\s*(?:修改|改动|改|动|编辑|重写|删)/;
+var REPLACEMENT_VERB_RE = /(?:改为|改成|换成|恢复为|调整为)/;
+var NEGATION_WINDOW = 12;
+var NEGATION_MAX_GAP = 8;
+var CLAUSE_BOUNDARY_RE = /[，,。；;、|（）()【】\[\]—–\-:：]/;
+var ADJACENT_NEGATION_RE = /(?:不应|不要|不得|不会|不能|不可|无法|不是|并非|并未|没有|未|别|勿|禁止|严禁|不用|无需|不)$/;
+function firstHintIndex(re, line) {
+  const m = re.exec(line);
+  return m ? m.index : -1;
+}
+function negatedBefore(line, index) {
+  if (index < 0) return false;
+  const before = line.slice(Math.max(0, index - NEGATION_WINDOW), index);
+  const seg = before.split(CLAUSE_BOUNDARY_RE).pop() || "";
+  if (!seg) return false;
+  if (ADJACENT_NEGATION_RE.test(seg)) return true;
+  return seg.length <= NEGATION_MAX_GAP && NEGATION_RE.test(seg);
+}
+function hintWithNegation(re, line) {
+  const idx = firstHintIndex(re, line);
+  if (idx < 0) return { hit: false, negated: false, index: -1 };
+  return { hit: true, negated: negatedBefore(line, idx), index: idx };
+}
+var STRUCTURED_MARKER_RE = /^ {0,3}(?:[-*]\s+)?\[(claim|corrects|review):([\w.-]{1,80})\]\s*(.*)$/;
+var INLINE_MARKER_RE = /\[(claim|corrects|review):([\w.-]{1,80})\]/;
+var SUPPORT_PREFIX_RE = /^\s*(?:[-*|]\s*)?(?:依据|来源|证据|原话|出处|理由|背景)\s*[:：]/;
+function classifyStatement(line, { titleCitesTarget = false, cardTitle = "" } = {}) {
+  const text = String(line ?? "");
+  const marker = INLINE_MARKER_RE.exec(text);
+  const rev = hintWithNegation(REVISE_HINT_RE, text);
+  const err = hintWithNegation(ERROR_FIX_HINT_RE, text);
+  const ext = hintWithNegation(EXTEND_HINT_RE, text);
+  const titleRev = titleCitesTarget ? hintWithNegation(REVISE_HINT_RE, cardTitle) : { hit: false, negated: false };
+  const titleErr = titleCitesTarget ? hintWithNegation(ERROR_FIX_HINT_RE, cardTitle) : { hit: false, negated: false };
+  const errorFix = err.hit && !err.negated || titleErr.hit && !titleErr.negated;
+  const revise = rev.hit && !rev.negated || titleRev.hit && !titleRev.negated;
+  const extend2 = ext.hit && !ext.negated;
+  const negatedChange = err.hit && err.negated || rev.hit && rev.negated;
+  if (errorFix) return { kind: "corrects_error", negated: false, strength: marker ? "marker" : "text", reason: "error-fix-hint" };
+  if (revise) return { kind: "revises", negated: false, strength: marker ? "marker" : "text", reason: "revise-hint" };
+  if (extend2) {
+    return {
+      kind: "extends",
+      negated: negatedChange,
+      strength: marker ? "marker" : "text",
+      reason: negatedChange ? "extend-with-negated-change" : "extend-hint"
+    };
+  }
+  if (negatedChange) {
+    return { kind: "same_origin", negated: true, strength: "text", reason: "negated-change" };
+  }
+  if (marker && marker[1] !== "claim") {
+    return { kind: "revises", negated: false, strength: "marker", reason: "structured-marker" };
+  }
+  return { kind: null, negated: false, strength: "", reason: "no-signal" };
+}
+function isEvidenceSupportLine(line, targetLookup = "") {
+  const text = String(line ?? "");
+  if (!text.trim()) return false;
+  if (/^#{1,6}\s/.test(text)) return false;
+  if (INLINE_MARKER_RE.test(text)) return true;
+  if (SUPPORT_PREFIX_RE.test(text)) return true;
+  if (/\b20\d{2}-\d{2}-\d{2}\b/.test(text)) return true;
+  if (targetLookup && new RegExp(`\\b${targetLookup}\\b`, "i").test(text)) return true;
+  return false;
+}
+function extendEvidenceBlock(index, startIdx, targetLookup = "", maxSpan = 6) {
+  const start = index[startIdx];
+  let endLine = start.n;
+  const block = [start];
+  for (let j = startIdx + 1; j < index.length && j <= startIdx + maxSpan; j++) {
+    const L = index[j];
+    if (L.skip) {
+      if (L.why === "fence" || L.why === "relation-block" || L.why === "card-title") break;
+      continue;
+    }
+    if (!L.text.trim()) break;
+    if (!isEvidenceSupportLine(L.text, targetLookup)) break;
+    block.push(L);
+    endLine = L.n;
+  }
+  return { startLine: start.n, endLine, block };
+}
+function effectiveDateOf(block, primary) {
+  const rows = [primary, ...block.filter((L) => L !== primary)];
+  const explicit = rows.find((L) => SUPPORT_PREFIX_RE.test(L.text) && /\b20\d{2}-\d{2}-\d{2}\b/.test(L.text));
+  if (explicit) {
+    return { date: extractDateFromText(explicit.text, ""), source: "support-line", line: explicit.n };
+  }
+  const onPrimary = /\b20\d{2}-\d{2}-\d{2}\b/.test(primary.text);
+  if (onPrimary) return { date: extractDateFromText(primary.text, ""), source: "evidence-line", line: primary.n };
+  const anyDate = rows.find((L) => /\b20\d{2}-\d{2}-\d{2}\b/.test(L.text));
+  if (anyDate) return { date: extractDateFromText(anyDate.text, ""), source: "support-line", line: anyDate.n };
+  return { date: "", source: "unknown", line: null };
+}
+function cardIndexOf(cards) {
+  const idx = /* @__PURE__ */ new Map();
+  for (const c of cards || []) {
+    const info = cardKeyInfo(c.ref) || { key: c.key, lookup: String(c.lookupKey || c.key || "").toUpperCase() };
+    if (!info.lookup) continue;
+    idx.set(info.lookup, { ...c, key: c.key || info.key, lookupKey: info.lookup });
+  }
+  return idx;
+}
+function headerOf(card) {
+  return card?.header && typeof card.header === "object" ? card.header : {};
+}
+function recordedAtOf(card) {
+  const h = headerOf(card);
+  return String(h.updated || h.created || "").slice(0, 10) || "";
+}
+function baseLineOf(card) {
+  return Number(card?.startLine || 1) || 1;
+}
+function extractCardRelations(cards, opts = {}) {
+  const index = cardIndexOf(cards);
+  const relations = [];
+  const seen = /* @__PURE__ */ new Set();
+  const push = (r) => {
+    const k = `${r.kind}|${r.fromCard || r.fromRef}|${r.toCard || r.toRef}|${r.evidenceRef}|${r.evidenceLine}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    relations.push(r);
+  };
+  for (const card of index.values()) {
+    const h = headerOf(card);
+    if (h.replacedBy) {
+      const targetLookup = String(h.replacedBy).toUpperCase();
+      const target = index.get(targetLookup);
+      push({
+        id: `tag_sup_${targetLookup}_${card.lookupKey}`,
+        fromCard: target?.key || targetLookup,
+        fromRef: target?.ref || `decisions/${targetLookup}.md`,
+        toCard: card.key,
+        toRef: card.ref,
+        kind: "supersedes",
+        source: "structured_tag",
+        confirmed: true,
+        strength: "marker",
+        rangeKnown: true,
+        scopeNote: `${targetLookup} \u66FF\u4EE3 ${card.lookupKey}`,
+        effectiveAt: "",
+        effectiveAtKnown: false,
+        effectiveAtSource: "unknown",
+        recordedAt: recordedAtOf(card),
+        evidenceRef: card.ref,
+        evidenceLine: baseLineOf(card),
+        evidenceEndLine: baseLineOf(card),
+        evidenceLines: [baseLineOf(card)],
+        evidenceSnippet: `replaced_by: ${targetLookup}`,
+        subjectCard: card.lookupKey
+      });
+    }
+    for (const oldRaw of h.supersedes || []) {
+      const oldLookup = String(oldRaw).toUpperCase();
+      const oldCard = index.get(oldLookup);
+      push({
+        id: `tag_sup_${card.lookupKey}_${oldLookup}`,
+        fromCard: card.key,
+        fromRef: card.ref,
+        toCard: oldCard?.key || oldLookup,
+        toRef: oldCard?.ref || `decisions/${oldLookup}.md`,
+        kind: "supersedes",
+        source: "structured_tag",
+        confirmed: true,
+        strength: "marker",
+        rangeKnown: true,
+        scopeNote: `${card.lookupKey} \u66FF\u4EE3 ${oldLookup}`,
+        effectiveAt: "",
+        effectiveAtKnown: false,
+        effectiveAtSource: "unknown",
+        recordedAt: recordedAtOf(card),
+        evidenceRef: card.ref,
+        evidenceLine: baseLineOf(card),
+        evidenceEndLine: baseLineOf(card),
+        evidenceLines: [baseLineOf(card)],
+        evidenceSnippet: `supersedes: ${oldLookup}`,
+        subjectCard: oldLookup
+      });
+    }
+  }
+  const claimMap = /* @__PURE__ */ new Map();
+  for (const card of index.values()) {
+    if (card.scope && card.scope !== "decisions") continue;
+    const lineIndex = buildLineIndex(card.text, baseLineOf(card));
+    for (const L of lineIndex) {
+      if (L.skip) continue;
+      const m = STRUCTURED_MARKER_RE.exec(L.text);
+      if (!m) continue;
+      const item = {
+        kind: m[1],
+        claimId: m[2],
+        text: m[3].trim(),
+        ref: normRel(card.ref),
+        cardKey: card.key,
+        lookup: card.lookupKey,
+        line: L.n,
+        lineRef: L,
+        version: card.version,
+        card
+      };
+      if (!claimMap.has(item.claimId)) claimMap.set(item.claimId, []);
+      claimMap.get(item.claimId).push(item);
+    }
+  }
+  for (const [claimId, items] of claimMap.entries()) {
+    const baseClaims = items.filter((i) => i.kind === "claim");
+    const edits = items.filter((i) => i.kind === "corrects");
+    for (const ed of edits) {
+      for (const base of baseClaims) {
+        if (base.ref === ed.ref) continue;
+        const lineIndex = buildLineIndex(ed.card.text, baseLineOf(ed.card));
+        const startIdx = lineIndex.findIndex((L) => L.n === ed.line);
+        const blk = startIdx >= 0 ? extendEvidenceBlock(lineIndex, startIdx, base.lookup) : { startLine: ed.line, endLine: ed.line, block: [ed.lineRef] };
+        const eff = effectiveDateOf(blk.block, ed.lineRef);
+        push({
+          id: `tag_claim_${ed.lookup}_${base.lookup}_${claimId}`,
+          fromCard: ed.cardKey,
+          fromRef: ed.ref,
+          fromClaim: claimId,
+          toCard: base.cardKey,
+          toRef: base.ref,
+          toClaim: claimId,
+          kind: ERROR_FIX_HINT_RE.test(ed.text) ? "corrects_error" : "revises",
+          source: "structured_tag",
+          confirmed: true,
+          strength: "marker",
+          rangeKnown: true,
+          scopeNote: `\u5224\u65AD [${claimId}]\uFF1A${ed.text.slice(0, 140)}`,
+          effectiveAt: eff.date,
+          effectiveAtKnown: Boolean(eff.date),
+          effectiveAtSource: eff.source,
+          effectiveAtLine: eff.line,
+          recordedAt: recordedAtOf(ed.card),
+          evidenceRef: ed.ref,
+          evidenceLine: blk.startLine,
+          evidenceEndLine: blk.endLine,
+          evidenceLines: blk.block.map((L) => L.n),
+          evidenceSnippet: ed.text.slice(0, 220),
+          markerClaimId: claimId,
+          subjectCard: base.lookup
+        });
+      }
+    }
+    if (edits.length > 1) {
+      for (let i = 0; i < edits.length; i++) {
+        for (let j = i + 1; j < edits.length; j++) {
+          push({
+            id: `tag_conflict_${edits[i].lookup}_${edits[j].lookup}_${claimId}`,
+            fromCard: edits[i].cardKey,
+            fromRef: edits[i].ref,
+            fromClaim: claimId,
+            toCard: edits[j].cardKey,
+            toRef: edits[j].ref,
+            toClaim: claimId,
+            kind: "contradicts",
+            source: "structured_tag",
+            confirmed: true,
+            strength: "marker",
+            rangeKnown: true,
+            scopeNote: `\u540C\u4E00\u5224\u65AD [${claimId}] \u5B58\u5728\u4E24\u6761\u5E76\u53D1\u4FEE\u8BA2\uFF0C\u672A\u786E\u8BA4\u4E3B\u6B21`,
+            effectiveAt: "",
+            effectiveAtKnown: false,
+            effectiveAtSource: "unknown",
+            recordedAt: recordedAtOf(edits[i].card),
+            evidenceRef: edits[i].ref,
+            evidenceLine: edits[i].line,
+            evidenceEndLine: edits[i].line,
+            evidenceLines: [edits[i].line],
+            evidenceSnippet: `${edits[i].lookup} vs ${edits[j].lookup}`,
+            subjectCard: edits[i].lookup
+          });
+        }
+      }
+    }
+  }
+  const grouped = /* @__PURE__ */ new Map();
+  for (const card of index.values()) {
+    if (card.scope && card.scope !== "decisions") continue;
+    const lineIndex = buildLineIndex(card.text, baseLineOf(card));
+    const title = String(card.title || "");
+    for (let i = 0; i < lineIndex.length; i++) {
+      const L = lineIndex[i];
+      if (L.skip) continue;
+      const line = L.text;
+      if (!line.trim()) continue;
+      const cited = [...new Set((line.match(/\b[DELG]\d+\b/gi) || []).map((k) => k.toUpperCase()))].filter(
+        (k) => k !== card.lookupKey
+      );
+      if (!cited.length) continue;
+      for (const targetLookup of cited) {
+        const target = index.get(targetLookup);
+        if (!target) continue;
+        const titleCitesTarget = title.toUpperCase().includes(targetLookup);
+        const verdict = classifyStatement(line, { titleCitesTarget, cardTitle: title });
+        if (!verdict.kind) continue;
+        const blk = extendEvidenceBlock(lineIndex, i, targetLookup);
+        const eff = effectiveDateOf(blk.block, L);
+        const ownNum = Number(String(card.lookupKey).slice(1));
+        const tgtNum = Number(String(targetLookup).slice(1));
+        let kind = verdict.kind;
+        if (Number.isFinite(ownNum) && Number.isFinite(tgtNum) && ownNum < tgtNum && kind !== "extends") {
+          kind = "same_origin";
+        }
+        const hasSpecificClause = /§|第\s*\d|条|项|外审|胶囊|阈值|70%|默认|隐私|隔离|开关|字段|条件/.test(line);
+        const unchangedNote = UNCHANGED_HINT_RE.test(line) ? line.trim().slice(0, 180) : "";
+        const rel = {
+          id: `txt_${kind}_${card.lookupKey}_${targetLookup}_L${L.n}`,
+          fromCard: card.key,
+          fromRef: card.ref,
+          toCard: target.key,
+          toRef: target.ref,
+          kind,
+          source: "explicit_text_evidence",
+          confirmed: false,
+          // R5：候选，未核实前不得判有效
+          strength: verdict.strength,
+          negatedChange: verdict.negated === true,
+          rangeKnown: hasSpecificClause,
+          scopeNote: verdict.negated ? `\u660E\u786E\u58F0\u660E\u4E0D\u6539\u53D8 ${targetLookup}\uFF08\u5426\u5B9A\u5F0F\uFF0C\u4E0D\u6784\u6210\u6548\u529B\u53D8\u66F4\uFF09\uFF1A${line.trim().slice(0, 140)}` : hasSpecificClause ? line.trim().slice(0, 180) : `\u63D0\u53CA\u53D8\u66F4 ${targetLookup}\uFF0C\u4F46\u7CBE\u786E\u53D7\u5F71\u54CD\u53E5\u6BB5\u8303\u56F4\u4E0D\u660E\uFF0C\u8BF7\u6838\u5BF9\u539F\u6587\uFF08M26\uFF09`,
+          unchangedNote,
+          effectiveAt: eff.date,
+          effectiveAtKnown: Boolean(eff.date),
+          effectiveAtSource: eff.source,
+          effectiveAtLine: eff.line,
+          recordedAt: recordedAtOf(card),
+          evidenceRef: card.ref,
+          evidenceLine: blk.startLine,
+          evidenceEndLine: blk.endLine,
+          evidenceLines: blk.block.map((x) => x.n),
+          evidenceSnippet: line.trim().slice(0, 220),
+          subjectCard: targetLookup
+        };
+        const gk = `${kind}|${card.lookupKey}|${targetLookup}`;
+        if (!grouped.has(gk)) grouped.set(gk, []);
+        grouped.get(gk).push(rel);
+      }
+    }
+  }
+  for (const rows of grouped.values()) {
+    rows.sort((a, b) => a.evidenceLine - b.evidenceLine);
+    const primary = { ...rows[0] };
+    const allLines = [...new Set(rows.flatMap((r) => r.evidenceLines))].sort((a, b) => a - b);
+    primary.evidenceLines = allLines;
+    primary.supportingCount = rows.length;
+    if (!primary.effectiveAtKnown) {
+      const withDate = rows.find((r) => r.effectiveAtKnown);
+      if (withDate) {
+        primary.effectiveAt = withDate.effectiveAt;
+        primary.effectiveAtKnown = true;
+        primary.effectiveAtSource = withDate.effectiveAtSource;
+        primary.effectiveAtLine = withDate.effectiveAtLine;
+      }
+    }
+    push(primary);
+  }
+  if (opts.includeNegated === false) {
+    return relations.filter((r) => r.negatedChange !== true);
+  }
+  return relations;
+}
+function extractUserRelations(userMessages, cards, opts = {}) {
+  const index = cardIndexOf(cards);
+  const oralCorrections = [];
+  const rejected = [];
+  const relations = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const d of userMessages || []) {
+    const ref = normRel(d.ref);
+    const lines = String(d.text ?? "").split(/\r\n?|\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (!line.trim() || line.startsWith("#")) continue;
+      const lineNo = (Number(d.startLine || 1) || 1) + i;
+      const change = ORAL_CHANGE_RE.test(line);
+      const errFix = ORAL_ERROR_FIX_RE.test(line);
+      const cited = [...new Set((line.match(/\b[DELG]\d+\b/gi) || []).map((k) => k.toUpperCase()))];
+      const resolved = cited.filter((k) => index.has(k));
+      const unresolvedCards = cited.filter((k) => !index.has(k));
+      const at = extractDateFromText(line, "");
+      const base = {
+        id: `oral_${stableId(`${ref}:${lineNo}:${line}`)}`,
+        ref,
+        line: lineNo,
+        version: d.version || "",
+        address: `ev:logs:${ref}${d.version ? `@${String(d.version).slice(0, 12)}` : ""}#L${lineNo}`,
+        at,
+        citedCards: cited,
+        unresolvedCards,
+        text: line.trim().slice(0, 320),
+        source: "user_oral_correction"
+      };
+      if (!change && !errFix) {
+        if (cited.length) {
+          const nrev = hintWithNegation(REVISE_HINT_RE, line);
+          const nerr = hintWithNegation(ERROR_FIX_HINT_RE, line);
+          if (nrev.hit && nrev.negated || nerr.hit && nerr.negated) {
+            rejected.push({ ...base, rejectedReason: "negated", note: "\u539F\u8BDD\u660E\u786E\u5426\u5B9A\u8BE5\u53D8\u66F4\uFF0C\u4E0D\u6784\u6210\u6539\u53E3\u3002" });
+          } else if (QUESTION_RE.test(line.trim())) {
+            rejected.push({ ...base, rejectedReason: "question", note: "\u63D0\u95EE\u4E0D\u662F\u6539\u53E3\uFF0C\u4E0D\u5F97\u636E\u6B64\u5224\u65E7\u5361\u5931\u6548\u3002" });
+          } else if (SESSION_INSTRUCTION_RE.test(line) || PROHIBIT_EDIT_RE.test(line)) {
+            rejected.push({
+              ...base,
+              rejectedReason: "session_instruction",
+              note: "\u4F1A\u8BDD\u7EA7\u4E34\u65F6\u6307\u4EE4\uFF08\u53EA\u8BFB/\u4E0D\u8981\u6539\u6587\u4EF6\uFF09\u4E0D\u662F\u5BF9\u8BB0\u5FC6\u7684\u6539\u53E3\uFF0C\u4E0D\u5F97\u62FF\u6765\u7EA6\u675F\u73B0\u5728\uFF08M04\uFF09\u3002"
+            });
+          }
+        }
+        continue;
+      }
+      if (QUESTION_RE.test(line.trim())) {
+        rejected.push({ ...base, rejectedReason: "question", note: "\u63D0\u95EE\u4E0D\u662F\u6539\u53E3\uFF0C\u4E0D\u5F97\u636E\u6B64\u5224\u65E7\u5361\u5931\u6548\u3002" });
+        continue;
+      }
+      const rev = hintWithNegation(REVISE_HINT_RE, line);
+      const err = hintWithNegation(ERROR_FIX_HINT_RE, line);
+      if (rev.hit && rev.negated || err.hit && err.negated) {
+        rejected.push({ ...base, rejectedReason: "negated", note: "\u539F\u8BDD\u660E\u786E\u5426\u5B9A\u8BE5\u53D8\u66F4\uFF0C\u4E0D\u6784\u6210\u6539\u53E3\u3002" });
+        continue;
+      }
+      if (SESSION_INSTRUCTION_RE.test(line) && !(change && resolved.length)) {
+        rejected.push({
+          ...base,
+          rejectedReason: "session_instruction",
+          note: "\u4F1A\u8BDD\u7EA7\u4E34\u65F6\u6307\u4EE4\uFF08\u53EA\u8BFB/\u4E0D\u8981\u6539\u6587\u4EF6\uFF09\u4E0D\u662F\u5BF9\u8BB0\u5FC6\u7684\u6539\u53E3\uFF0C\u4E0D\u5F97\u62FF\u6765\u7EA6\u675F\u73B0\u5728\uFF08M04\uFF09\u3002"
+        });
+        continue;
+      }
+      if (PROHIBIT_EDIT_RE.test(line) && !REPLACEMENT_VERB_RE.test(line)) {
+        rejected.push({
+          ...base,
+          rejectedReason: "session_instruction",
+          note: "\u539F\u8BDD\u7981\u6B62\u7684\u662F\u7F16\u8F91\u52A8\u4F5C\uFF08\u4E0D\u8981\u4FEE\u6539/\u4E0D\u8981\u52A8\uFF09\uFF0C\u4E0D\u662F\u5BF9\u65E2\u6709\u51B3\u5B9A\u7684\u6539\u53E3\u3002"
+        });
+        continue;
+      }
+      if (!resolved.length) {
+        rejected.push({
+          ...base,
+          rejectedReason: unresolvedCards.length ? "unresolved_object" : "no_object",
+          needsScopeCheck: true,
+          note: "\u6709\u53D8\u66F4\u4FE1\u53F7\u4F46\u5BF9\u8C61\u65E0\u6CD5\u5B9A\u4F4D\u5230\u5177\u4F53\u5361\u7247\uFF0C\u6309\u672A\u6838\u5B9E\u4F9D\u636E\u4FDD\u7559\uFF0C\u4E0D\u81EA\u52A8\u5224\u4EFB\u4F55\u5361\u5931\u6548\uFF08M110\uFF09\u3002"
+        });
+        continue;
+      }
+      const kind = errFix && !change ? "corrects_error" : errFix ? "corrects_error" : "revises";
+      const item = {
+        ...base,
+        changeKind: kind,
+        confirmed: true,
+        rangeKnown: false,
+        needsScopeCheck: true,
+        note: "\u7528\u6237\u539F\u8BDD\u76F4\u63A5\u6539\u53E3\uFF08\u65E0\u6B63\u5F0F\u5361\u4ECD\u6709\u6548\uFF0CM110\uFF09\uFF1B\u53D7\u5F71\u54CD\u8303\u56F4\u672A\u6838\uFF0C\u9700\u7ED3\u5408\u524D\u540E\u6587\u786E\u8BA4\u3002"
+      };
+      oralCorrections.push(item);
+      for (const targetLookup of resolved) {
+        const target = index.get(targetLookup);
+        const rid = `oral_${item.id}_${targetLookup}`;
+        if (seen.has(rid)) continue;
+        seen.add(rid);
+        relations.push({
+          id: rid,
+          fromCard: null,
+          fromRef: ref,
+          toCard: target.key,
+          toRef: target.ref,
+          kind,
+          source: "user_oral_correction",
+          confirmed: true,
+          strength: "user-oral",
+          rangeKnown: false,
+          scopeNote: `\u7528\u6237\u539F\u8BDD\u76F4\u63A5\u6539\u53E3\uFF08\u65E0\u6B63\u5F0F\u5361\u4ECD\u6709\u6548\uFF0CM110\uFF09\uFF1A${item.text.slice(0, 140)}`,
+          effectiveAt: at,
+          effectiveAtKnown: Boolean(at),
+          effectiveAtSource: at ? "user-message" : "unknown",
+          effectiveAtLine: at ? lineNo : null,
+          recordedAt: at,
+          evidenceRef: ref,
+          evidenceLine: lineNo,
+          evidenceEndLine: lineNo,
+          evidenceLines: [lineNo],
+          evidenceSnippet: item.text,
+          subjectCard: targetLookup
+        });
+      }
+    }
+  }
+  return { oralCorrections, rejected, relations };
+}
+function deriveThreads(cards, relations, registeredThreads = [], opts = {}) {
+  const maxItems = Number(opts.maxItems) > 0 ? Number(opts.maxItems) : 25;
+  const index = cardIndexOf(cards);
+  const threads = [];
+  const usedIds = /* @__PURE__ */ new Set();
+  for (const t of registeredThreads || []) {
+    const id = String(t.id || "");
+    if (!id || usedIds.has(id)) continue;
+    usedIds.add(id);
+    threads.push({ ...t, id, source: t.source || "registered" });
+  }
+  const registeredSubjects = /* @__PURE__ */ new Set();
+  for (const t of threads) {
+    for (const it of t.items || []) {
+      const k = String(it.cardKey || "").toUpperCase();
+      if (k) registeredSubjects.add(k);
+    }
+  }
+  const bySubject = /* @__PURE__ */ new Map();
+  for (const r of relations || []) {
+    if (r.kind === "unrelated" || r.kind === "alias_of" || r.kind === "merged_into") continue;
+    if (!EFFECT_CHANGING_KINDS.has(r.kind)) continue;
+    const subject = String(r.subjectCard || r.toCard || r.toRef || "").toUpperCase();
+    if (!subject) continue;
+    if (!bySubject.has(subject)) bySubject.set(subject, []);
+    bySubject.get(subject).push(r);
+  }
+  for (const [subject, coreRels] of [...bySubject.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (registeredSubjects.has(subject)) continue;
+    const subjectCard = index.get(subject);
+    if (!subjectCard) continue;
+    const involved = /* @__PURE__ */ new Map();
+    involved.set(subject, subjectCard);
+    const rels = [];
+    const seenRel = /* @__PURE__ */ new Set();
+    const addRel = (r) => {
+      if (seenRel.has(r.id)) return;
+      seenRel.add(r.id);
+      rels.push(r);
+    };
+    for (const r of coreRels) addRel(r);
+    for (const r of relations || []) {
+      if (r.kind === "unrelated" || r.kind === "alias_of") continue;
+      const a = String(r.fromCard || r.fromRef || "").toUpperCase();
+      const b = String(r.toCard || r.toRef || "").toUpperCase();
+      if (a !== subject && b !== subject) continue;
+      addRel(r);
+      for (const k of [a, b]) {
+        if (k && k !== subject && index.has(k)) involved.set(k, index.get(k));
+      }
+    }
+    let items = [...involved.values()];
+    let partial2 = false;
+    let omittedCount = 0;
+    if (items.length > maxItems) {
+      const keep = /* @__PURE__ */ new Set([subject]);
+      for (const r of coreRels) {
+        const a = String(r.fromCard || r.fromRef || "").toUpperCase();
+        const b = String(r.toCard || r.toRef || "").toUpperCase();
+        if (a) keep.add(a);
+        if (b) keep.add(b);
+      }
+      const kept = items.filter((c) => keep.has(c.lookupKey));
+      omittedCount = items.length - kept.length;
+      partial2 = true;
+      items = kept;
+    }
+    const id = `auto-${subject.toLowerCase()}`;
+    if (usedIds.has(id)) continue;
+    usedIds.add(id);
+    const h = headerOf(subjectCard);
+    threads.push({
+      id,
+      title: `${subjectCard.title || subject} \u7684\u6CBF\u9769`,
+      source: "derived_relations",
+      status: rels.some((r) => r.kind === "contradicts") ? "conflict_unresolved" : "active",
+      subjectCard: subject,
+      aliases: [],
+      partial: partial2,
+      omittedCount,
+      items: items.map((c) => ({
+        cardKey: c.key,
+        lookupKey: c.lookupKey,
+        ref: c.ref,
+        scope: c.scope,
+        title: c.title,
+        status: c.status,
+        version: c.version,
+        address: c.address || "",
+        at: h.created || "",
+        recordedAt: recordedAtOf(c)
+      })),
+      relations: rels
+    });
+  }
+  return threads;
+}
+function activeLedgerItems(text, ref = "", baseLine = 1) {
+  const src = String(text ?? "").replace(/^\uFEFF/, "");
+  const lines = src.split(/\r\n?|\n/);
+  const open = [];
+  const ended = [];
+  const issues = [];
+  let inFence = false;
+  let cur = null;
+  const flush = () => {
+    if (!cur) return;
+    const rawStatus = String(cur.fields["\u72B6\u6001"] || "").replace(/<!--.*?-->/g, "").trim();
+    const status = (rawStatus.split(/[·\s|]/)[0] || "").trim().toLowerCase();
+    const item = {
+      workId: cur.workId,
+      title: cur.title,
+      ref: normRel(ref),
+      line: cur.line,
+      status: status || "unknown",
+      rawStatus,
+      progress: cur.fields["\u8FDB\u5C55"] || "",
+      gap: cur.fields["\u7F3A\u53E3"] || "",
+      next: cur.fields["\u4E0B\u4E00\u6B65"] || "",
+      evidence: cur.fields["\u8BC1\u636E"] || ""
+    };
+    if (OPEN_WORK_STATUSES.has(status)) open.push(item);
+    else if (ENDED_WORK_STATUSES.has(status)) ended.push(item);
+    else {
+      issues.push({
+        ...item,
+        statusValid: false,
+        reason: status ? `\u4E8B\u9879\u72B6\u6001\u300C${status}\u300D\u4E0D\u5728\u53D7\u652F\u6301\u679A\u4E3E\uFF08active/blocked/paused/done/cancelled\uFF09\u5185\uFF0C\u672A\u5F53\u4F5C\u5F53\u524D\u5DE5\u4F5C\u3002` : "\u4E8B\u9879\u7F3A\u5C11\u72B6\u6001\u884C\uFF0C\u65E0\u6CD5\u5224\u65AD\u662F\u5426\u4ECD\u5728\u8FDB\u884C\uFF0C\u672A\u5F53\u4F5C\u5F53\u524D\u5DE5\u4F5C\u3002"
+      });
+    }
+    cur = null;
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^ {0,3}(?:`{3,}|~{3,})/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const h = /^##\s+事项\s+\[([^\]]+)\]\s*·\s*(.+)$/.exec(line);
+    if (h) {
+      flush();
+      cur = { workId: h[1].trim(), title: h[2].trim(), line: baseLine + i, fields: {} };
+      continue;
+    }
+    if (/^##\s/.test(line)) {
+      flush();
+      continue;
+    }
+    if (cur) {
+      const f = /^-\s*([^：:]{1,12})[：:]\s*(.*)$/.exec(line);
+      if (f) cur.fields[f[1].trim()] = f[2].trim();
+    }
+  }
+  flush();
+  return { open, ended, issues };
+}
+
+// packages/core/src/map-engine.js
+function makeEventAddress(scope, ref, version2 = "", startLine = 1, endLine = startLine) {
+  const cleanRef = normRel(ref);
+  const ver = version2 ? `@${String(version2).slice(0, 12)}` : "";
+  const linePart = endLine && endLine !== startLine ? `#L${startLine}-L${endLine}` : `#L${startLine || 1}`;
+  return `ev:${scope}:${cleanRef}${ver}${linePart}`;
+}
+function cardKeyOfRef(ref) {
+  const base = path21.posix.basename(normRel(ref));
+  const m = /^([A-Za-z]\d+)\.md$/i.exec(base);
+  return m ? m[1].toUpperCase() : "";
+}
+function pairKey(a, b) {
+  return [String(a || "").toUpperCase(), String(b || "").toUpperCase()].sort().join("<->");
+}
+function slugThreadId(title) {
+  const base = String(title || "thread").toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  const hash = sha256Hex(title).slice(0, 8);
+  return base ? `t-${base}-${hash}` : `t-${hash}`;
+}
+function loadRegisteredNoteDocs(info, memBase, store2) {
+  const docs2 = [];
+  const gaps = [];
+  for (const reg of store2.registeredNotes || []) {
+    const clean = normRel(reg.relPath);
+    if (!clean) continue;
+    const baseDir = reg.outsideMemory === true ? info.projectRoot : memBase;
+    const abs = path21.resolve(baseDir, clean);
+    if (!isUnderReal2(baseDir, abs).ok) {
+      gaps.push(`registered_notes: ${clean}: unsafe-path`);
+      continue;
+    }
+    try {
+      const st = fs18.lstatSync(abs);
+      if (st.isSymbolicLink() || !st.isFile()) {
+        gaps.push(`registered_notes: ${clean}: link-or-nonfile`);
+        continue;
+      }
+      const text = fs18.readFileSync(abs, "utf8");
+      const version2 = sha256Hex(text).slice(0, 16);
+      const lines = text.split(/\r\n?|\n/);
+      docs2.push({
+        scope: "registered_notes",
+        ref: clean,
+        title: reg.title || path21.posix.basename(clean),
+        text,
+        version: version2,
+        startOffset: 0,
+        endOffset: text.length,
+        startLine: 1,
+        endLine: lines.length,
+        startColumn: 1,
+        mtimeMs: st.mtimeMs,
+        management: reg.management || "readonly",
+        registeredNoteId: reg.id
+      });
+    } catch (e) {
+      gaps.push(`registered_notes: ${clean}: ${e.code || "read-failed"}`);
+    }
+  }
+  return { docs: docs2, gaps };
+}
+function buildMemoryMapGraph(info, opts = {}) {
+  const memBase = memoryBaseOf(info, info.projectRoot);
+  const storeRes = readMapStore(memBase, info);
+  if (!storeRes.ok) {
+    return {
+      ok: false,
+      corrupt: storeRes.corrupt === true,
+      reason: storeRes.reason || "\u5730\u56FE\u5B58\u50A8\u8BFB\u53D6\u5931\u8D25",
+      projectRoot: info.projectRoot,
+      memoryBase: memBase,
+      projectId: info.manifest?.projectId || "",
+      version: "",
+      coverage: { complete: false, scopes: {}, files: 0, segments: 0, gaps: [], gapCount: 0 },
+      docs: [],
+      docsByRef: /* @__PURE__ */ new Map(),
+      cardsByKey: /* @__PURE__ */ new Map(),
+      relations: [],
+      incomingByKey: /* @__PURE__ */ new Map(),
+      outgoingByKey: /* @__PURE__ */ new Map(),
+      oralCorrections: [],
+      oralRejected: [],
+      threads: [],
+      aliases: /* @__PURE__ */ new Map(),
+      store: null,
+      opinions: [],
+      originConflict: null
+    };
+  }
+  const store2 = storeRes.store;
+  const opinionsRes = readOpinions(memBase);
+  if (!opinionsRes.ok) {
+    return {
+      ok: false,
+      corrupt: opinionsRes.corrupt === true,
+      reason: opinionsRes.reason || "\u610F\u89C1\u6682\u5B58\u8BFB\u53D6\u5931\u8D25",
+      projectRoot: info.projectRoot,
+      memoryBase: memBase,
+      projectId: store2.projectId || info.manifest?.projectId || "",
+      version: "",
+      coverage: { complete: false, scopes: {}, files: 0, segments: 0, gaps: [], gapCount: 0 },
+      docs: [],
+      docsByRef: /* @__PURE__ */ new Map(),
+      cardsByKey: /* @__PURE__ */ new Map(),
+      relations: [],
+      incomingByKey: /* @__PURE__ */ new Map(),
+      outgoingByKey: /* @__PURE__ */ new Map(),
+      oralCorrections: [],
+      oralRejected: [],
+      threads: [],
+      aliases: /* @__PURE__ */ new Map(),
+      store: null,
+      opinions: [],
+      originConflict: null
+    };
+  }
+  const originConflict = checkProjectOriginConflict(info.projectRoot, memBase, info);
+  const requestedScopes = Array.isArray(opts.scopes) && opts.scopes.length ? opts.scopes : [...CONTINUITY_SCOPES, ...opts.includeExternal ? ["docs", "code"] : [], ...opts.includeSessions ? ["sessions"] : []];
+  const validForInventory = requestedScopes.filter((s) => s !== "registered_notes" && s !== "audit");
+  const idx = validForInventory.length ? evidenceInventory(info, opts.agent, opts.query || "", validForInventory, opts.onProgress, opts.automatic === true) : { docs: [], version: "", coverage: { complete: true, scopes: {}, files: 0, segments: 0, gaps: [], gapCount: 0 } };
+  const noteExtra = loadRegisteredNoteDocs(info, memBase, store2);
+  const allDocs = [...idx.docs, ...noteExtra.docs];
+  const coverage = {
+    ...idx.coverage,
+    scopes: {
+      ...idx.coverage.scopes,
+      registered_notes: {
+        complete: noteExtra.gaps.length === 0,
+        files: noteExtra.docs.length,
+        segments: noteExtra.docs.length,
+        gaps: noteExtra.gaps.length
+      }
+    },
+    gaps: [...idx.coverage.gaps || [], ...noteExtra.gaps],
+    gapCount: (idx.coverage.gapCount || 0) + noteExtra.gaps.length,
+    complete: idx.coverage.complete && noteExtra.gaps.length === 0
+  };
+  const cardsByKey = /* @__PURE__ */ new Map();
+  const docsByRef = /* @__PURE__ */ new Map();
+  for (const d of allDocs) {
+    const r = normRel(d.ref);
+    if (!docsByRef.has(r)) docsByRef.set(r, []);
+    docsByRef.get(r).push(d);
+    if (["decisions", "goals", "lessons"].includes(d.scope) && !d.startOffset) {
+      const keyInfo = cardKeyInfo(r);
+      if (keyInfo) {
+        const header = parseV5Header(d.text);
+        cardsByKey.set(keyInfo.lookup, {
+          key: keyInfo.key,
+          lookupKey: keyInfo.lookup,
+          scope: d.scope,
+          ref: r,
+          version: d.version,
+          title: header.title || d.title || keyInfo.key,
+          status: header.legacy ? "legacy_active" : header.status,
+          header,
+          doc: d,
+          startLine: d.startLine || 1,
+          address: makeEventAddress(d.scope, r, d.version, d.startLine || 1, d.endLine || 1)
+        });
+      }
+    }
+  }
+  const unrelatedPairs = /* @__PURE__ */ new Set();
+  for (const rel of store2.relations || []) {
+    if (rel.active === false) continue;
+    if (rel.kind === "unrelated") {
+      unrelatedPairs.add(pairKey(rel.fromCard || rel.fromRef, rel.toCard || rel.toRef));
+    }
+  }
+  const relations = [];
+  const seenRelKey = /* @__PURE__ */ new Set();
+  const pushRelation = (r) => {
+    const pk = pairKey(r.fromCard || r.fromRef, r.toCard || r.toRef);
+    if (r.kind !== "unrelated" && unrelatedPairs.has(pk)) return;
+    const dedup = `${r.kind}|${(r.fromCard || r.fromRef || "").toUpperCase()}|${(r.toCard || r.toRef || "").toUpperCase()}|${r.fromClaim || ""}|${r.toClaim || ""}|${r.source}`;
+    if (seenRelKey.has(dedup)) return;
+    seenRelKey.add(dedup);
+    relations.push(r);
+  };
+  for (const rel of store2.relations || []) {
+    if (rel.active === false) continue;
+    pushRelation({ ...rel, confirmed: true });
+  }
+  const cardList = [...cardsByKey.values()].map((c) => ({
+    key: c.key,
+    lookupKey: c.lookupKey,
+    ref: c.ref,
+    scope: c.scope,
+    text: c.doc.text,
+    version: c.version,
+    title: c.title,
+    status: c.status,
+    header: c.header,
+    startLine: c.startLine || 1,
+    address: c.address
+  }));
+  for (const r of extractCardRelations(cardList)) pushRelation(r);
+  const userDocs = allDocs.filter((d) => d.scope === "logs" && /L4-user-messages/i.test(d.ref)).map((d) => ({ ref: normRel(d.ref), text: d.text, version: d.version, startLine: d.startLine || 1 }));
+  const oralRes = extractUserRelations(userDocs, cardList);
+  const oralCorrections = oralRes.oralCorrections;
+  const oralRejected = oralRes.rejected;
+  for (const r of oralRes.relations) pushRelation(r);
+  const incomingByKey = /* @__PURE__ */ new Map();
+  const outgoingByKey = /* @__PURE__ */ new Map();
+  const addIdx = (map, k, r) => {
+    if (!k) return;
+    const u = String(k).toUpperCase();
+    if (!map.has(u)) map.set(u, []);
+    map.get(u).push(r);
+  };
+  for (const r of relations) {
+    addIdx(outgoingByKey, r.fromCard || r.fromRef, r);
+    addIdx(incomingByKey, r.toCard || r.toRef, r);
+  }
+  const registeredThreads = (store2.threads || []).map((t) => ({
+    ...t,
+    id: t.id || slugThreadId(t.title),
+    source: "registered"
+  }));
+  const threads = deriveThreads(cardList, relations, registeredThreads, { maxItems: opts.maxThreadItems });
+  const aliases2 = /* @__PURE__ */ new Map();
+  for (const r of relations) {
+    if (r.kind === "alias_of") {
+      const target = r.toCard || r.toRef || r.toClaim || "";
+      const aliasName = r.fromClaim || r.fromCard || r.scopeNote || "";
+      if (target && aliasName) {
+        if (!aliases2.has(aliasName.toLowerCase())) aliases2.set(aliasName.toLowerCase(), []);
+        aliases2.get(aliasName.toLowerCase()).push({ target, sourceRef: r.evidenceRef, note: r.scopeNote });
+      }
+    }
+  }
+  for (const t of threads) {
+    for (const al of t.aliases || []) {
+      const nm = String(al?.name || al || "").trim().toLowerCase();
+      if (!nm) continue;
+      if (!aliases2.has(nm)) aliases2.set(nm, []);
+      aliases2.get(nm).push({ target: t.id, title: t.title, sourceRef: al.sourceRef || "" });
+    }
+  }
+  return {
+    ok: true,
+    projectRoot: info.projectRoot,
+    memoryBase: memBase,
+    projectId: store2.projectId || info.manifest?.projectId || projectOf(info.projectRoot) || "",
+    version: idx.version,
+    coverage,
+    docs: allDocs,
+    docsByRef,
+    cardsByKey,
+    relations,
+    incomingByKey,
+    outgoingByKey,
+    oralCorrections,
+    oralRejected,
+    threads,
+    aliases: aliases2,
+    store: store2,
+    opinions: opinionsRes.opinions || [],
+    originConflict
+  };
+}
+function revisionsForTarget(graph, { cardKey = "", ref = "" } = {}) {
+  const key = String(cardKey || cardKeyOfRef(ref) || "").toUpperCase();
+  const cleanRef = normRel(ref);
+  const incoming = [
+    ...key ? graph.incomingByKey.get(key) || [] : [],
+    ...cleanRef ? graph.incomingByKey.get(cleanRef.toUpperCase()) || [] : []
+  ];
+  const unique = [...new Map(incoming.map((r) => [r.id, r])).values()];
+  const confirmed = unique.filter((r) => r.confirmed === true);
+  const unconfirmed = unique.filter((r) => r.confirmed !== true);
+  const effectChanging = confirmed.filter((r) => MAP_EFFECT_CHANGING_KINDS.has(r.kind));
+  const candidates = unconfirmed.filter((r) => MAP_EFFECT_CHANGING_KINDS.has(r.kind));
+  const nonEffect = confirmed.filter((r) => !MAP_EFFECT_CHANGING_KINDS.has(r.kind) && r.kind !== "unrelated");
+  const candidateNonEffect = unconfirmed.filter((r) => !MAP_EFFECT_CHANGING_KINDS.has(r.kind) && r.kind !== "unrelated");
+  const conflicts = effectChanging.filter((r) => r.kind === "contradicts");
+  const candidateConflicts = candidates.filter((r) => r.kind === "contradicts");
+  const merges = (graph.store?.merges || []).filter((m) => !m.undoneAt && (m.mergedKeys || []).map((k) => k.toUpperCase()).includes(key));
+  return {
+    cardKey: key || null,
+    ref: cleanRef || null,
+    hasRevision: effectChanging.length > 0,
+    hasCandidate: candidates.length > 0,
+    hasConflict: conflicts.length > 0,
+    effectChanging,
+    candidates,
+    candidateConflicts,
+    nonEffect,
+    candidateNonEffect,
+    conflicts,
+    mergedInto: merges[0] || null,
+    candidateNote: "candidates \u4E3A\u672A\u6838\u5B9E\u7684\u6587\u672C\u8BC1\u636E\u5019\u9009\uFF1B\u672A\u786E\u8BA4\u524D\u4E0D\u5F97\u5224\u4E3A\u5DF2\u751F\u6548\uFF0C\u4E5F\u4E0D\u5F97\u636E\u6B64\u5224\u65E7\u5361\u5931\u6548\uFF08M23 / M24\uFF09\u3002candidateNonEffect \u4E3A\u672A\u8BC1\u5B9E\u4E14\u4E0D\u6539\u53D8\u539F\u6548\u529B\u7684\u6CBF\u7528/\u8865\u5145\uFF0C\u4EC5\u4F5C\u5173\u8054\u6CBF\u9769\u5C55\u793A\u3002"
+  };
+}
+function buildMapOverview(info, opts = {}) {
+  const graph = opts.graph || buildMemoryMapGraph(info, opts);
+  if (graph?.ok === false) return graph;
+  const memBase = graph.memoryBase;
+  const auditSummary = queryMapAudit(memBase, { limit: 15 });
+  const activeWork = [];
+  for (const c of graph.cardsByKey.values()) {
+    if (["in_progress", "blocked"].includes(c.status)) {
+      activeWork.push({ cardKey: c.key, ref: c.ref, title: c.title, status: c.status, updated: c.header?.updated || "", address: c.address });
+    }
+  }
+  const endedWork = [];
+  const workIssues = [];
+  const activeLedgerDoc = graph.docs.find((d) => d.scope === "ledger" && !d.startOffset);
+  if (activeLedgerDoc) {
+    const parsed = activeLedgerItems(activeLedgerDoc.text, activeLedgerDoc.ref, activeLedgerDoc.startLine || 1);
+    for (const it of parsed.open) {
+      activeWork.unshift({
+        workId: it.workId,
+        title: it.title,
+        ref: it.ref,
+        line: it.line,
+        status: it.status,
+        progress: it.progress,
+        gap: it.gap,
+        next: it.next,
+        evidence: it.evidence
+      });
+    }
+    for (const it of parsed.ended) endedWork.push({ ...it, note: "\u5DF2\u7ED3\u675F\u4E8B\u9879\u4E0D\u8BA1\u5165\u300C\u6B63\u5728\u505A\u4EC0\u4E48\u300D\u3002" });
+    for (const it of parsed.issues) workIssues.push(it);
+  }
+  const recentChanges = [...graph.cardsByKey.values()].sort((a, b) => (b.doc.mtimeMs || 0) - (a.doc.mtimeMs || 0)).slice(0, 12).map((c) => ({
+    cardKey: c.key,
+    ref: c.ref,
+    title: c.title,
+    status: c.status,
+    updated: c.header?.updated || new Date(c.doc.mtimeMs || 0).toISOString().slice(0, 10),
+    hasRevision: revisionsForTarget(graph, { cardKey: c.key }).hasRevision,
+    hasCandidate: revisionsForTarget(graph, { cardKey: c.key }).hasCandidate,
+    address: c.address
+  }));
+  const typeDistribution = Object.entries(graph.coverage.scopes || {}).map(([scope, st]) => ({
+    scope,
+    files: st.files || 0,
+    segments: st.segments || 0,
+    complete: st.complete !== false,
+    gaps: st.gaps || 0
+  }));
+  const openOpinions = graph.opinions.filter((o) => o.status === "open");
+  return {
+    ok: true,
+    projectId: graph.projectId,
+    projectRoot: graph.projectRoot,
+    memoryRoot: info.memoryRoot || "",
+    originConflict: graph.originConflict?.conflict ? graph.originConflict : null,
+    activeWork: activeWork.slice(0, 15),
+    endedWork: endedWork.slice(0, 15),
+    workIssues: workIssues.slice(0, 15),
+    recentChanges,
+    typeDistribution,
+    coverage: {
+      complete: graph.coverage.complete,
+      files: graph.coverage.files,
+      segments: graph.coverage.segments,
+      gapCount: graph.coverage.gapCount,
+      gaps: graph.coverage.gaps.slice(0, 30)
+    },
+    counts: {
+      cards: graph.cardsByKey.size,
+      threads: graph.threads.length,
+      relations: graph.relations.length,
+      confirmedRelations: graph.relations.filter((r) => r.confirmed).length,
+      oralCorrections: graph.oralCorrections.length,
+      registeredNotes: (graph.store?.registeredNotes || []).length,
+      openOpinions: openOpinions.length,
+      totalOpinions: graph.opinions.length,
+      auditRecords: auditSummary.total
+    },
+    curation: {
+      status: graph.store?.curation?.status || "not_started",
+      processed: (graph.store?.curation?.processedKeys || []).length,
+      totalManageable: graph.store?.curation?.totalManageable || 0,
+      flaggedQuestions: (graph.store?.curation?.flaggedQuestions || []).length,
+      staleAfterExternalEdit: (graph.store?.curation?.staleAfterExternalEdit || []).length
+    },
+    // 主线不再截断（离线页与总览必须能对得上）；需要细节时传 includeThreadDetails
+    threads: graph.threads.map((t) => ({
+      id: t.id,
+      title: t.title,
+      source: t.source,
+      status: t.status || "active",
+      subjectCard: t.subjectCard || null,
+      partial: t.partial === true,
+      omittedCount: t.omittedCount || 0,
+      itemCount: (t.items || []).length,
+      relationCount: (t.relations || []).length,
+      aliases: t.aliases || [],
+      ...opts.includeThreadDetails === true ? { items: t.items || [], relations: t.relations || [] } : {}
+    })),
+    openOpinionsSummary: openOpinions.slice(0, 10).map((o) => ({
+      id: o.id,
+      targetCard: o.targetCard,
+      targetRef: o.targetRef,
+      text: o.text.slice(0, 140),
+      createdAt: o.createdAt,
+      sourceSurface: o.sourceSurface
+    })),
+    auditPartition: {
+      total: auditSummary.total,
+      recent: auditSummary.records.slice(0, 5),
+      note: "\u8FD0\u884C\u4E0E\u5BA1\u8BA1\u72EC\u7ACB\u5206\u533A\uFF0C\u53EF\u67E5\u4F46\u4E0D\u518D\u6B21\u89E6\u53D1\u5BA1\u8BA1\uFF08M11 / M104\uFF09\u3002"
+    }
+  };
+}
+
+// packages/core/src/map-delivery.js
+function renderOpeningMapOverview(info) {
+  try {
+    const ov = buildMapOverview(info, { scopes: ["decisions", "goals", "lessons", "ledger", "journal", "principles", "state", "archive", "stash", "handoff", "extensions", "logs", "capsules"] });
+    if (!ov || ov.ok === false) return "";
+    const typeLine = (ov.typeDistribution || []).filter((t) => t.files > 0 || !t.complete).map((t) => `${t.scope}:${t.files}${t.complete ? "" : `(\u7F3A${t.gaps})`}`).join(" \xB7 ");
+    const threadLines = (ov.threads || []).slice(0, 6).map((t) => `  - ${t.title}\uFF08\`${t.id}\` \xB7 ${t.itemCount} \u9879/${t.relationCount} \u5173\u7CFB${t.status === "conflict_unresolved" ? " \xB7 \u26A0\uFE0F\u51B2\u7A81\u672A\u51B3" : ""}\uFF09`);
+    const lines = [
+      "### \u5927\u8BB0\u5FC6\u5730\u56FE \xB7 \u5168\u8C8C\u5165\u53E3\uFF08M18 \xB7 STATE \u7ED9\u505C\u70B9\uFF0C\u5730\u56FE\u7ED9\u6765\u8DEF\uFF09",
+      `- \u8986\u76D6\uFF1A${ov.coverage?.complete ? "\u5B8C\u6574" : `\u5B58\u5728 ${ov.coverage?.gapCount ?? 0} \u5904\u7F3A\u53E3\uFF08\u4E0D\u80FD\u636E\u6B64\u65AD\u8A00\u65E0\u8BB0\u5F55\uFF09`} \xB7 \u7C7B\u578B\uFF1A${typeLine || "\u6682\u65E0"}`,
+      `- \u8BED\u4E49\u6574\u7406\u8FDB\u5EA6\uFF1A${ov.curation?.processed ?? 0}/${ov.curation?.totalManageable ?? 0}\uFF08\u5DF2\u6536\u5F55\u539F\u4EF6\u5747\u53EF\u76F4\u67E5\uFF1B\u6574\u7406\u8FDB\u5EA6\u89C1 M48\uFF09${ov.counts?.openOpinions ? ` \xB7 \u9879\u76EE\u610F\u89C1\u6682\u5B58\uFF1A${ov.counts.openOpinions} \u6761\uFF08\u7528\u6237\u4E0D\u95EE\u4E0D\u4E3B\u52A8\u63D0\uFF09` : ""}`,
+      ...ov.originConflict ? [`- \u26A0\uFE0F \u540C\u9879\u76EE\u6807\u8BC6\u591A\u76EE\u5F55\u63D0\u9192\uFF08M98a\uFF09\uFF1A${ov.originConflict.prompt}`] : [],
+      ...threadLines.length ? ["- \u95EE\u9898\u6F14\u53D8\u4E3B\u7EBF\u8F6E\u5ED3\uFF1A", ...threadLines] : [],
+      '- \u6309\u9700\u64CD\u4F5C\uFF1A`ledger_map({op:"query"|"expand"|"overview"})`\uFF1B\u4EC5\u5728\u7528\u6237\u95EE\u8D77\u610F\u89C1\u65F6\u67E5 `ledger_opinions({op:"list"})`\u3002'
+    ];
+    return lines.join("\n");
+  } catch {
+    return "";
+  }
+}
+function renderPostCompactMapNote(info, { priorStopPoint = "", priorStopAt = "", latestUserReply = "", latestReplyAt = "", modelChanged = false } = {}) {
+  const lines = ["### \u538B\u540E\u73B0\u573A\u4E0E\u5927\u8BB0\u5FC6\u5730\u56FE\u5165\u53E3\uFF08M19 / M73 / M75\uFF09"];
+  if (priorStopPoint || latestUserReply) {
+    lines.push(`- \u4E0A\u8F6E\u505C\u70B9${priorStopAt ? `\uFF08${priorStopAt}\uFF09` : ""}\uFF1A${priorStopPoint || "\u89C1 STATE.md"}`);
+    if (latestUserReply) {
+      lines.push(`- \u6700\u65B0\u7528\u6237\u539F\u8BDD${latestReplyAt ? `\uFF08${latestReplyAt}\uFF09` : ""}\uFF1A${String(latestUserReply).slice(0, 260)}`);
+      lines.push("  \uFF08\u4E0A\u8F6E\u505C\u70B9\u4E0E\u6700\u65B0\u7B54\u590D\u5E76\u6392\u5C55\u793A\uFF0C\u8BF7\u5148\u6838\u5BF9\u65F6\u95F4\u5DEE\uFF0C\u518D\u7EE7\u7EED\u63A8\u8FDB\u3002\uFF09");
+    }
+  }
+  if (modelChanged) {
+    lines.push("- \u672C\u6B65\u68C0\u6D4B\u5230\u6A21\u578B/\u7AEF\u5DF2\u66F4\u6362\uFF1A\u6B64\u524D\u6295\u9012\u8FC7\u7684\u6750\u6599**\u53EF\u89C1\u6027\u672A\u77E5**\uFF0C\u6309 M94 \u5148\u7ED9\u77ED\u5165\u53E3\uFF0C\u9700\u8981\u65F6\u518D\u53D6\u539F\u6587\u3002");
+  }
+  lines.push('- \u5168\u56FE\u4E0E\u8FDE\u7EED\u539F\u8BA8\u8BBA\u7FFB\u9875\uFF1A`ledger_map({op:"overview"})` / `ledger_map({op:"expand", address:"ev:..."})`\u3002');
+  return lines.join("\n");
+}
+
+// packages/core/src/memory-map.js
+function resolveContext(projectRoot) {
+  if (!projectRoot || typeof projectRoot !== "string") {
+    throw new Error("\u8BF7\u5148\u9009\u62E9\u9879\u76EE\uFF08\u7F3A\u5C11 projectRoot\uFF09\u3002");
+  }
+  const manifest = readManifest(projectRoot);
+  if (!manifest) throw new Error("\u8BE5\u9879\u76EE\u5C1A\u672A\u521D\u59CB\u5316\u53F0\u8D26\u6E05\u5355\u3002");
+  const paths = resolveProjectPaths(projectRoot, manifest);
+  const memBase = paths.memoryRoot;
+  if (!isUnderReal2(paths.projectRoot, memBase)) {
+    throw new Error("\u5B89\u5168\u62D2\u7EDD\uFF1A\u8BB0\u5FC6\u76EE\u5F55\u4E0D\u5728\u9879\u76EE\u5185\u3002");
+  }
+  return {
+    manifest,
+    paths,
+    memBase,
+    info: {
+      manifest,
+      projectRoot: paths.projectRoot,
+      memoryBase: memBase,
+      decisionsDir: manifest.decisionsDir,
+      goalsDir: manifest.goalsDir,
+      lessonsDir: manifest.lessonsDir,
+      logDir: manifest.logDir,
+      archiveDir: manifest.archiveDir
+    }
+  };
+}
+function buildCoreProjectInfo(projectRoot) {
+  const ctx = resolveContext(projectRoot);
+  const m = ctx.manifest;
+  return {
+    manifest: m,
+    projectRoot: ctx.paths.projectRoot,
+    memoryBase: ctx.memBase,
+    activeRel: m.active || "LEDGER.md",
+    journalRel: m.journal || "JOURNAL.md",
+    principlesRel: m.principles || "PRINCIPLES.md",
+    decisionsDir: m.decisionsDir || "",
+    decisionsRel: m.decisions || "",
+    goalsDir: m.goalsDir || "",
+    goalsRel: m.goals || "",
+    lessonsDir: m.lessonsDir || "",
+    lessonsRel: m.lessons || "",
+    logRel: m.logDir || "_ledger-log",
+    archiveRel: m.archiveDir || "_ledger-archive",
+    maxActiveLines: Number(m.maxActiveLines) || 350,
+    extensions: m.extensions || {},
+    ctx
+  };
+}
+function renderOpeningMapNoteForProject(projectRoot) {
+  try {
+    const info = buildCoreProjectInfo(projectRoot);
+    return renderOpeningMapOverview(info);
+  } catch {
+    return null;
+  }
+}
+function renderPostCompactMapNoteForProject(projectRoot, opts = {}) {
+  try {
+    const info = buildCoreProjectInfo(projectRoot);
+    return renderPostCompactMapNote(info, opts);
+  } catch {
+    return null;
+  }
+}
+
+// packages/core/src/file-anchor.js
+import fs19 from "node:fs";
+import path22 from "node:path";
 var FILE_ANCHOR_WEIGHTS = {
   firsthand: 3,
   recency: 2,
@@ -11684,8 +14367,8 @@ function scanMemorySurface(projectRoot) {
     { area: "extensions", dir: paths.extensionsDir },
     { area: "stash", dir: paths.stashDir },
     { area: "archive", dir: paths.archiveDir },
-    { area: "docs", dir: path15.join(paths.projectRoot, "docs") }
-  ].filter((r) => r.dir && fs12.existsSync(r.dir));
+    { area: "docs", dir: path22.join(paths.projectRoot, "docs") }
+  ].filter((r) => r.dir && fs19.existsSync(r.dir));
   const files = [];
   const areaCount = /* @__PURE__ */ new Map();
   function walk(dir, area, depth = 0) {
@@ -11693,7 +14376,7 @@ function scanMemorySurface(projectRoot) {
     if ((areaCount.get(area) || 0) >= budget || depth > 5) return;
     let entries;
     try {
-      entries = fs12.readdirSync(dir, { withFileTypes: true });
+      entries = fs19.readdirSync(dir, { withFileTypes: true });
     } catch {
       return;
     }
@@ -11701,26 +14384,26 @@ function scanMemorySurface(projectRoot) {
     for (const ent of entries) {
       if ((areaCount.get(area) || 0) >= budget) break;
       if (ent.name.startsWith(".") || ent.name === "node_modules") continue;
-      const full = path15.join(dir, ent.name);
+      const full = path22.join(dir, ent.name);
       if (ent.isDirectory()) {
         walk(full, area, depth + 1);
       } else if (ent.isFile() && /\.(md|txt)$/i.test(ent.name) && !ent.name.startsWith("_INDEX") && ent.name.toUpperCase() !== "INDEX.MD") {
         try {
-          const stat = fs12.statSync(full);
-          if (stat.size > 2 * 1024 * 1024) continue;
+          const stat2 = fs19.statSync(full);
+          if (stat2.size > 2 * 1024 * 1024) continue;
           const isCard = area === "decisions" || area === "lessons" || area === "goals";
           const text = isCard ? readLocalCard(full, { manifest }, area) : readTextSafe(full);
           if (text == null) continue;
           const v5 = isCard ? parseV5Header(text) : null;
           if (v5 && !v5StatusSpecOf(v5.status).inRegularMap) continue;
-          const relPath = path15.relative(paths.projectRoot, full).replace(/\\/g, "/");
+          const relPath = path22.relative(paths.projectRoot, full).replace(/\\/g, "/");
           files.push({
             area,
             name: ent.name,
             relPath,
             absPath: full,
-            bytes: stat.size,
-            mtimeMs: stat.mtimeMs,
+            bytes: stat2.size,
+            mtimeMs: stat2.mtimeMs,
             text,
             ...v5?.isV5 ? { v5 } : {}
           });
@@ -11761,7 +14444,7 @@ function anchorFiles(projectRoot, { focusFiles = [], limit = 12, items: preScann
   for (const dk of dimKeys) {
     rankMap[dk] = ranksOf(rawDims.map((d) => d[dk]));
   }
-  const focusNames = (focusFiles || []).map((f) => path15.basename(String(f || "")).toLowerCase()).filter(Boolean);
+  const focusNames = (focusFiles || []).map((f) => path22.basename(String(f || "")).toLowerCase()).filter(Boolean);
   const ranked = items.map((f, idx) => {
     let weightedSum = 0;
     let weightTotal = 0;
@@ -11840,7 +14523,9 @@ var MEMORY_QUERY_TOOLS = /* @__PURE__ */ new Set([
   "ledger_extension",
   "ledger_goals",
   "ledger_lessons",
-  "ledger_status"
+  "ledger_status",
+  "ledger_map",
+  "ledger_opinions"
 ]);
 var EPILOGUE_TRIGGERS = {
   correction: {
@@ -11919,7 +14604,7 @@ ${tips}`;
 }
 
 // packages/core/src/tail-focus.js
-import fs13 from "node:fs";
+import fs20 from "node:fs";
 var TAIL_RATIO = 0.16;
 var TAIL_BUDGET_RATIO = 0.48;
 var SHORT_CONTINUE_RE = /^(?:继续(?:工作|推进|干活|吧|修|开发)?|开工(?:吧|了)?|开始(?:吧)?|好的?|可以|行|没问题|照办|按你说的(?:做|修|改|推进)?|下一步|接着(?:做|干|推进)?|go|ok|yes|continue|proceed|done)[。！!,.，\s]*$/i;
@@ -11954,12 +14639,12 @@ function isCheckpointEvent(ev) {
   return tp === "CHECKPOINT" || tp.includes("COMPACT") || ev.source === "SYSTEM" && String(ev.content || "").includes("Conversation compacted");
 }
 function extractCycleTailFocus(transcriptPath, { justCompacted = false, nowMs = Date.now(), tailRatio = TAIL_RATIO, touchedFiles = [] } = {}) {
-  if (!transcriptPath || !fs13.existsSync(transcriptPath)) {
+  if (!transcriptPath || !fs20.existsSync(transcriptPath)) {
     return { available: false, substantiveRequests: [], tailUserRequests: [], recentFiles: touchedFiles.slice(-8) };
   }
   let raw = "";
   try {
-    raw = fs13.readFileSync(transcriptPath, "utf8");
+    raw = fs20.readFileSync(transcriptPath, "utf8");
   } catch {
     return { available: false, substantiveRequests: [], tailUserRequests: [], recentFiles: touchedFiles.slice(-8) };
   }
@@ -12179,15 +14864,15 @@ function detectStaleLedgerBanners(activeContent, { latestActivityMs = 0, nowMs =
 }
 
 // packages/core/src/compactor.js
-import fs14 from "node:fs";
-import path16 from "node:path";
-import { randomUUID } from "node:crypto";
+import fs21 from "node:fs";
+import path23 from "node:path";
+import { randomUUID as randomUUID3 } from "node:crypto";
 var CAPSULE_DIR_NAME = "capsules";
 function shadowedStorePath() {
-  return path16.join(getPluginDataDir(), "shadowed.json");
+  return path23.join(getPluginDataDir(), "shadowed.json");
 }
 function cycleStorePath() {
-  return path16.join(getPluginDataDir(), "compaction-cycles.json");
+  return path23.join(getPluginDataDir(), "compaction-cycles.json");
 }
 function capsuleDirRel(manifest, now = /* @__PURE__ */ new Date()) {
   if (!manifest) return null;
@@ -12196,9 +14881,9 @@ function capsuleDirRel(manifest, now = /* @__PURE__ */ new Date()) {
   return `${logRel}/${period}/${CAPSULE_DIR_NAME}`;
 }
 function loadCycleState(conversationId) {
-  const store = readJsonSafe(cycleStorePath(), { bySession: {} });
+  const store2 = readJsonSafe(cycleStorePath(), { bySession: {} });
   const key = String(conversationId || "default");
-  return store.bySession?.[key] || {
+  return store2.bySession?.[key] || {
     conversationId: key,
     lastCompactCycleAt: 0,
     lastPreSolidifyAt: 0,
@@ -12211,13 +14896,13 @@ function loadCycleState(conversationId) {
   };
 }
 function saveCycleState(conversationId, patch) {
-  const store = readJsonSafe(cycleStorePath(), { bySession: {} });
+  const store2 = readJsonSafe(cycleStorePath(), { bySession: {} });
   const key = String(conversationId || "default");
   const cur = loadCycleState(key);
   const next = { ...cur, ...patch, conversationId: key };
-  store.bySession = store.bySession || {};
-  store.bySession[key] = next;
-  writeJsonAtomic(cycleStorePath(), store);
+  store2.bySession = store2.bySession || {};
+  store2.bySession[key] = next;
+  writeJsonAtomic(cycleStorePath(), store2);
   return next;
 }
 function markCycleEvent(conversationId, kind, atMs = Date.now()) {
@@ -12283,7 +14968,7 @@ function persistCapsuleArtifact(projectRoot, conversationId, {
   const settings = resolveEffectiveSettings(manifest, null, platform);
   const dirRel = capsuleDirRel(manifest, now);
   if (!dirRel) return { ok: false, skipped: "no_log_dir" };
-  const absDir = path16.join(paths.memoryRoot, dirRel);
+  const absDir = path23.join(paths.memoryRoot, dirRel);
   if (!isUnderReal(paths.memoryRoot, absDir)) {
     throw new Error(`\u5B89\u5168\u62D2\u7EDD\uFF1A\u80F6\u56CA\u843D\u76D8\u76EE\u5F55\u8D8A\u754C (${dirRel})`);
   }
@@ -12291,10 +14976,10 @@ function persistCapsuleArtifact(projectRoot, conversationId, {
   const timeStr = formatLocalTime(now, true);
   const stampFile = timeStr.replace(/[: ]/g, "-").replace(/-(\d{2})-(\d{2})-(\d{2})$/, "-$1$2$3");
   const shortSid = String(conversationId || "local").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 8) || "local";
-  const fileName = `${stampFile}-${shortSid}-${randomUUID()}.md`;
-  const absPath = path16.join(absDir, fileName);
+  const fileName = `${stampFile}-${shortSid}-${randomUUID3()}.md`;
+  const absPath = path23.join(absDir, fileName);
   const capRelInMem = `${dirRel}/${fileName}`;
-  const capRelFromProj = path16.relative(paths.projectRoot, absPath).replace(/\\/g, "/");
+  const capRelFromProj = path23.relative(paths.projectRoot, absPath).replace(/\\/g, "/");
   const cap = loadCapsule(conversationId);
   const keeps = getTriageKeep(conversationId);
   const handoff = getLatestHandoff(projectRoot);
@@ -12361,7 +15046,7 @@ function persistCapsuleArtifact(projectRoot, conversationId, {
   lines.push(`- \u5386\u6B21\u9010\u5B57\u80F6\u56CA\u76EE\u5F55\uFF1A\`${absDir}\``);
   if (handoff) lines.push(`- \u6700\u65B0\u4EA4\u63A5\u5355\uFF1A\`${handoff.absPath}\``);
   const officialPath = transcriptPath || cap.transcriptPath || resolveTranscriptPath(conversationId);
-  if (officialPath && fs14.existsSync(officialPath)) lines.push(`- \u5BBF\u4E3B\u4F1A\u8BDD\u539F\u4EF6\uFF1A\`${officialPath}\``);
+  if (officialPath && fs21.existsSync(officialPath)) lines.push(`- \u5BBF\u4E3B\u4F1A\u8BDD\u539F\u4EF6\uFF1A\`${officialPath}\``);
   lines.push("");
   const body = lines.join("\n");
   const finalRaw = settings.autoStampFingerprint && manifest.projectId ? stampFingerprint(body, { kind: "capsule", project: manifest.projectId, key: capRelInMem, brand: fingerprintBrandOf(manifest) }) : body;
@@ -12399,8 +15084,8 @@ function readShadowedStore() {
 }
 function getShadowedSegments(conversationId) {
   if (!conversationId) return [];
-  const store = readShadowedStore();
-  const arr = store.bySession?.[String(conversationId)];
+  const store2 = readShadowedStore();
+  const arr = store2.bySession?.[String(conversationId)];
   return Array.isArray(arr) ? arr : [];
 }
 function recordShadowedSegment({
@@ -12416,9 +15101,9 @@ function recordShadowedSegment({
 }) {
   if (!conversationId) return null;
   const key = String(conversationId);
-  const store = readShadowedStore();
-  store.bySession = store.bySession || {};
-  const list = Array.isArray(store.bySession[key]) ? [...store.bySession[key]] : [];
+  const store2 = readShadowedStore();
+  store2.bySession = store2.bySession || {};
+  const list = Array.isArray(store2.bySession[key]) ? [...store2.bySession[key]] : [];
   const lo = Math.min(Number(startSeq) || 0, Number(endSeq) || 0);
   const hi = Math.max(Number(startSeq) || 0, Number(endSeq) || 0);
   const sumSeq = summarySeq != null && Number.isFinite(Number(summarySeq)) ? Number(summarySeq) : hi;
@@ -12435,8 +15120,8 @@ function recordShadowedSegment({
     ...capRel ? { capRel } : {}
   };
   list.push(rec);
-  store.bySession[key] = list;
-  writeJsonAtomic(shadowedStorePath(), store);
+  store2.bySession[key] = list;
+  writeJsonAtomic(shadowedStorePath(), store2);
   return rec;
 }
 function renderShadowedIndex(conversationId, { transcriptPath = null, maxShown = 12, compact = false } = {}) {
@@ -12467,7 +15152,7 @@ function renderShadowedIndex(conversationId, { transcriptPath = null, maxShown =
     );
   }
   const officialPath = transcriptPath || resolveTranscriptPath(conversationId);
-  if (officialPath && fs14.existsSync(officialPath)) {
+  if (officialPath && fs21.existsSync(officialPath)) {
     lines.push(`> \u2605 **\u5B98\u65B9\u4F1A\u8BDD\u539F\u4EF6**\uFF08\u6700\u540E\u56DE\u6EAF\u5E95\u724C\uFF09\uFF1A\`${officialPath}\``);
   }
   return lines.join("\n");
@@ -12577,7 +15262,7 @@ function runHighFidelityCompaction({
   });
   const capsulePreview = renderCapsuleText(cid, settings);
   const compactFocusBrief = [
-    `\u8BF7\u4FDD\u7559\u5F53\u524D\u9879\u76EE\uFF08${projectRoot ? path16.basename(projectRoot) : "\u672A\u9501\u5B9A"}\uFF09\u7684\u6838\u5FC3\u72B6\u6001\u4E0E\u4EE5\u4E0B\u7EA6\u675F\uFF1A`,
+    `\u8BF7\u4FDD\u7559\u5F53\u524D\u9879\u76EE\uFF08${projectRoot ? path23.basename(projectRoot) : "\u672A\u9501\u5B9A"}\uFF09\u7684\u6838\u5FC3\u72B6\u6001\u4E0E\u4EE5\u4E0B\u7EA6\u675F\uFF1A`,
     ...keeps.length > 0 ? keeps.slice(0, 8).map((k) => `- ${k}`) : ["- \u4FDD\u7559\u672A\u5B8C\u6210\u7684\u4EFB\u52A1\u5217\u8868\u3001\u5173\u952E\u6587\u4EF6\u8DEF\u5F84\u4E0E\u7528\u6237\u65E2\u5B9A\u7EA6\u675F"],
     capsuleArtifact.ok ? `- \u538B\u7F29\u524D\u9010\u5B57\u539F\u4EF6\u5DF2\u843D\u76D8\uFF1A${capsuleArtifact.capRelFromProj}` : ""
   ].filter(Boolean).join("\n");
@@ -12603,11 +15288,11 @@ function runHighFidelityCompaction({
 }
 
 // packages/core/src/injection.js
-import path21 from "node:path";
+import path28 from "node:path";
 
 // packages/core/src/capabilities.js
-import fs15 from "node:fs";
-import path17 from "node:path";
+import fs22 from "node:fs";
+import path24 from "node:path";
 function renderUnenabledCapabilitiesAndUpgrade(projectRoot, manifest) {
   if (!manifest) return "";
   if (manifest.protocolDeclined === true || manifest.upgradeDeclined === true) {
@@ -12629,14 +15314,14 @@ function renderUnenabledCapabilitiesAndUpgrade(projectRoot, manifest) {
     tips.push(`V${protoVer} \u53EF\u7EE7\u7EED\u539F\u5730\u4F7F\u7528\uFF0C\u4E0D\u81EA\u52A8\u8FC1\u79FB\u3002\u4EC5\u7ECF\u4F7F\u7528\u8005\u786E\u8BA4\u5347\u7EA7\u540E\uFF0C\u518D\u7528 \`ledger_migrate({op:"v5"})\` \u5206\u6279\u8865\u9F50 11 \u6001\u62AC\u5934\uFF08\u65E0\u5F85\u8865\u5361\u65F6\u76F4\u63A5\u5347\u7EA7\uFF09\u3002`);
   }
   const unenabled = [];
-  if (!paths.goalsDir || !fs15.existsSync(paths.goalsDir)) {
+  if (!paths.goalsDir || !fs22.existsSync(paths.goalsDir)) {
     unenabled.push("\u76EE\u6807\u6811\uFF08`goals/`\uFF0C\u53EF\u8C03 `ledger_goals` \u542F\u7528\uFF09");
   }
-  if (!paths.lessonsDir || !fs15.existsSync(paths.lessonsDir)) {
+  if (!paths.lessonsDir || !fs22.existsSync(paths.lessonsDir)) {
     unenabled.push("\u7ECF\u9A8C\u6559\u8BAD\u5E93\uFF08`lessons/`\uFF0C\u53EF\u8C03 `ledger_lessons` \u542F\u7528\uFF09");
   }
-  const extReg = path17.join(paths.extensionsDir, "registry.json");
-  if (!fs15.existsSync(extReg)) {
+  const extReg = path24.join(paths.extensionsDir, "registry.json");
+  if (!fs22.existsSync(extReg)) {
     unenabled.push("\u81EA\u5B9A\u4E49\u6269\u5C55\u8BB0\u5FC6\uFF08`extensions/`\uFF0C\u53EF\u8C03 `ledger_extension` \u6302\u8F7D 6 \u79CD\u6A21\u5F0F\uFF09");
   }
   if (unenabled.length > 0) {
@@ -12651,11 +15336,11 @@ function renderUnenabledCapabilitiesAndUpgrade(projectRoot, manifest) {
 }
 
 // packages/core/src/v5-bridge.js
-import path19 from "node:path";
+import path26 from "node:path";
 
 // packages/core/src/v5-state.js
-import fs16 from "node:fs";
-import path18 from "node:path";
+import fs23 from "node:fs";
+import path25 from "node:path";
 import { execFileSync } from "node:child_process";
 var V5_STATE_MD_REL = "STATE.md";
 var V5_STATE_JSON_REL = "_v5-state-sessions.json";
@@ -12689,16 +15374,16 @@ function v5ActiveWorkCards(memBase, info) {
   ];
   for (const d of dirs) {
     if (typeof d.dirRel !== "string" || d.dirRel === "") continue;
-    const dirAbs = path18.resolve(memBase, d.dirRel);
-    if (!isUnderReal2(memBase, dirAbs).ok || !fs16.existsSync(dirAbs)) continue;
+    const dirAbs = path25.resolve(memBase, d.dirRel);
+    if (!isUnderReal2(memBase, dirAbs).ok || !fs23.existsSync(dirAbs)) continue;
     let names = [];
     try {
-      names = fs16.readdirSync(dirAbs).filter((f) => f.endsWith(".md") && !/^(?:INDEX|README|SECURITY)\.md$/i.test(f)).sort().reverse().slice(0, 200);
+      names = fs23.readdirSync(dirAbs).filter((f) => f.endsWith(".md") && !/^(?:INDEX|README|SECURITY)\.md$/i.test(f)).sort().reverse().slice(0, 200);
     } catch {
       continue;
     }
     for (const fileName of names) {
-      const abs = path18.join(dirAbs, fileName);
+      const abs = path25.join(dirAbs, fileName);
       if (!isUnderReal2(memBase, abs).ok) continue;
       const txt = readLocalCard(abs, info, d.kind + "s");
       if (txt === void 0) continue;
@@ -12718,17 +15403,17 @@ function v5ActiveWorkCards(memBase, info) {
 }
 function v5LatestL1Line(memBase, info) {
   const logRel = info?.logRel || "_ledger-log";
-  const logAbs = path18.resolve(memBase, logRel);
-  if (!isUnderReal2(memBase, logAbs).ok || !fs16.existsSync(logAbs)) return "";
+  const logAbs = path25.resolve(memBase, logRel);
+  if (!isUnderReal2(memBase, logAbs).ok || !fs23.existsSync(logAbs)) return "";
   try {
-    const months = fs16.readdirSync(logAbs).filter((d) => /^\d{4}-\d{2}$/.test(d)).sort().reverse();
+    const months = fs23.readdirSync(logAbs).filter((d) => /^\d{4}-\d{2}$/.test(d)).sort().reverse();
     for (const m of months) {
-      const mAbs = path18.join(logAbs, m);
+      const mAbs = path25.join(logAbs, m);
       if (!isUnderReal2(memBase, mAbs).ok) continue;
-      const weeks = fs16.readdirSync(mAbs).filter((d) => /^week\d+$/i.test(d)).sort((a, b) => Number(b.slice(4)) - Number(a.slice(4)));
+      const weeks = fs23.readdirSync(mAbs).filter((d) => /^week\d+$/i.test(d)).sort((a, b) => Number(b.slice(4)) - Number(a.slice(4)));
       for (const w of weeks) {
-        const fAbs = path18.join(mAbs, w, "L1-turns.md");
-        if (!fs16.existsSync(fAbs) || !isUnderReal2(memBase, fAbs).ok) continue;
+        const fAbs = path25.join(mAbs, w, "L1-turns.md");
+        if (!fs23.existsSync(fAbs) || !isUnderReal2(memBase, fAbs).ok) continue;
         const txt = readTextSafe2(fAbs) ?? "";
         const lines = txt.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith("- "));
         if (lines.length > 0) return lines[lines.length - 1].slice(0, 200);
@@ -12739,11 +15424,11 @@ function v5LatestL1Line(memBase, info) {
   return "";
 }
 function readV5HotSessions(memBase, strict = false) {
-  const abs = path18.join(memBase, V5_STATE_JSON_REL);
+  const abs = path25.join(memBase, V5_STATE_JSON_REL);
   const invalid = strict ? void 0 : [];
   if (!isUnderReal2(memBase, abs).ok) return invalid;
   try {
-    const j = JSON.parse(fs16.readFileSync(abs, "utf8"));
+    const j = JSON.parse(fs23.readFileSync(abs, "utf8"));
     if (!Array.isArray(j?.sessions)) return invalid;
     const rows = j.sessions.filter((s) => typeof s?.sessionId === "string" && s.sessionId);
     if (strict && rows.length !== j.sessions.length) return invalid;
@@ -12815,7 +15500,7 @@ function refreshV5StateFile(projectRoot, memBase, info, opts = {}) {
   const md = `${lines.join("\n")}
 `;
   ensureDir(memBase);
-  const abs = path18.join(memBase, V5_STATE_MD_REL);
+  const abs = path25.join(memBase, V5_STATE_MD_REL);
   const wr = writeFileAtomic2(abs, md);
   return { ok: wr.ok === true, relPath: V5_STATE_MD_REL, text: md, overview, sessions };
 }
@@ -12840,6 +15525,10 @@ ${hot.join("\n")}` : "";
   return title + clip2(res.overview, 1200 - title.length - tail.length) + tail;
 }
 
+// packages/core/src/work-items.js
+var idPattern = "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$";
+var idRe = new RegExp(idPattern);
+
 // packages/core/src/v5-bridge.js
 function v5Context(projectRoot) {
   if (!projectRoot) return null;
@@ -12849,8 +15538,8 @@ function v5Context(projectRoot) {
   const memBase = paths.memoryRoot;
   if (resolveRealSafe(memBase) === paths.projectRoot || !isUnderReal(paths.projectRoot, memBase)) return null;
   for (const name of ["STATE.md", "_v5-state-sessions.json", "_v5-work-meter.json", "_v5-upgrade-progress.json"]) {
-    const check2 = refuseMemoryRoleCollision(memBase, manifest, "v5-sidecar", path19.join(memBase, name), { writing: true });
-    if (!check2.ok) return null;
+    const check3 = refuseMemoryRoleCollision(memBase, manifest, "v5-sidecar", path26.join(memBase, name), { writing: true });
+    if (!check3.ok) return null;
   }
   const active = readCoreDocument(projectRoot);
   return { memBase, info: {
@@ -12868,8 +15557,7 @@ function v5Context(projectRoot) {
 }
 
 // packages/core/src/v5-recall.js
-import fs17 from "node:fs";
-import path20 from "node:path";
+import path27 from "node:path";
 
 // packages/core/src/v5-tokens.js
 function tokenize(text) {
@@ -12901,7 +15589,7 @@ function anchorsOf(text) {
 // packages/core/src/v5-recall.js
 var V5_RECALL_MAX_DECISIONS = 3;
 var V5_RECALL_MAX_LESSONS = 2;
-var V5_MAX_CARDS_PER_AREA = 600;
+var cardHeads = /* @__PURE__ */ new WeakMap();
 var _v5ZhSegmenter;
 function v5SegmentWords(text) {
   const out = new Set(tokenize(text));
@@ -12923,43 +15611,25 @@ function v5SegmentWords(text) {
 function scanV5CardsForRecall(memBase, info) {
   const cards = [];
   if (typeof memBase !== "string" || memBase === "") return cards;
-  const areas = [
-    { kind: "decisions", dirRel: info?.decisionsDir },
-    { kind: "lessons", dirRel: info?.lessonsDir },
-    { kind: "goals", dirRel: info?.goalsDir }
-  ];
-  for (const a of areas) {
-    if (typeof a.dirRel !== "string" || a.dirRel === "") continue;
-    const dirAbs = path20.resolve(memBase, a.dirRel);
-    if (!isUnderReal2(memBase, dirAbs).ok || !fs17.existsSync(dirAbs)) continue;
-    let names = [];
-    try {
-      names = fs17.readdirSync(dirAbs).filter((f) => f.endsWith(".md") && !/^(?:INDEX|README|SECURITY)\.md$/i.test(f)).sort().slice(-V5_MAX_CARDS_PER_AREA);
-    } catch {
-      continue;
+  const scopes = ["decisions", "lessons", "goals"].filter((s) => info?.[s + "Dir"]);
+  if (!scopes.length) return cards;
+  const index = getContinuityIndex({ ...info, projectRoot: info.projectRoot ?? memBase, memoryBase: memBase }, { scopes });
+  for (const part of index.docs) {
+    const { scope: kind, ref: relPath, version: version2, text } = part;
+    if (part.startOffset || !/\.md$/i.test(relPath) || path27.posix.dirname(relPath) !== path27.posix.normalize(info[kind + "Dir"].replaceAll("\\", "/")).replace(/\/$/, "")) continue;
+    let meta = cardHeads.get(part);
+    if (!meta) {
+      meta = { kind, relPath, version: version2, key: path27.posix.basename(relPath).slice(0, -3), header: parseV5Header(text), headSnippet: text.slice(0, 2400) };
+      cardHeads.set(part, meta);
     }
-    for (const fileName of names) {
-      const abs = path20.join(dirAbs, fileName);
-      if (!isUnderReal2(memBase, abs).ok) continue;
-      const raw = readLocalCard(abs, info, a.kind);
-      if (raw === void 0) continue;
-      const key = fileName.replace(/\.md$/i, "");
-      const header = parseV5Header(raw);
-      cards.push({
-        kind: a.kind,
-        key,
-        relPath: toGitRel(memBase, abs),
-        header,
-        headSnippet: raw.slice(0, 2400)
-      });
-    }
+    cards.push(meta);
   }
   return cards;
 }
 function v5ResolveRedirect(card, byKey) {
   let cur = card;
   const seen = /* @__PURE__ */ new Set([cur.key]);
-  for (let hop = 0; hop < 5; hop++) {
+  for (let hop = 0; hop < byKey.size; hop++) {
     if (cur.header.status !== "superseded" || !cur.header.replacedBy) break;
     const nextKey = cur.header.replacedBy;
     if (seen.has(nextKey)) break;
@@ -13006,7 +15676,7 @@ function renderV5MemoryMap2(memBase, info, opts = {}) {
     const da = a.header.updated || a.header.created || "";
     const db = b.header.updated || b.header.created || "";
     if (db !== da) return db.localeCompare(da);
-    return b.key.localeCompare(a.key);
+    return b.key.localeCompare(a.key, "en", { numeric: true });
   });
   const topK = Number.isFinite(opts.limit) && opts.limit > 0 ? opts.limit : 6;
   const lines = [
@@ -13019,7 +15689,7 @@ function renderV5MemoryMap2(memBase, info, opts = {}) {
       `- **\u4E13\u9898\u5206\u5E03**\uFF1A${topScopes.map(([k, v]) => `${k}(\u6D3B${v.active}${v.warning ? `/\u8B66${v.warning}` : ""}${v.done ? `/\u5B8C${v.done}` : ""})`).join(" \xB7 ")}`
     );
   }
-  const featured = activeRegular.slice(0, topK);
+  const featured = [.../* @__PURE__ */ new Set([...["goals", "decisions", "lessons"].map((k) => activeRegular.find((c) => c.kind === k)).filter(Boolean), ...activeRegular])].slice(0, topK);
   for (const c of featured) {
     lines.push(renderV5MicroCapsule(c.key, c.header, { maxLen: 68 }));
   }
@@ -13035,7 +15705,7 @@ function runV5DynamicRecall(memBase, info, signal = {}) {
   if (userText === "" && recentFiles.length === 0 && recentErrors.length === 0 && taskHint === "") {
     return void 0;
   }
-  const cards = scanV5CardsForRecall(memBase, info);
+  const cards = signal.cards ?? scanV5CardsForRecall(memBase, info);
   if (cards.length === 0) return void 0;
   const byKey = new Map(cards.map((c) => [c.key, c]));
   const combinedQuery = [userText, taskHint, ...recentErrors.slice(0, 2)].filter(Boolean).join("\n");
@@ -13061,22 +15731,25 @@ function runV5DynamicRecall(memBase, info, signal = {}) {
     if (st === "deprecated") continue;
     const targetCard = st === "superseded" ? v5ResolveRedirect(rawCard, byKey) : rawCard;
     if (targetCard.header.status === "deprecated" || targetCard.header.status === "superseded") continue;
-    if (alreadyPushed.has(targetCard.key)) continue;
     let score = 0;
     const reasons = [];
+    if (signal.delivered?.has(rawCard.key) && signal.delivered.get(rawCard.key) !== rawCard.version) {
+      score += 32;
+      reasons.push(`\u5DF2\u9001\u8FBE\u7684 ${rawCard.key} \u6709\u4FEE\u8BA2`);
+    }
     for (const cf of rawCard.header.files) {
       const cfl = cf.replace(/\\/g, "/").toLowerCase();
-      const base = path20.basename(cfl);
+      const base = path27.basename(cfl);
       if (normRecentFiles.some(
         (rf) => rf === cfl || rf.endsWith(`/${cfl}`)
       )) {
         score += 12;
-        reasons.push(`\u6587\u4EF6 ${path20.basename(cf)}`);
+        reasons.push(`\u6587\u4EF6 ${path27.basename(cf)}`);
         break;
       }
       if (base.length >= 5 && (queryPaths.includes(cfl) || queryAnchors.has(base) && !queryPaths.includes(`/${base}`))) {
         score += 7;
-        reasons.push(`\u63D0\u53CA ${path20.basename(cf)}`);
+        reasons.push(`\u63D0\u53CA ${path27.basename(cf)}`);
         break;
       }
     }
@@ -13105,11 +15778,12 @@ function runV5DynamicRecall(memBase, info, signal = {}) {
       }
     }
     if (anchorHits > 0) score += Math.min(14, anchorHits * 6);
-    const cardText = `${rawCard.header.title} ${rawCard.header.scope.join(" ")} ${rawCard.header.summary} ${rawCard.header.rationale}`;
+    const goalResults = rawCard.kind === "goals" ? body.match(/^-\s*关键结果[:：].+$/gm)?.join(" ") ?? "" : "";
+    const cardText = `${rawCard.header.title} ${rawCard.header.scope.join(" ")} ${rawCard.header.summary} ${rawCard.header.rationale} ${goalResults}`;
     const cardWords = v5SegmentWords(cardText);
     let wordOverlap = 0;
     for (const w of queryWords) {
-      if (cardWords.has(w)) wordOverlap++;
+      if (w.length >= 2 && !/^(?:这个|什么|我们|就是|一个|可以|一下|然后|进行|怎么|还是|时候|是否|插件|代码|工作|上下|下文|的代|件的|是那|那句|句话)$/.test(w) && cardWords.has(w)) wordOverlap++;
     }
     if (wordOverlap >= 2) {
       score += Math.min(10, wordOverlap * 2.2);
@@ -13142,7 +15816,7 @@ function runV5DynamicRecall(memBase, info, signal = {}) {
       const prev = best.get(it.card.key);
       if (!prev || it.score > prev.score) best.set(it.card.key, it);
     }
-    return [...best.values()].sort((a, b) => b.score - a.score || a.card.key.localeCompare(b.card.key)).slice(0, limit);
+    return [...best.values()].sort((a, b) => b.score - a.score || a.card.key.localeCompare(b.card.key)).slice(0, limit).filter(({ card }) => !alreadyPushed.has(card.key) && signal.delivered?.get(card.key) !== card.version);
   };
   const quota = (n, cap) => Number.isFinite(n) ? Math.max(0, Math.min(Math.floor(n), cap)) : cap;
   const maxDec = quota(signal.maxDecisions, V5_RECALL_MAX_DECISIONS);
@@ -13165,6 +15839,7 @@ function runV5DynamicRecall(memBase, info, signal = {}) {
   }
   return {
     text: lines.join("\n"),
+    versions: [...topDecisions, ...topLessons].map(({ card }) => [card.key, card.version]),
     pushedKeys: [...topDecisions.map((x) => x.card.key), ...topLessons.map((x) => x.card.key)],
     decisions: topDecisions.map((x) => ({ key: x.card.key, score: Number(x.score.toFixed(1)), why: x.why })),
     lessons: topLessons.map((x) => ({ key: x.card.key, score: Number(x.score.toFixed(1)), why: x.why }))
@@ -13174,11 +15849,11 @@ function runV5DynamicRecall(memBase, info, signal = {}) {
 // packages/core/src/injection.js
 function sessionStatePath(conversationId) {
   const safeId = String(conversationId || "default").replace(/[^a-zA-Z0-9_-]/g, "_");
-  return path21.join(getPluginDataDir(), `session-state-${safeId}.json`);
+  return path28.join(getPluginDataDir(), `session-state-${safeId}.json`);
 }
 function blockHistoryPath(projectRoot) {
   const safe = fnv1a(String(projectRoot || "default"));
-  return path21.join(getPluginDataDir(), `block-history-${safe}.json`);
+  return path28.join(getPluginDataDir(), `block-history-${safe}.json`);
 }
 function loadSessionState(conversationId) {
   return readJsonSafe(sessionStatePath(conversationId), {
@@ -13227,7 +15902,7 @@ function markFileModified(conversationId, filePath) {
   saveSessionState(conversationId, st);
   markCycleEvent(conversationId, "modify", st.fileModifiedAt);
 }
-function markLedgerProgress(conversationId, { kind = "write", receipt = null } = {}) {
+function markLedgerProgress(conversationId, { kind = "write", receipt: receipt2 = null } = {}) {
   if (!conversationId) return;
   const st = loadSessionState(conversationId);
   const now = Date.now();
@@ -13247,8 +15922,8 @@ function markLedgerProgress(conversationId, { kind = "write", receipt = null } =
     st.turnOwed = Boolean((st.needsLedgerWrite ?? st.ledgerWrittenAt < st.fileModifiedAt) || st.needsTriage);
     st.owedReminderAt = null;
   }
-  if (receipt) {
-    st.pendingReceipts.push(`${formatLocalTime(now, true)} ${receipt}`);
+  if (receipt2) {
+    st.pendingReceipts.push(`${formatLocalTime(now, true)} ${receipt2}`);
     if (st.pendingReceipts.length > 10) st.pendingReceipts = st.pendingReceipts.slice(-10);
   }
   saveSessionState(conversationId, st);
@@ -13353,7 +16028,7 @@ function renderActiveForInjection(activeContent, settings, anchoredFiles = [], {
   const blocks = splitMarkdownBlocks(activeContent);
   const mustScore = Number(settings.weightMustInject ?? 70);
   const doneCap = Number(settings.weightDoneCap ?? 25);
-  const anchorNames = (anchoredFiles || []).map((f) => path21.basename(String(f || "")).toLowerCase()).filter(Boolean);
+  const anchorNames = (anchoredFiles || []).map((f) => path28.basename(String(f || "")).toLowerCase()).filter(Boolean);
   const blockHistory = updateAndLoadBlockHistory(projectRoot, blocks, settings.blockHistoryMax || 30);
   const scored = blocks.map((b, idx) => scoreLedgerBlock(b, idx, { anchorNames, blockHistory, settings }));
   let mustBlocks;
@@ -13430,8 +16105,8 @@ function clip(text, budget) {
 function packSections(parts, budget) {
   const entries = parts.filter(([text]) => text);
   const available = Math.max(0, budget - Math.max(0, entries.length - 1) * 2);
-  const weight = entries.reduce((sum, [, w]) => sum + w, 0);
-  const sizes = entries.map(([text, w]) => Math.min(text.length, Math.floor(available * w / weight)));
+  const weight2 = entries.reduce((sum, [, w]) => sum + w, 0);
+  const sizes = entries.map(([text, w]) => Math.min(text.length, Math.floor(available * w / weight2)));
   let left = available - sizes.reduce((sum, n) => sum + n, 0);
   return entries.map(([text], i) => {
     const extra = Math.min(left, text.length - sizes[i]);
@@ -13562,6 +16237,8 @@ ${staleCheck.warnings.map((w) => `> - ${w.message}`).join("\n")}` : "";
     settings,
     { nowMs, cycleCutoffMs: cycle.lastCompactCycleAt || 0 }
   ));
+  const mapPostNote = optional(() => renderPostCompactMapNoteForProject(projectRoot)?.text, "");
+  const combinedExtraZoneB = [mapPostNote, extraZoneBSection].filter(Boolean).join("\n\n");
   const zoneBText = packSections([
     [staleAlertSection, 5],
     [views.state, 20],
@@ -13572,7 +16249,7 @@ ${staleCheck.warnings.map((w) => `> - ${w.message}`).join("\n")}` : "";
     [shadowedText, 8],
     [recentWork, 6],
     [views.directory, 5],
-    [extraZoneBSection, 6]
+    [combinedExtraZoneB, 6]
   ], remaining);
   const merged = clip([zoneAText, zoneBText, footerText].filter(Boolean).join("\n\n"), totalBudget);
   return {
@@ -13587,7 +16264,7 @@ function renderMemoryMap(projectRoot, status, settings) {
   const exts = settings.enableExtensions !== false ? optional(() => listExtensions(projectRoot), []) : [];
   const lines = [
     "### \u8BB0\u5FC6\u9762\u5730\u56FE\u4E0E\u9605\u8BFB\u987A\u5E8F",
-    `- **\u9879\u76EE**\uFF1A\`${path21.basename(projectRoot)}\`\uFF08V${status.protocolVersion} \xB7 rev ${status.revision} \xB7 \u6D3B\u8DC3\u53F0\u8D26 ${status.activeLines}/${status.maxActiveLines} \u884C\uFF09`,
+    `- **\u9879\u76EE**\uFF1A\`${path28.basename(projectRoot)}\`\uFF08V${status.protocolVersion} \xB7 rev ${status.revision} \xB7 \u6D3B\u8DC3\u53F0\u8D26 ${status.activeLines}/${status.maxActiveLines} \u884C\uFF09`,
     `- **\u5361\u7247\u5E93**\uFF1A\u51B3\u7B56\u5361 \`decisions/\`\uFF08${status.counts.decisions}\uFF09\xB7 \u76EE\u6807\u6811 \`goals/\`\uFF08${status.counts.goals}\uFF09\xB7 \u7ECF\u9A8C\u6559\u8BAD \`lessons/\`\uFF08${status.counts.lessons}\uFF09\xB7 \u4EA4\u63A5\u5355 \`_handoff/\`\uFF08${status.counts.handoffs}\uFF09`,
     `- **\u68C0\u7D22\u5165\u53E3**\uFF1A\u5148 \`ledger_search\` \u641C\u5168\u8BB0\u5FC6\u9762\uFF0C\u518D \`ledger_read\` \u8BFB\u539F\u6587\uFF1B\u56DE\u67E5\u88AB\u538B\u6389\u7684\u9010\u5B57\u5386\u53F2\u7528 \`ledger_recall\`\uFF08\u5148 \`mode:"index"\` \u518D \`mode:"events"\`\uFF09\u3002`
   ];
@@ -13624,7 +16301,7 @@ function buildSessionStartInjection({ conversationId, cwd, workspacePaths = [], 
   const views = renderMemoryViews(resolved.projectRoot, conversationId, status, settings, ctx);
   const injectedActive = renderActiveForInjection(activeDoc.content, settings, [], { projectRoot: resolved.projectRoot });
   const sections = [
-    `\u3010\u9879\u76EE\u53F0\u8D26 \xB7 \u5F00\u5C40\u6CE8\u5165\uFF08${path21.basename(resolved.projectRoot)} \xB7 rev ${status.revision}\uFF09\u3011`,
+    `\u3010\u9879\u76EE\u53F0\u8D26 \xB7 \u5F00\u5C40\u6CE8\u5165\uFF08${path28.basename(resolved.projectRoot)} \xB7 rev ${status.revision}\uFF09\u3011`,
     views.state,
     injectedActive.body,
     views.map,
@@ -13635,6 +16312,8 @@ function buildSessionStartInjection({ conversationId, cwd, workspacePaths = [], 
     const surfaceMap = optional(() => renderSurfaceMap(resolved.projectRoot, { limit: 8 }));
     if (surfaceMap) sections.push(surfaceMap);
   }
+  const mapOpening = optional(() => renderOpeningMapNoteForProject(resolved.projectRoot)?.text, "");
+  if (mapOpening) sections.push(mapOpening);
   const handoff = getLatestHandoff(resolved.projectRoot);
   if (handoff) {
     sections.push(`### \u6700\u65B0\u4EA4\u63A5\u5355\u6307\u9488
@@ -13872,9 +16551,9 @@ ${st.pendingReceipts.map((r) => `> - ${r}`).join("\n")}`);
 var BOARD_MAX_FILE_BYTES = 8 * 1024 * 1024;
 
 // packages/core/src/hook-lifecycle.js
-import fs18 from "node:fs";
-import path22 from "node:path";
-import os4 from "node:os";
+import fs24 from "node:fs";
+import path29 from "node:path";
+import os5 from "node:os";
 var aliases = new Map(Object.entries({
   PreInvocation: "BeforeTurn",
   UserPromptSubmit: "BeforeTurn",
@@ -13891,12 +16570,12 @@ var events = /* @__PURE__ */ new Set(["SessionStart", "BeforeTurn", "BeforeTool"
 function diag(enabled, line) {
   if (!enabled) return;
   try {
-    fs18.appendFileSync(path22.join(getLedgerMemoryHome(), "diag.log"), `[${formatLocalTime(/* @__PURE__ */ new Date(), true)}] ${line}
+    fs24.appendFileSync(path29.join(getLedgerMemoryHome(), "diag.log"), `[${formatLocalTime(/* @__PURE__ */ new Date(), true)}] ${line}
 `);
   } catch {
   }
 }
-function decode(value) {
+function decode2(value) {
   if (typeof value === "string" && value.trimStart().startsWith("{")) {
     try {
       return JSON.parse(value);
@@ -13907,13 +16586,13 @@ function decode(value) {
 }
 function* resultObjects(payload) {
   for (const item of [payload, payload.toolResult, payload.toolResponse, payload.tool_response, payload.result, payload.response]) {
-    const result = decode(item);
+    const result = decode2(item);
     if (!result || typeof result !== "object") continue;
     yield result;
     if (result.structuredContent) yield result.structuredContent;
     if (result.details) yield result.details;
     if (Array.isArray(result.content)) for (const part of result.content) {
-      const data = decode(part?.text);
+      const data = decode2(part?.text);
       if (data && typeof data === "object") yield data;
     }
   }
@@ -13924,8 +16603,8 @@ function hookToolSkipped(payload = {}) {
 }
 function hookToolFailure(payload = {}) {
   for (const v of resultObjects(payload)) {
-    const code = v.exitCode ?? v.exit_code;
-    if (v.error || v.isError || v.is_error || v.ok === false || v.success === false || v.failed === true || /^(?:failed|failure|error|cancelled|canceled|denied|blocked)$/i.test(v.status) || Number(code)) {
+    const code2 = v.exitCode ?? v.exit_code;
+    if (v.error || v.isError || v.is_error || v.ok === false || v.success === false || v.failed === true || /^(?:failed|failure|error|cancelled|canceled|denied|blocked)$/i.test(v.status) || Number(code2)) {
       const detail = v.error?.message || v.error || v.message || v.content?.[0]?.text || v.status || "tool failed";
       return typeof detail === "string" ? detail : JSON.stringify(detail);
     }
@@ -13945,7 +16624,7 @@ function toolFiles(name, args, changed) {
 }
 function isMemoryFile(root, manifest, cwd, file) {
   if (!manifest) return false;
-  const target = path22.resolve(cwd, file);
+  const target = path29.resolve(cwd, file);
   const paths = resolveProjectPaths(root, manifest);
   if (target === paths.manifestPath) return true;
   if (manifest.memoryRoot) return isUnderReal(paths.memoryRoot, target);
@@ -13964,7 +16643,7 @@ function identity(payload, platform) {
   const cwd = explicit || own?.cwd || payload.cwd || process.cwd();
   const workspacePaths = ws.length ? ws : own?.workspacePaths || [];
   let transcriptPath = payload.transcriptPath || payload.transcript_path || own?.transcriptPath || null;
-  if (typeof transcriptPath === "string" && /^~[\\/]/.test(transcriptPath)) transcriptPath = path22.join(os4.homedir(), transcriptPath.slice(2));
+  if (typeof transcriptPath === "string" && /^~[\\/]/.test(transcriptPath)) transcriptPath = path29.join(os5.homedir(), transcriptPath.slice(2));
   return { rawCid, sessionKey, cwd, workspacePaths, transcriptPath, platform };
 }
 function injection(event, text) {
@@ -14053,7 +16732,7 @@ function dispatch(event, payload, context, audit) {
     return { ok: true, event, decision: "continue", reason };
   }
   const name = String(payload.toolCall?.name || payload.toolName || payload.tool_name || "");
-  const args = decode(payload.toolCall?.args ?? payload.toolArgs ?? payload.tool_input ?? {}) || {};
+  const args = decode2(payload.toolCall?.args ?? payload.toolArgs ?? payload.tool_input ?? {}) || {};
   const ledgerWrite = /(?:^|[_/.:])ledger_write$/i.test(name);
   if (event === "BeforeTool") {
     const key = { codex: "codexBlockPrinciplesExit2", opencode: "opencodeToolExecuteGuard", pi: "piBlockPrinciplesToolCall" }[platform];
@@ -14093,11 +16772,11 @@ function dispatch(event, payload, context, audit) {
   if (success && (ledgerWrite || logs || triages)) {
     const targetId = args.conversationId || args.sessionId;
     const targetRoot = args.projectRoot || args.root;
-    if ((!targetId || targetId === sessionKey || targetId === rawCid) && (!targetRoot || normalizePathKey(projectRoot) === normalizePathKey(path22.resolve(cwd, targetRoot)))) {
+    if ((!targetId || targetId === sessionKey || targetId === rawCid) && (!targetRoot || normalizePathKey(projectRoot) === normalizePathKey(path29.resolve(cwd, targetRoot)))) {
       markLedgerProgress(sessionKey, { kind: writesActive ? "write" : triages ? "triage" : "log" });
     }
   }
-  report({ tool: name || "unknown", ok: !error2, blocked: false, error: error2, summary: files.length ? `\u64CD\u4F5C\u6587\u4EF6 ${path22.basename(files[0])}` : "" });
+  report({ tool: name || "unknown", ok: !error2, blocked: false, error: error2, summary: files.length ? `\u64CD\u4F5C\u6587\u4EF6 ${path29.basename(files[0])}` : "" });
   return { ok: true, event };
 }
 function dispatchHookLifecycle(rawEvent, payload = {}, { audit } = {}) {
@@ -14105,7 +16784,7 @@ function dispatchHookLifecycle(rawEvent, payload = {}, { audit } = {}) {
   const event = aliases.get(raw) || raw;
   if (!events.has(event)) return { ok: true, event, unhandled: true };
   const platform = String(payload.platform || "generic").toLowerCase();
-  const enabled = readJsonSafe(path22.join(getLedgerMemoryHome(), "platform-state.json"), null)?.enabled;
+  const enabled = readJsonSafe(path29.join(getLedgerMemoryHome(), "platform-state.json"), null)?.enabled;
   if (enabled?.[platform] === false) {
     const decision = event === "BeforeTool" ? "allow" : event === "TurnStop" ? "stop" : void 0;
     return { ...injection(event, null), bypassed: true, blocked: false, decision };
@@ -14114,8 +16793,11 @@ function dispatchHookLifecycle(rawEvent, payload = {}, { audit } = {}) {
   return withFileLock(`hook-${shaHex(context.sessionKey)}`, () => dispatch(event, payload, context, audit));
 }
 
+// packages/core/src/recovery-state.js
+var natural = new Intl.Collator("en", { numeric: true });
+
 // packages/daemon/src/server.js
-import path27 from "node:path";
+import path34 from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 
 // node_modules/@hono/node-server/dist/index.mjs
@@ -14165,7 +16847,7 @@ var nonJoinedHeaders = /* @__PURE__ */ new Set([
   "user-agent"
 ]);
 var validHeaderName = /^[!#$%&'*+\-.^_`|~\dA-Za-z]+$/;
-var isHttpWhitespace = (code) => code === 9 || code === 10 || code === 13 || code === 32;
+var isHttpWhitespace = (code2) => code2 === 9 || code2 === 10 || code2 === 13 || code2 === 32;
 var normalizeHeaderValue = (value) => {
   if (!isHttpWhitespace(value.charCodeAt(0)) && !isHttpWhitespace(value.charCodeAt(value.length - 1))) return value;
   let start = 0;
@@ -14679,8 +17361,8 @@ var Response$1 = class Response$12 {
     return Function.prototype[Symbol.hasInstance].call(this, instance);
   }
   [getResponseCache]() {
-    const cache = this[cacheKey];
-    const liveHeaders = cache && cache[2] instanceof Headers ? cache[2] : void 0;
+    const cache2 = this[cacheKey];
+    const liveHeaders = cache2 && cache2[2] instanceof Headers ? cache2[2] : void 0;
     delete this[cacheKey];
     return this[responseCache] ||= new GlobalResponse(this.#body, liveHeaders ? {
       status: this.#init?.status,
@@ -14708,10 +17390,10 @@ var Response$1 = class Response$12 {
     ];
   }
   get headers() {
-    const cache = this[cacheKey];
-    if (cache) {
-      if (!(cache[2] instanceof Headers)) cache[2] = new Headers(cache[2] || (cache[1] === null ? void 0 : { "content-type": defaultContentType }));
-      return cache[2];
+    const cache2 = this[cacheKey];
+    if (cache2) {
+      if (!(cache2[2] instanceof Headers)) cache2[2] = new Headers(cache2[2] || (cache2[1] === null ? void 0 : { "content-type": defaultContentType }));
+      return cache2[2];
     }
     return this[getResponseCache]().headers;
   }
@@ -14870,8 +17552,8 @@ var upgradeWebSocket = defineWebSocketHelper(async (c, events2, options) => {
     ws.on("message", bufferMessage);
     const ctx = {
       binaryType: "arraybuffer",
-      close(code, reason) {
-        ws.close(code, reason);
+      close(code2, reason) {
+        ws.close(code2, reason);
       },
       protocol: ws.protocol,
       raw: ws,
@@ -14901,10 +17583,10 @@ var upgradeWebSocket = defineWebSocketHelper(async (c, events2, options) => {
     ws.on("message", (data, isBinary) => {
       handleMessage(data, isBinary);
     });
-    ws.on("close", (code, reason) => {
+    ws.on("close", (code2, reason) => {
       try {
         events2?.onClose?.(new CloseEvent("close", {
-          code,
+          code: code2,
           reason: reason.toString()
         }), ctx);
       } catch (e) {
@@ -14985,7 +17667,7 @@ var $ZodAsyncError = class extends Error {
   }
 };
 var globalConfig = {};
-function config(newConfig) {
+function config2(newConfig) {
   if (newConfig)
     Object.assign(globalConfig, newConfig);
   return globalConfig;
@@ -15127,10 +17809,10 @@ function assignProp(target, prop, value) {
     configurable: true
   });
 }
-function getElementAtPath(obj, path29) {
-  if (!path29)
+function getElementAtPath(obj, path36) {
+  if (!path36)
     return obj;
-  return path29.reduce((acc, key) => acc?.[key], obj);
+  return path36.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -15321,14 +18003,14 @@ var BIGINT_FORMAT_RANGES = {
   int64: [/* @__PURE__ */ BigInt("-9223372036854775808"), /* @__PURE__ */ BigInt("9223372036854775807")],
   uint64: [/* @__PURE__ */ BigInt(0), /* @__PURE__ */ BigInt("18446744073709551615")]
 };
-function pick(schema, mask) {
+function pick(schema, mask2) {
   const newShape = {};
   const currDef = schema._zod.def;
-  for (const key in mask) {
+  for (const key in mask2) {
     if (!(key in currDef.shape)) {
       throw new Error(`Unrecognized key: "${key}"`);
     }
-    if (!mask[key])
+    if (!mask2[key])
       continue;
     newShape[key] = currDef.shape[key];
   }
@@ -15338,14 +18020,14 @@ function pick(schema, mask) {
     checks: []
   });
 }
-function omit(schema, mask) {
+function omit(schema, mask2) {
   const newShape = { ...schema._zod.def.shape };
   const currDef = schema._zod.def;
-  for (const key in mask) {
+  for (const key in mask2) {
     if (!(key in currDef.shape)) {
       throw new Error(`Unrecognized key: "${key}"`);
     }
-    if (!mask[key])
+    if (!mask2[key])
       continue;
     delete newShape[key];
   }
@@ -15384,15 +18066,15 @@ function merge(a, b) {
     // delete existing checks
   });
 }
-function partial(Class2, schema, mask) {
+function partial(Class2, schema, mask2) {
   const oldShape = schema._zod.def.shape;
   const shape = { ...oldShape };
-  if (mask) {
-    for (const key in mask) {
+  if (mask2) {
+    for (const key in mask2) {
       if (!(key in oldShape)) {
         throw new Error(`Unrecognized key: "${key}"`);
       }
-      if (!mask[key])
+      if (!mask2[key])
         continue;
       shape[key] = Class2 ? new Class2({
         type: "optional",
@@ -15413,15 +18095,15 @@ function partial(Class2, schema, mask) {
     checks: []
   });
 }
-function required(Class2, schema, mask) {
+function required(Class2, schema, mask2) {
   const oldShape = schema._zod.def.shape;
   const shape = { ...oldShape };
-  if (mask) {
-    for (const key in mask) {
+  if (mask2) {
+    for (const key in mask2) {
       if (!(key in shape)) {
         throw new Error(`Unrecognized key: "${key}"`);
       }
-      if (!mask[key])
+      if (!mask2[key])
         continue;
       shape[key] = new Class2({
         type: "nonoptional",
@@ -15450,21 +18132,21 @@ function aborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path29, issues) {
+function prefixIssues(path36, issues) {
   return issues.map((iss) => {
     var _a;
     (_a = iss).path ?? (_a.path = []);
-    iss.path.unshift(path29);
+    iss.path.unshift(path36);
     return iss;
   });
 }
 function unwrapMessage(message) {
   return typeof message === "string" ? message : message?.message;
 }
-function finalizeIssue(iss, ctx, config2) {
+function finalizeIssue(iss, ctx, config3) {
   const full = { ...iss, path: iss.path ?? [] };
   if (!iss.message) {
-    const message = unwrapMessage(iss.inst?._zod.def?.error?.(iss)) ?? unwrapMessage(ctx?.error?.(iss)) ?? unwrapMessage(config2.customError?.(iss)) ?? unwrapMessage(config2.localeError?.(iss)) ?? "Invalid input";
+    const message = unwrapMessage(iss.inst?._zod.def?.error?.(iss)) ?? unwrapMessage(ctx?.error?.(iss)) ?? unwrapMessage(config3.customError?.(iss)) ?? unwrapMessage(config3.localeError?.(iss)) ?? "Invalid input";
     full.message = message;
   }
   delete full.inst;
@@ -15595,7 +18277,7 @@ var _parse = (_Err) => (schema, value, _ctx, _params) => {
     throw new $ZodAsyncError();
   }
   if (result.issues.length) {
-    const e = new (_params?.Err ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())));
+    const e = new (_params?.Err ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config2())));
     captureStackTrace(e, _params?.callee);
     throw e;
   }
@@ -15607,7 +18289,7 @@ var _parseAsync = (_Err) => async (schema, value, _ctx, params) => {
   if (result instanceof Promise)
     result = await result;
   if (result.issues.length) {
-    const e = new (params?.Err ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())));
+    const e = new (params?.Err ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config2())));
     captureStackTrace(e, params?.callee);
     throw e;
   }
@@ -15621,7 +18303,7 @@ var _safeParse = (_Err) => (schema, value, _ctx) => {
   }
   return result.issues.length ? {
     success: false,
-    error: new (_Err ?? $ZodError)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())))
+    error: new (_Err ?? $ZodError)(result.issues.map((iss) => finalizeIssue(iss, ctx, config2())))
   } : { success: true, data: result.value };
 };
 var safeParse = /* @__PURE__ */ _safeParse($ZodRealError);
@@ -15632,7 +18314,7 @@ var _safeParseAsync = (_Err) => async (schema, value, _ctx) => {
     result = await result;
   return result.issues.length ? {
     success: false,
-    error: new _Err(result.issues.map((iss) => finalizeIssue(iss, ctx, config())))
+    error: new _Err(result.issues.map((iss) => finalizeIssue(iss, ctx, config2())))
   } : { success: true, data: result.value };
 };
 var safeParseAsync = /* @__PURE__ */ _safeParseAsync($ZodRealError);
@@ -16825,7 +19507,7 @@ function handleUnionResults(results, final, inst, ctx) {
     code: "invalid_union",
     input: final.value,
     inst,
-    errors: results.map((result) => result.issues.map((iss) => finalizeIssue(iss, ctx, config())))
+    errors: results.map((result) => result.issues.map((iss) => finalizeIssue(iss, ctx, config2())))
   });
   return final;
 }
@@ -17072,7 +19754,7 @@ var $ZodRecord = /* @__PURE__ */ $constructor("$ZodRecord", (inst, def) => {
           payload.issues.push({
             origin: "record",
             code: "invalid_key",
-            issues: keyResult.issues.map((iss) => finalizeIssue(iss, ctx, config())),
+            issues: keyResult.issues.map((iss) => finalizeIssue(iss, ctx, config2())),
             input: key,
             path: [key],
             inst
@@ -17267,7 +19949,7 @@ var $ZodCatch = /* @__PURE__ */ $constructor("$ZodCatch", (inst, def) => {
           payload.value = def.catchValue({
             ...payload,
             error: {
-              issues: result2.issues.map((iss) => finalizeIssue(iss, ctx, config()))
+              issues: result2.issues.map((iss) => finalizeIssue(iss, ctx, config2()))
             },
             input: payload.value
           });
@@ -17281,7 +19963,7 @@ var $ZodCatch = /* @__PURE__ */ $constructor("$ZodCatch", (inst, def) => {
       payload.value = def.catchValue({
         ...payload,
         error: {
-          issues: result.issues.map((iss) => finalizeIssue(iss, ctx, config()))
+          issues: result.issues.map((iss) => finalizeIssue(iss, ctx, config2()))
         },
         input: payload.value
       });
@@ -18077,7 +20759,7 @@ var ZodType = /* @__PURE__ */ $constructor("ZodType", (inst, def) => {
   inst.parseAsync = async (data, params) => parseAsync(inst, data, params, { callee: inst.parseAsync });
   inst.safeParseAsync = async (data, params) => safeParseAsync2(inst, data, params);
   inst.spa = inst.safeParseAsync;
-  inst.refine = (check2, params) => inst.check(refine(check2, params));
+  inst.refine = (check3, params) => inst.check(refine(check3, params));
   inst.superRefine = (refinement) => inst.check(superRefine(refinement));
   inst.overwrite = (fn) => inst.check(_overwrite(fn));
   inst.optional = () => optional2(inst);
@@ -18342,8 +21024,8 @@ var ZodObject = /* @__PURE__ */ $constructor("ZodObject", (inst, def) => {
     return util_exports.extend(inst, incoming);
   };
   inst.merge = (other) => util_exports.merge(inst, other);
-  inst.pick = (mask) => util_exports.pick(inst, mask);
-  inst.omit = (mask) => util_exports.omit(inst, mask);
+  inst.pick = (mask2) => util_exports.pick(inst, mask2);
+  inst.omit = (mask2) => util_exports.omit(inst, mask2);
   inst.partial = (...args) => util_exports.partial(ZodOptional, inst, args[0]);
   inst.required = (...args) => util_exports.required(ZodNonOptional, inst, args[0]);
 });
@@ -18622,7 +21304,7 @@ var ZodCustom = /* @__PURE__ */ $constructor("ZodCustom", (inst, def) => {
   $ZodCustom.init(inst, def);
   ZodType.init(inst, def);
 });
-function check(fn) {
+function check2(fn) {
   const ch = new $ZodCheck({
     check: "custom"
     // ...util.normalizeParams(params),
@@ -18637,7 +21319,7 @@ function refine(fn, _params = {}) {
   return _refine(ZodCustom, fn, _params);
 }
 function superRefine(fn) {
-  const ch = check((payload) => {
+  const ch = check2((payload) => {
     payload.addIssue = (issue2) => {
       if (typeof issue2 === "string") {
         payload.issues.push(util_exports.issue(issue2, payload.value, ch._zod.def));
@@ -18661,7 +21343,7 @@ function preprocess(fn, schema) {
 }
 
 // node_modules/zod/v4/classic/external.js
-config(en_default());
+config2(en_default());
 
 // node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
 var RELATED_TASK_META_KEY = "io.modelcontextprotocol/related-task";
@@ -20146,7 +22828,7 @@ var ServerResultSchema = union([
 ]);
 
 // packages/daemon/src/mcp-factory.js
-import path23 from "node:path";
+import path30 from "node:path";
 import { fileURLToPath } from "node:url";
 
 // node_modules/zod/v3/external.js
@@ -20627,8 +23309,8 @@ function getErrorMap() {
 
 // node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path29, errorMaps, issueData } = params;
-  const fullPath = [...path29, ...issueData.path || []];
+  const { data, path: path36, errorMaps, issueData } = params;
+  const fullPath = [...path36, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -20744,11 +23426,11 @@ var errorUtil;
 
 // node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path29, key) {
+  constructor(parent, value, path36, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path29;
+    this._path = path36;
     this._key = key;
   }
   get path() {
@@ -20926,7 +23608,7 @@ var ZodType2 = class {
     const result = await (isAsync(maybeAsyncResult) ? maybeAsyncResult : Promise.resolve(maybeAsyncResult));
     return handleResult(ctx, result);
   }
-  refine(check2, message) {
+  refine(check3, message) {
     const getIssueProperties = (val) => {
       if (typeof message === "string" || typeof message === "undefined") {
         return { message };
@@ -20937,7 +23619,7 @@ var ZodType2 = class {
       }
     };
     return this._refinement((val, ctx) => {
-      const result = check2(val);
+      const result = check3(val);
       const setError = () => ctx.addIssue({
         code: ZodIssueCode.custom,
         ...getIssueProperties(val)
@@ -20960,9 +23642,9 @@ var ZodType2 = class {
       }
     });
   }
-  refinement(check2, refinementData) {
+  refinement(check3, refinementData) {
     return this._refinement((val, ctx) => {
-      if (!check2(val)) {
+      if (!check3(val)) {
         ctx.addIssue(typeof refinementData === "function" ? refinementData(val, ctx) : refinementData);
         return false;
       } else {
@@ -21184,70 +23866,70 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
     }
     const status = new ParseStatus();
     let ctx = void 0;
-    for (const check2 of this._def.checks) {
-      if (check2.kind === "min") {
-        if (input.data.length < check2.value) {
+    for (const check3 of this._def.checks) {
+      if (check3.kind === "min") {
+        if (input.data.length < check3.value) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.too_small,
-            minimum: check2.value,
+            minimum: check3.value,
             type: "string",
             inclusive: true,
             exact: false,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "max") {
-        if (input.data.length > check2.value) {
+      } else if (check3.kind === "max") {
+        if (input.data.length > check3.value) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.too_big,
-            maximum: check2.value,
+            maximum: check3.value,
             type: "string",
             inclusive: true,
             exact: false,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "length") {
-        const tooBig = input.data.length > check2.value;
-        const tooSmall = input.data.length < check2.value;
+      } else if (check3.kind === "length") {
+        const tooBig = input.data.length > check3.value;
+        const tooSmall = input.data.length < check3.value;
         if (tooBig || tooSmall) {
           ctx = this._getOrReturnCtx(input, ctx);
           if (tooBig) {
             addIssueToContext(ctx, {
               code: ZodIssueCode.too_big,
-              maximum: check2.value,
+              maximum: check3.value,
               type: "string",
               inclusive: true,
               exact: true,
-              message: check2.message
+              message: check3.message
             });
           } else if (tooSmall) {
             addIssueToContext(ctx, {
               code: ZodIssueCode.too_small,
-              minimum: check2.value,
+              minimum: check3.value,
               type: "string",
               inclusive: true,
               exact: true,
-              message: check2.message
+              message: check3.message
             });
           }
           status.dirty();
         }
-      } else if (check2.kind === "email") {
+      } else if (check3.kind === "email") {
         if (!emailRegex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "email",
             code: ZodIssueCode.invalid_string,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "emoji") {
+      } else if (check3.kind === "emoji") {
         if (!emojiRegex) {
           emojiRegex = new RegExp(_emojiRegex, "u");
         }
@@ -21256,61 +23938,61 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
           addIssueToContext(ctx, {
             validation: "emoji",
             code: ZodIssueCode.invalid_string,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "uuid") {
+      } else if (check3.kind === "uuid") {
         if (!uuidRegex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "uuid",
             code: ZodIssueCode.invalid_string,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "nanoid") {
+      } else if (check3.kind === "nanoid") {
         if (!nanoidRegex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "nanoid",
             code: ZodIssueCode.invalid_string,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "cuid") {
+      } else if (check3.kind === "cuid") {
         if (!cuidRegex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "cuid",
             code: ZodIssueCode.invalid_string,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "cuid2") {
+      } else if (check3.kind === "cuid2") {
         if (!cuid2Regex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "cuid2",
             code: ZodIssueCode.invalid_string,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "ulid") {
+      } else if (check3.kind === "ulid") {
         if (!ulidRegex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "ulid",
             code: ZodIssueCode.invalid_string,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "url") {
+      } else if (check3.kind === "url") {
         try {
           new URL(input.data);
         } catch {
@@ -21318,153 +24000,153 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
           addIssueToContext(ctx, {
             validation: "url",
             code: ZodIssueCode.invalid_string,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "regex") {
-        check2.regex.lastIndex = 0;
-        const testResult = check2.regex.test(input.data);
+      } else if (check3.kind === "regex") {
+        check3.regex.lastIndex = 0;
+        const testResult = check3.regex.test(input.data);
         if (!testResult) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "regex",
             code: ZodIssueCode.invalid_string,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "trim") {
+      } else if (check3.kind === "trim") {
         input.data = input.data.trim();
-      } else if (check2.kind === "includes") {
-        if (!input.data.includes(check2.value, check2.position)) {
+      } else if (check3.kind === "includes") {
+        if (!input.data.includes(check3.value, check3.position)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.invalid_string,
-            validation: { includes: check2.value, position: check2.position },
-            message: check2.message
+            validation: { includes: check3.value, position: check3.position },
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "toLowerCase") {
+      } else if (check3.kind === "toLowerCase") {
         input.data = input.data.toLowerCase();
-      } else if (check2.kind === "toUpperCase") {
+      } else if (check3.kind === "toUpperCase") {
         input.data = input.data.toUpperCase();
-      } else if (check2.kind === "startsWith") {
-        if (!input.data.startsWith(check2.value)) {
+      } else if (check3.kind === "startsWith") {
+        if (!input.data.startsWith(check3.value)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.invalid_string,
-            validation: { startsWith: check2.value },
-            message: check2.message
+            validation: { startsWith: check3.value },
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "endsWith") {
-        if (!input.data.endsWith(check2.value)) {
+      } else if (check3.kind === "endsWith") {
+        if (!input.data.endsWith(check3.value)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.invalid_string,
-            validation: { endsWith: check2.value },
-            message: check2.message
+            validation: { endsWith: check3.value },
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "datetime") {
-        const regex = datetimeRegex(check2);
+      } else if (check3.kind === "datetime") {
+        const regex = datetimeRegex(check3);
         if (!regex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.invalid_string,
             validation: "datetime",
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "date") {
+      } else if (check3.kind === "date") {
         const regex = dateRegex;
         if (!regex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.invalid_string,
             validation: "date",
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "time") {
-        const regex = timeRegex(check2);
+      } else if (check3.kind === "time") {
+        const regex = timeRegex(check3);
         if (!regex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.invalid_string,
             validation: "time",
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "duration") {
+      } else if (check3.kind === "duration") {
         if (!durationRegex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "duration",
             code: ZodIssueCode.invalid_string,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "ip") {
-        if (!isValidIP(input.data, check2.version)) {
+      } else if (check3.kind === "ip") {
+        if (!isValidIP(input.data, check3.version)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "ip",
             code: ZodIssueCode.invalid_string,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "jwt") {
-        if (!isValidJWT2(input.data, check2.alg)) {
+      } else if (check3.kind === "jwt") {
+        if (!isValidJWT2(input.data, check3.alg)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "jwt",
             code: ZodIssueCode.invalid_string,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "cidr") {
-        if (!isValidCidr(input.data, check2.version)) {
+      } else if (check3.kind === "cidr") {
+        if (!isValidCidr(input.data, check3.version)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "cidr",
             code: ZodIssueCode.invalid_string,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "base64") {
+      } else if (check3.kind === "base64") {
         if (!base64Regex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "base64",
             code: ZodIssueCode.invalid_string,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "base64url") {
+      } else if (check3.kind === "base64url") {
         if (!base64urlRegex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "base64url",
             code: ZodIssueCode.invalid_string,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
       } else {
-        util.assertNever(check2);
+        util.assertNever(check3);
       }
     }
     return { status: status.value, value: input.data };
@@ -21476,10 +24158,10 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
       ...errorUtil.errToObj(message)
     });
   }
-  _addCheck(check2) {
+  _addCheck(check3) {
     return new _ZodString2({
       ...this._def,
-      checks: [...this._def.checks, check2]
+      checks: [...this._def.checks, check3]
     });
   }
   email(message) {
@@ -21744,67 +24426,67 @@ var ZodNumber2 = class _ZodNumber extends ZodType2 {
     }
     let ctx = void 0;
     const status = new ParseStatus();
-    for (const check2 of this._def.checks) {
-      if (check2.kind === "int") {
+    for (const check3 of this._def.checks) {
+      if (check3.kind === "int") {
         if (!util.isInteger(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.invalid_type,
             expected: "integer",
             received: "float",
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "min") {
-        const tooSmall = check2.inclusive ? input.data < check2.value : input.data <= check2.value;
+      } else if (check3.kind === "min") {
+        const tooSmall = check3.inclusive ? input.data < check3.value : input.data <= check3.value;
         if (tooSmall) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.too_small,
-            minimum: check2.value,
+            minimum: check3.value,
             type: "number",
-            inclusive: check2.inclusive,
+            inclusive: check3.inclusive,
             exact: false,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "max") {
-        const tooBig = check2.inclusive ? input.data > check2.value : input.data >= check2.value;
+      } else if (check3.kind === "max") {
+        const tooBig = check3.inclusive ? input.data > check3.value : input.data >= check3.value;
         if (tooBig) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.too_big,
-            maximum: check2.value,
+            maximum: check3.value,
             type: "number",
-            inclusive: check2.inclusive,
+            inclusive: check3.inclusive,
             exact: false,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "multipleOf") {
-        if (floatSafeRemainder2(input.data, check2.value) !== 0) {
+      } else if (check3.kind === "multipleOf") {
+        if (floatSafeRemainder2(input.data, check3.value) !== 0) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.not_multiple_of,
-            multipleOf: check2.value,
-            message: check2.message
+            multipleOf: check3.value,
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "finite") {
+      } else if (check3.kind === "finite") {
         if (!Number.isFinite(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.not_finite,
-            message: check2.message
+            message: check3.message
           });
           status.dirty();
         }
       } else {
-        util.assertNever(check2);
+        util.assertNever(check3);
       }
     }
     return { status: status.value, value: input.data };
@@ -21835,10 +24517,10 @@ var ZodNumber2 = class _ZodNumber extends ZodType2 {
       ]
     });
   }
-  _addCheck(check2) {
+  _addCheck(check3) {
     return new _ZodNumber({
       ...this._def,
-      checks: [...this._def.checks, check2]
+      checks: [...this._def.checks, check3]
     });
   }
   int(message) {
@@ -21973,45 +24655,45 @@ var ZodBigInt = class _ZodBigInt extends ZodType2 {
     }
     let ctx = void 0;
     const status = new ParseStatus();
-    for (const check2 of this._def.checks) {
-      if (check2.kind === "min") {
-        const tooSmall = check2.inclusive ? input.data < check2.value : input.data <= check2.value;
+    for (const check3 of this._def.checks) {
+      if (check3.kind === "min") {
+        const tooSmall = check3.inclusive ? input.data < check3.value : input.data <= check3.value;
         if (tooSmall) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.too_small,
             type: "bigint",
-            minimum: check2.value,
-            inclusive: check2.inclusive,
-            message: check2.message
+            minimum: check3.value,
+            inclusive: check3.inclusive,
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "max") {
-        const tooBig = check2.inclusive ? input.data > check2.value : input.data >= check2.value;
+      } else if (check3.kind === "max") {
+        const tooBig = check3.inclusive ? input.data > check3.value : input.data >= check3.value;
         if (tooBig) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.too_big,
             type: "bigint",
-            maximum: check2.value,
-            inclusive: check2.inclusive,
-            message: check2.message
+            maximum: check3.value,
+            inclusive: check3.inclusive,
+            message: check3.message
           });
           status.dirty();
         }
-      } else if (check2.kind === "multipleOf") {
-        if (input.data % check2.value !== BigInt(0)) {
+      } else if (check3.kind === "multipleOf") {
+        if (input.data % check3.value !== BigInt(0)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.not_multiple_of,
-            multipleOf: check2.value,
-            message: check2.message
+            multipleOf: check3.value,
+            message: check3.message
           });
           status.dirty();
         }
       } else {
-        util.assertNever(check2);
+        util.assertNever(check3);
       }
     }
     return { status: status.value, value: input.data };
@@ -22051,10 +24733,10 @@ var ZodBigInt = class _ZodBigInt extends ZodType2 {
       ]
     });
   }
-  _addCheck(check2) {
+  _addCheck(check3) {
     return new _ZodBigInt({
       ...this._def,
-      checks: [...this._def.checks, check2]
+      checks: [...this._def.checks, check3]
     });
   }
   positive(message) {
@@ -22174,35 +24856,35 @@ var ZodDate = class _ZodDate extends ZodType2 {
     }
     const status = new ParseStatus();
     let ctx = void 0;
-    for (const check2 of this._def.checks) {
-      if (check2.kind === "min") {
-        if (input.data.getTime() < check2.value) {
+    for (const check3 of this._def.checks) {
+      if (check3.kind === "min") {
+        if (input.data.getTime() < check3.value) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.too_small,
-            message: check2.message,
+            message: check3.message,
             inclusive: true,
             exact: false,
-            minimum: check2.value,
+            minimum: check3.value,
             type: "date"
           });
           status.dirty();
         }
-      } else if (check2.kind === "max") {
-        if (input.data.getTime() > check2.value) {
+      } else if (check3.kind === "max") {
+        if (input.data.getTime() > check3.value) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.too_big,
-            message: check2.message,
+            message: check3.message,
             inclusive: true,
             exact: false,
-            maximum: check2.value,
+            maximum: check3.value,
             type: "date"
           });
           status.dirty();
         }
       } else {
-        util.assertNever(check2);
+        util.assertNever(check3);
       }
     }
     return {
@@ -22210,10 +24892,10 @@ var ZodDate = class _ZodDate extends ZodType2 {
       value: new Date(input.data.getTime())
     };
   }
-  _addCheck(check2) {
+  _addCheck(check3) {
     return new _ZodDate({
       ...this._def,
-      checks: [...this._def.checks, check2]
+      checks: [...this._def.checks, check3]
     });
   }
   min(minDate, message) {
@@ -22760,10 +25442,10 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
       catchall: index
     });
   }
-  pick(mask) {
+  pick(mask2) {
     const shape = {};
-    for (const key of util.objectKeys(mask)) {
-      if (mask[key] && this.shape[key]) {
+    for (const key of util.objectKeys(mask2)) {
+      if (mask2[key] && this.shape[key]) {
         shape[key] = this.shape[key];
       }
     }
@@ -22772,10 +25454,10 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
       shape: () => shape
     });
   }
-  omit(mask) {
+  omit(mask2) {
     const shape = {};
     for (const key of util.objectKeys(this.shape)) {
-      if (!mask[key]) {
+      if (!mask2[key]) {
         shape[key] = this.shape[key];
       }
     }
@@ -22790,11 +25472,11 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
   deepPartial() {
     return deepPartialify(this);
   }
-  partial(mask) {
+  partial(mask2) {
     const newShape = {};
     for (const key of util.objectKeys(this.shape)) {
       const fieldSchema = this.shape[key];
-      if (mask && !mask[key]) {
+      if (mask2 && !mask2[key]) {
         newShape[key] = fieldSchema;
       } else {
         newShape[key] = fieldSchema.optional();
@@ -22805,10 +25487,10 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
       shape: () => newShape
     });
   }
-  required(mask) {
+  required(mask2) {
     const newShape = {};
     for (const key of util.objectKeys(this.shape)) {
-      if (mask && !mask[key]) {
+      if (mask2 && !mask2[key]) {
         newShape[key] = this.shape[key];
       } else {
         const fieldSchema = this.shape[key];
@@ -24074,10 +26756,10 @@ function cleanParams(params, data) {
   const p2 = typeof p === "string" ? { message: p } : p;
   return p2;
 }
-function custom2(check2, _params = {}, fatal) {
-  if (check2)
+function custom2(check3, _params = {}, fatal) {
+  if (check3)
     return ZodAny.create().superRefine((data, ctx) => {
-      const r = check2(data);
+      const r = check3(data);
       if (r instanceof Promise) {
         return r.then((r2) => {
           if (!r2) {
@@ -24210,7 +26892,7 @@ var McpZodTypeKind;
 var STDIO_DEFAULT_MAX_BUFFER_SIZE = 10 * 1024 * 1024;
 
 // packages/daemon/src/mcp-factory.js
-var __dirname = path23.dirname(fileURLToPath(import.meta.url));
+var __dirname = path30.dirname(fileURLToPath(import.meta.url));
 var sessionInput = {
   conversationId: external_exports.string().trim().min(1).optional().describe("\u5BBF\u4E3B\u4F1A\u8BDD ID\uFF0C\u4E0E Hook \u4F7F\u7528\u540C\u4E00\u503C"),
   sessionId: external_exports.string().trim().min(1).optional().describe("conversationId \u7684\u522B\u540D"),
@@ -24241,29 +26923,29 @@ var hotStateSchema = external_exports.object({
   deadEnds: external_exports.array(external_exports.string()).optional(),
   tempRules: external_exports.array(external_exports.string()).optional()
 }).strict().optional().describe("V5\uFF1A\u5199\u5165\u6210\u529F\u65F6\u540C\u6B65\u5237\u65B0 STATE.md \u5F53\u524D\u4F1A\u8BDD\u7684\u70ED\u73B0\u573A\uFF1B\u9884\u89C8\u4E0D\u5237\u65B0");
-var defaultPlatform = process.env.LEDGER_PLATFORM || (path23.basename(process.argv[1] || "") === "mcp-bridge.mjs" ? "codex" : null);
+var defaultPlatform = process.env.LEDGER_PLATFORM || (path30.basename(process.argv[1] || "") === "mcp-bridge.mjs" ? "codex" : null);
 
 // packages/daemon/src/audit-stream.js
-import fs19 from "node:fs";
-import path24 from "node:path";
+import fs25 from "node:fs";
+import path31 from "node:path";
 var MAX_BYTES = 4 * 1024 * 1024;
 var auditCache = { filePath: "", mtimeMs: -1, size: -1, parsed: [] };
 function toolUsageLogPath() {
-  return path24.join(getLedgerMemoryHome(), "tool-usage.jsonl");
+  return path31.join(getLedgerMemoryHome(), "tool-usage.jsonl");
 }
 function rotateIfNeeded(filePath) {
   try {
-    if (!fs19.existsSync(filePath) || fs19.statSync(filePath).size <= MAX_BYTES) return;
+    if (!fs25.existsSync(filePath) || fs25.statSync(filePath).size <= MAX_BYTES) return;
     withFileLock(
       "audit-log-rotate",
       () => {
-        if (fs19.existsSync(filePath) && fs19.statSync(filePath).size > MAX_BYTES) {
+        if (fs25.existsSync(filePath) && fs25.statSync(filePath).size > MAX_BYTES) {
           const prev = filePath.replace(/\.jsonl$/, ".prev.jsonl");
           try {
-            if (fs19.existsSync(prev)) fs19.unlinkSync(prev);
+            if (fs25.existsSync(prev)) fs25.unlinkSync(prev);
           } catch {
           }
-          fs19.renameSync(filePath, prev);
+          fs25.renameSync(filePath, prev);
           auditCache = { filePath: "", mtimeMs: -1, size: -1, parsed: [] };
         }
       },
@@ -24286,7 +26968,7 @@ function recordToolUsage({
 } = {}) {
   try {
     const filePath = toolUsageLogPath();
-    ensureDir(path24.dirname(filePath));
+    ensureDir(path31.dirname(filePath));
     rotateIfNeeded(filePath);
     const now = Date.now();
     const record2 = {
@@ -24303,7 +26985,7 @@ function recordToolUsage({
       error: error2 ? String(error2).slice(0, 260) : null,
       summary: summary ? String(summary).slice(0, 240) : ""
     };
-    fs19.appendFileSync(filePath, JSON.stringify(record2) + "\n", "utf8");
+    fs25.appendFileSync(filePath, JSON.stringify(record2) + "\n", "utf8");
     return record2;
   } catch {
     return null;
@@ -24318,9 +27000,9 @@ function dispatchUnifiedHook(rawEventName, payload = {}) {
 }
 
 // packages/daemon/src/plugin-discovery.js
-import path25 from "node:path";
+import path32 from "node:path";
 function platformStatePath() {
-  return path25.join(getLedgerMemoryHome(), "platform-state.json");
+  return path32.join(getLedgerMemoryHome(), "platform-state.json");
 }
 function loadPlatformStates() {
   return readJsonSafe(platformStatePath(), { enabled: {} });
@@ -24388,15 +27070,15 @@ var ECOSYSTEM_PRODUCTS = [
 ];
 
 // packages/daemon/src/daemon-client.js
-import fs20 from "node:fs";
-import path26 from "node:path";
+import fs26 from "node:fs";
+import path33 from "node:path";
 import http from "node:http";
 import { spawn } from "node:child_process";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
-var __dirname2 = path26.dirname(fileURLToPath2(import.meta.url));
+var __dirname2 = path33.dirname(fileURLToPath2(import.meta.url));
 var DAEMON_STATE_FILENAME = "daemon.json";
 function daemonStateFilePath() {
-  return path26.join(getLedgerMemoryHome(), DAEMON_STATE_FILENAME);
+  return path33.join(getLedgerMemoryHome(), DAEMON_STATE_FILENAME);
 }
 function readDaemonState() {
   const st = readJsonSafe(daemonStateFilePath(), null);
@@ -24471,7 +27153,7 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 async function ensureDaemonRunning({
-  cliScriptPath = path26.resolve(__dirname2, "../bin/ledger-memory.mjs"),
+  cliScriptPath = path33.resolve(__dirname2, "../bin/ledger-memory.mjs"),
   waitTimeoutMs = 3500,
   autoSpawn = true
 } = {}) {
@@ -24479,7 +27161,7 @@ async function ensureDaemonRunning({
   if (existing.running) {
     return { ok: true, spawned: false, state: existing.state, health: existing.health };
   }
-  if (!autoSpawn || !fs20.existsSync(cliScriptPath)) {
+  if (!autoSpawn || !fs26.existsSync(cliScriptPath)) {
     return { ok: false, fallback: true, error: "daemon_not_running" };
   }
   let spawned = false;
@@ -24504,9 +27186,9 @@ async function ensureDaemonRunning({
   const deadline = Date.now() + waitTimeoutMs;
   while (Date.now() < deadline) {
     await sleep(100);
-    const check2 = await checkDaemonHealth(null, 350);
-    if (check2.running) {
-      return { ok: true, spawned, state: check2.state, health: check2.health };
+    const check3 = await checkDaemonHealth(null, 350);
+    if (check3.running) {
+      return { ok: true, spawned, state: check3.state, health: check3.health };
     }
   }
   return { ok: false, fallback: true, spawned, error: "daemon_start_timeout" };
@@ -24535,8 +27217,8 @@ async function dispatchHookViaDaemon(eventName, payload = {}, opts = {}) {
 }
 
 // packages/daemon/src/server.js
-var __dirname3 = path27.dirname(fileURLToPath3(import.meta.url));
-var WEB_UI_DIR = path27.join(__dirname3, "web-ui");
+var __dirname3 = path34.dirname(fileURLToPath3(import.meta.url));
+var WEB_UI_DIR = path34.join(__dirname3, "web-ui");
 var MAX_BODY_BYTES = 8 * 1024 * 1024;
 
 // adapters/codex/hook-dispatch.mjs
@@ -24596,11 +27278,11 @@ async function dispatch2(event, input) {
   return dispatchUnifiedHook(event, input);
 }
 function markerFor(input) {
-  return path28.join(getLedgerMemoryHome(), `codex-compact-${shaHex(JSON.stringify([input.conversationId, input.cwd]))}.pending`);
+  return path35.join(getLedgerMemoryHome(), `codex-compact-${shaHex(JSON.stringify([input.conversationId, input.cwd]))}.pending`);
 }
 function takeMarker(file) {
   try {
-    fs21.unlinkSync(file);
+    fs27.unlinkSync(file);
     return true;
   } catch (e) {
     if (e.code === "ENOENT") return false;
@@ -24613,7 +27295,7 @@ async function runCodexHook(eventName, payload = {}) {
   if (ev === "PostModelRequest" && (payload.kind !== "sampling" || payload.status !== "completed" || !Number.isSafeInteger(input.outputTokens) || input.outputTokens <= 0)) return { ok: true, skipped: true };
   if (ev === "PostCompact") {
     if (!isPlatformEnabled("codex")) return { ok: true, bypassed: true };
-    fs21.writeFileSync(markerFor(input), "", { mode: 384 });
+    fs27.writeFileSync(markerFor(input), "", { mode: 384 });
     return { ok: true, event: ev, deferred: true };
   }
   if (!contextEvents.has(ev)) return dispatch2(stopEvents.has(ev) ? "Stop" : ev, input);
@@ -24626,7 +27308,7 @@ async function runCodexHook(eventName, payload = {}) {
       result = await dispatch2("PostCompact", input);
       if (result.injectText) pieces.push(result.injectText);
     } catch (error2) {
-      fs21.writeFileSync(marker, "", { mode: 384 });
+      fs27.writeFileSync(marker, "", { mode: 384 });
       throw error2;
     }
   }
@@ -24654,10 +27336,10 @@ function codexOutput(ev, payload, res) {
   }
   return null;
 }
-if (process.argv[1] && fs21.realpathSync(process.argv[1]) === fileURLToPath4(import.meta.url)) {
+if (process.argv[1] && fs27.realpathSync(process.argv[1]) === fileURLToPath4(import.meta.url)) {
   let ev = process.argv.find((a) => a.startsWith("--event="))?.slice(8);
   try {
-    const payload = JSON.parse(fs21.readFileSync(0, "utf8"));
+    const payload = JSON.parse(fs27.readFileSync(0, "utf8"));
     ev ||= payload.hook_event_name;
     if (!ev || payload.hook_event_name && payload.hook_event_name !== ev) throw new Error("event mismatch");
     const res = await runCodexHook(ev, payload);
